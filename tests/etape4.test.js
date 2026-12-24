@@ -4,8 +4,8 @@ import { saisonTruite, fermetureBrochet, ouverture, lireEau, lireCategorie, carn
 import { conseil, fabriquer, aDesSauts, joursSautes, nombreDeSauts } from '../app/js/logique/coach.js';
 import { GESTES } from '../app/js/config/coach.js';
 import { SEANCES } from '../app/js/config/programme.js';
-import { sautFilme, cadence, hauteurTouchee, longueurPas, pasPourSprint, allongeEstimee, tempsSprint, creerDetecteur, partChangee } from '../app/js/logique/tests-filmes.js';
-import { mesurer } from '../app/js/logique/mesures.js';
+import { sautFilme, cadence, hauteurTouchee, longueurPas, pasPourSprint, allongeEstimee, tempsSprint, creerDetecteur, partChangee, margeToucher, margeSprint } from '../app/js/logique/tests-filmes.js';
+import { mesurer, avecErreur } from '../app/js/logique/mesures.js';
 import { STATS } from '../app/js/config/seuils.js';
 import { eauEstimee, noterHeure, heuresPeche, meilleursCreneaux } from '../app/js/logique/meteo-peche.js';
 import { lireNoms, coequipiers, habitudes, resumeHabitudes, regrouperTerrains } from '../app/js/logique/terrains.js';
@@ -62,10 +62,13 @@ test('terrains, jours, heures et avec qui', () => {
 test('tests filmés : saut, allonge, pas, sprint', () => {
   const s = sautFilme(1, 1.6, 240);
   assert.equal(Math.round(s.valeur), 44); assert.ok(s.marge <= 1); assert.ok(sautFilme(1, 1.6, 30).marge >= 4);
+  assert.ok(sautFilme(1, 1.6, 60, 1, 0.05).marge > sautFilme(1, 1.6, 60).marge); // image ratée : on annonce plus d'erreur
   assert.equal(Math.round(sautFilme(1, 5.8, 30, 8).valeur), 44); // la même chose, filmée au ralenti
   assert.ok(sautFilme(1, 5.8, 30).erreur); assert.ok(sautFilme(2, 1, 30).erreur); assert.ok(sautFilme(1, 1.1, 30).erreur);
   assert.equal(cadence([0, 0.0333, 0.0667, 0.1, 0.1667, 0.2]), 30); assert.equal(cadence([0]), null);
   assert.equal(hauteurTouchee({ sol: 0.9, cercle: 0.3, doigts: 0.35 }), 280); assert.equal(hauteurTouchee({ sol: 0.2, cercle: 0.3, doigts: 0.35 }), null);
+  assert.equal(avecErreur('37 cm', 3), '37 cm ± 3'); assert.equal(avecErreur('37 cm'), '37 cm');
+  assert.ok(margeToucher({ video: true, estimee: true }) > margeToucher({ video: false, estimee: false })); assert.ok(margeSprint({ pas: true, estime: true }) > margeSprint({}));
   assert.equal(pasPourSprint(longueurPas(15, 20)), 37); assert.equal(longueurPas(15, 2), null); assert.equal(allongeEstimee(null), null);
   assert.equal(tempsSprint(1000, 5500, { bip: true }), 4.42); assert.equal(tempsSprint(1000, 5500, { bip: false }), 4.5);
   assert.equal(mesurer(STATS.find((x) => x.id === 'detente'), 'toucher', { allonge: 230, touche: 285 }).valeur, 55);

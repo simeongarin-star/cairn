@@ -54,7 +54,7 @@ Puis ouvrir http://localhost:8123.
 - **Régularité** : jours actifs par semaine sur les 4 dernières semaines, sans la moins bonne. Une semaine en pause (blessure, examens) ne fait pas baisser la note.
 - **Rang global** : moyenne des positions sur l'échelle E → S, à partir de 3 stats. Chacun choisit l'importance de ses stats : « À bosser » compte double (2 au maximum), « Pas pour moi » enlève la stat du profil et du rang (2 au maximum). La régularité compte pour la moitié.
 - **Valeur d'une stat** : la mesure la plus récente. Le record est affiché à part.
-- **Tests filmés** : la vidéo et la caméra sont lues sur le téléphone, ni gardées ni envoyées. Détente par le temps en l'air ou la hauteur touchée, sprint avec un chrono qui voit passer quelqu'un. L'écran dit la précision et ce qui est estimé.
+- **Tests filmés** : la vidéo et la caméra sont lues sur le téléphone, ni gardées ni envoyées. Détente par le temps en l'air ou la hauteur touchée, sprint avec un chrono qui voit passer quelqu'un. L'appli peut filmer elle-même, au plus d'images par seconde que le navigateur accepte (souvent 60). L'écran dit la précision et ce qui est estimé.
 
 ## Vie privée
 

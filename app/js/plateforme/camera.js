@@ -1,11 +1,14 @@
 // La caméra et le bip des tests filmés. Rien n'est enregistré ni envoyé.
 let flux = null, son = null;
 export function fermerCamera() { flux?.getTracks().forEach((t) => t.stop()); flux = null; }
-export async function ouvrirCamera(video) {
+// rapide : on demande le plus d'images par seconde possible, puis de moins en moins. Beaucoup de navigateurs s'arrêtent à 60.
+export async function ouvrirCamera(video, rapide = false) {
   if (!navigator.mediaDevices?.getUserMedia) throw new Error('La caméra ne marche que sur l’appli en ligne (https). Tu peux choisir une vidéo à la place.');
   fermerCamera();
   let nouveau;
-  try { nouveau = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: 'environment', width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 60 } } }); } catch (e) {
+  const essais = [...(rapide ? [{ min: 100, ideal: 240 }, { min: 50, ideal: 60 }] : []), { ideal: 60 }];
+  for (const frameRate of essais) try { nouveau = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: 'environment', width: { ideal: 1280 }, height: { ideal: 720 }, frameRate } }); break; } catch (e) {
+    if (e.name === 'OverconstrainedError' && frameRate.min) continue;
     throw new Error(e.name === 'NotAllowedError' ? 'La caméra est bloquée. Autorise-la dans les réglages du navigateur.' : 'Impossible d’ouvrir la caméra. Ferme les autres applis qui l’utilisent.');
   }
   if (!video.isConnected) { nouveau.getTracks().forEach((t) => t.stop()); return false; } // l'écran a été quitté pendant la demande
@@ -13,6 +16,19 @@ export async function ouvrirCamera(video) {
   video.srcObject = flux;
   await video.play();
   return true;
+}
+// Filme pendant quelques secondes. La vidéo reste en mémoire : elle disparaît quand on quitte l'écran.
+const FORMATS = ['video/mp4;codecs=avc1', 'video/webm;codecs=h264', 'video/webm;codecs=vp8', 'video/webm', 'video/mp4'];
+export const saitFilmer = () => typeof MediaRecorder !== 'undefined' && FORMATS.some((f) => MediaRecorder.isTypeSupported(f));
+export function filmer(ms) {
+  return new Promise((ok, non) => {
+    const morceaux = [], r = new MediaRecorder(flux, { mimeType: FORMATS.find((f) => MediaRecorder.isTypeSupported(f)), videoBitsPerSecond: 12e6 });
+    r.ondataavailable = (e) => { if (e.data.size) morceaux.push(e.data); };
+    r.onstop = () => (morceaux.length ? ok(new Blob(morceaux, { type: r.mimeType })) : non(new Error('Le téléphone n’a rien filmé. Réessaie, ou choisis une vidéo.')));
+    r.onerror = () => non(new Error('Le téléphone n’arrive pas à filmer ici. Choisis une vidéo à la place.'));
+    r.start();
+    setTimeout(() => { if (r.state !== 'inactive') r.stop(); }, ms);
+  });
 }
 // Le milieu de l'image, en gris et tout petit : assez pour voir quelqu'un passer, et rapide à calculer.
 const petite = document.createElement('canvas');

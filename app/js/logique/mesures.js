@@ -12,6 +12,9 @@ export const hauteurSaut = (secondes) => (100 * 9.81 * secondes ** 2) / 8;
 
 const entier = (n) => Number.isInteger(n);
 
+// Le chiffre avec son erreur possible, quand on la connaît : « 37 cm ± 3 ».
+export const avecErreur = (texte, marge) => (marge > 0 ? `${texte} ± ${nombre(marge, 1)}` : texte);
+
 export const METHODES = {
   directe: {
     nom: 'Valeur directe',
@@ -36,7 +39,7 @@ export const METHODES = {
     },
     resume: (d) => `${d.images} images à ${d.ips} i/s`,
   },
-  filme: { nom: 'Saut filmé', calculer: ({ secondes }) => ({ valeur: hauteurSaut(secondes) }), resume: (d) => `filmé, à ${nombre(d.marge)} cm près` },
+  filme: { nom: 'Saut filmé', calculer: ({ secondes }) => ({ valeur: hauteurSaut(secondes) }), resume: () => 'filmé' },
   toucher: {
     nom: 'Hauteur touchée',
     champs: () => [{ id: 'allonge', nom: 'Allonge bras levé (cm)' }, { id: 'touche', nom: 'Hauteur touchée en sautant (cm)' }],
