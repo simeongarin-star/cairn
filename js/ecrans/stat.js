@@ -6,7 +6,7 @@ import { etat, ajouterMesure, supprimerMesure, nouvelId } from '../donnees/magas
 import { courbe } from '../interface/courbe.js';
 import { cartePauses } from './pauses.js';
 import { calculerProfil, phraseManque, phraseCalcul, afficherValeur } from '../logique/profil.js';
-import { METHODES, mesurer } from '../logique/mesures.js';
+import { METHODES, mesurer, avecErreur } from '../logique/mesures.js';
 import { rang } from '../logique/rangs.js';
 import { jourLocal, jourValide } from '../logique/dates.js';
 import { lireNombre, nombre } from '../logique/nombres.js';
@@ -26,7 +26,7 @@ export function ecranStat({ id, rafraichir }) {
     h('section', { class: 'carte' },
       h('div', { class: 'rang-global' }, pastille(s.rang, true),
         h('div', { class: 'pousse' },
-          h('p', { class: 'fort' }, s.valeur === null ? 'Pas encore de valeur' : afficherValeur(stat, s.valeur)),
+          h('p', { class: 'fort' }, s.valeur === null ? 'Pas encore de valeur' : avecErreur(afficherValeur(stat, s.valeur), s.historique.find((m) => m.valeur === s.valeur)?.details?.marge)),
           h('p', { class: 'discret' }, s.coef > 0 ? phraseManque(s, etat.profil?.poids) : 'Laissée de côté : elle ne compte pas dans ton rang.'),
           phraseCalcul(s) && h('p', { class: 'discret' }, phraseCalcul(s)),
           s.record !== null && h('p', { class: 'discret' }, `Record : ${afficherValeur(stat, s.record)}`))),
@@ -44,7 +44,7 @@ export function ecranStat({ id, rafraichir }) {
     s.historique.length > 0 && h('section', { class: 'carte' }, h('h2', {}, 'Mes mesures'),
       h('ul', { class: 'liste' }, s.historique.map((m) => h('li', { class: 'ligne' },
         pastille(rang(stat, m.valeur)),
-        h('span', { class: 'pousse' }, h('span', { class: 'fort' }, afficherValeur(stat, m.valeur)),
+        h('span', { class: 'pousse' }, h('span', { class: 'fort' }, avecErreur(afficherValeur(stat, m.valeur), m.details?.marge)),
           h('span', { class: 'discret bloc' }, [dateCourte(m.date), m.details && METHODES[m.methode]?.resume?.(m.details)].filter(Boolean).join(' · '))),
         m.activite ? h('a', { class: 'lien', href: `#/activite/${encodeURIComponent(m.activite)}` }, 'Voir la séance') : h('button', { type: 'button', class: 'lien', 'aria-label': `Supprimer la mesure du ${dateCourte(m.date)}`, onclick: () => essayer(async () => {
           const annuler = await supprimerMesure(m.id);

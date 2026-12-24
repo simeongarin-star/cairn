@@ -11,14 +11,14 @@ export function cadence(temps) {
   const e = temps.slice(1).map((t, i) => t - temps[i]).filter((x) => x > 0.001).sort((a, b) => a - b);
   return e.length < 3 ? null : Math.round(1 / e[Math.floor(e.length / 2)]);
 }
-// Hauteur du saut d'après le temps en l'air. marge : ce que change une image de plus.
-export function sautFilme(decollage, atterrissage, ips, ralenti = 1) {
+// Hauteur du saut d'après le temps en l'air. marge : ce que change une image de plus. trou : le plus long moment sans image près d'un repère.
+export function sautFilme(decollage, atterrissage, ips, ralenti = 1, trou = 0) {
   const secondes = (atterrissage - decollage) / ralenti;
   if (!(secondes > 0)) return { erreur: 'Le retour au sol doit être après le décollage.' };
   if (secondes > 1.05) return { erreur: 'Trop long pour un saut. Ta vidéo est sûrement ralentie : choisis sa vitesse.' };
   if (secondes < 0.2) return { erreur: 'Trop court pour un saut. Vérifie les deux images et la vitesse de la vidéo.' };
   const valeur = hauteurSaut(secondes);
-  return { secondes, valeur, marge: Math.max(1, Math.round(hauteurSaut(secondes + 1 / (ips * ralenti)) - valeur)) };
+  return { secondes, valeur, marge: Math.max(1, Math.round(hauteurSaut(secondes + Math.max(1 / ips, trou) / ralenti) - valeur)) };
 }
 // Allonge bras levé, si tu ne l'as jamais mesurée. Ça varie de plusieurs cm d'une personne à l'autre.
 export const allongeEstimee = (taille) => (taille ? Math.round(taille * 1.33) : null);
@@ -27,6 +27,9 @@ export function hauteurTouchee({ sol, cercle, doigts }) {
   const h = (CERCLE * (sol - doigts)) / (sol - cercle);
   return sol > cercle && h > 150 && h < 420 ? Math.round(h) : null;
 }
+// Des ordres de grandeur, pas des calculs exacts. La vidéo : le cercle et les doigts ne sont pas à la même distance de la caméra.
+export const margeToucher = ({ video, estimee }) => (video ? 8 : 2) + (estimee ? 5 : 0);
+export const margeSprint = ({ video, pas, estime }) => (video ? 0.1 : 0.2) + (estime ? 0.4 : pas ? 0.1 : 0);
 export const longueurPas = (metres, pas) => (metres > 0 && pas > 0 && metres / pas >= 0.3 && metres / pas <= 1.6 ? metres / pas : null);
 export const pasEstime = (taille) => (taille ? (0.41 * taille) / 100 : null);
 export const pasPourSprint = (pas) => Math.round(SPRINT / pas);
