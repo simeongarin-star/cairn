@@ -240,3 +240,19 @@ body:has(#repos:not(:empty)) #ecran { padding-bottom: calc(var(--touche) * 2 + v
 .vignettes [aria-pressed="true"] { border-color: var(--accent); }
 .vignettes [aria-pressed="false"] img { opacity: 0.55; }
 @media (max-width: 420px) { #onglets a { font-size: var(--texte-mini); } }
+
+/* Mouvements : seulement si le téléphone n'a pas demandé d'en avoir moins. */
+@media (prefers-reduced-motion: no-preference) {
+  html, body { overflow-x: clip; } /* l'écran qui glisse ne doit pas élargir la page */
+  .bouton, .rond, .puce { transition: transform var(--sortie) var(--elan); }
+  .bouton:active:not(:disabled), .rond:active:not(:disabled), .puce:active { transform: scale(0.97); }
+  body:not(.plein, .en-scene) .va { animation: arriver var(--entree) var(--elan); }
+  body:not(.plein, .en-scene) .vient { animation: revenir var(--entree) var(--elan); }
+  body:not(.plein, .en-scene) .change { animation: paraitre var(--entree) var(--elan); }
+  .plein :is(.va, .change) > .panneau, .message { animation: monter var(--entree) var(--elan); }
+  .message.part { opacity: 0; transform: translateY(var(--glisse)); transition: opacity var(--sortie) ease-in, transform var(--sortie) ease-in; }
+}
+@keyframes arriver { from { opacity: 0; transform: translateX(var(--glisse)); } }
+@keyframes revenir { from { opacity: 0; transform: translateX(calc(var(--glisse) * -1)); } }
+@keyframes paraitre { from { opacity: 0; } }
+@keyframes monter { from { opacity: 0; transform: translateY(var(--glisse)); } }

@@ -4,10 +4,12 @@ let minuterie;
 // Message en bas de l'écran, avec un bouton facultatif (« Annuler »).
 export function message(texte, bouton, surClic, secondes = bouton ? 8 : 4) {
   const zone = document.getElementById('messages');
-  const fermer = () => { clearTimeout(minuterie); zone.replaceChildren(); };
+  // Il repart par où il est venu. inert : pas de deuxième appui pendant ce temps.
+  const fermer = () => { clearTimeout(minuterie); boite.inert = true; boite.classList.add('part'); setTimeout(() => boite.remove(), 130); };
   clearTimeout(minuterie);
-  zone.replaceChildren(h('div', { class: 'message' }, h('span', {}, texte),
-    bouton && h('button', { type: 'button', onclick: async () => { fermer(); await essayer(surClic); } }, bouton)));
+  const boite = h('div', { class: 'message' }, h('span', {}, texte),
+    bouton && h('button', { type: 'button', onclick: async () => { if (boite.inert) return; fermer(); await essayer(surClic); } }, bouton));
+  zone.replaceChildren(boite);
   if (secondes) minuterie = setTimeout(fermer, secondes * 1000);
 }
 
