@@ -1,0 +1,82 @@
+// La carte (Leaflet). Une seule carte pour toute l'appli : elle passe d'un écran à l'autre sans se recharger.
+import '../../vendor/leaflet/leaflet.js';
+import { h } from './dom.js';
+import { FONDS, CREDIT_SENTIERS } from '../config/cartes.js';
+import { vueCarte, noterVueCarte, choixCarte, noterChoixCarte } from '../plateforme/preferences.js';
+
+const L = globalThis.L;
+const toile = h('div', { class: 'toile' });
+let map = null, fond = null, sentiers = null, surTap = null, surGlisse = null, dernierCadre = null;
+const groupes = new Map();
+
+function ouvrir() {
+  if (map) return;
+  const v = vueCarte();
+  map = L.map(toile, { zoomControl: false, minZoom: 3, maxZoom: 20, worldCopyJump: true }).setView([v.lat, v.lon], v.zoom);
+  map.attributionControl.setPrefix('<a href="https://leafletjs.com" target="_blank" rel="noopener">Leaflet</a>');
+  L.control.zoom({ position: 'bottomright', zoomInTitle: 'Zoomer', zoomOutTitle: 'Dézoomer' }).addTo(map);
+  map.on('click', (e) => surTap?.([e.latlng.lat, e.latlng.wrap().lng]));
+  map.on('dragstart', () => surGlisse?.());
+  map.on('moveend', () => { const c = map.getCenter().wrap(); noterVueCarte({ lat: +c.lat.toFixed(5), lon: +c.lng.toFixed(5), zoom: map.getZoom() }); });
+  globalThis.ResizeObserver && new ResizeObserver(() => map.invalidateSize({ animate: false })).observe(toile);
+  appliquer();
+}
+function appliquer() {
+  const c = choixCarte(), f = FONDS.find((x) => x.id === c.fond) ?? FONDS[0];
+  fond?.remove();
+  fond = L.tileLayer(f.url, { attribution: f.credit, maxNativeZoom: f.zoomMax, maxZoom: 20, subdomains: 'abc' }).addTo(map).bringToBack();
+  sentiers?.remove();
+  sentiers = c.sentiers ? L.tileLayer(`https://tile.waymarkedtrails.org/${c.sentiers}/{z}/{x}/{y}.png`, { attribution: CREDIT_SENTIERS, maxNativeZoom: 18, maxZoom: 20 }).addTo(map) : null;
+}
+export function changerFond(x) { noterChoixCarte({ ...choixCarte(), ...x }); if (map) appliquer(); }
+
+// Renvoie la carte à placer dans l'écran, vidée des anciens dessins.
+export function plan({ classe = '', auTap = null, auGlisse = null } = {}, ...dessus) {
+  ouvrir();
+  surTap = auTap; surGlisse = auGlisse;
+  for (const g of groupes.values()) g.clearLayers();
+  setTimeout(() => map.invalidateSize({ animate: false }));
+  return h('div', { class: `plan ${classe}`, role: 'region', 'aria-label': 'Carte' }, toile, dessus);
+}
+function groupe(nom) {
+  if (!groupes.has(nom)) groupes.set(nom, L.layerGroup().addTo(map));
+  return groupes.get(nom);
+}
+export const effacer = (nom) => groupe(nom).clearLayers();
+
+// segments : liste de listes de points. Un liseré clair rend le tracé lisible sur la photo satellite.
+export function tracer(nom, segments, { classe = 'choisi', bord = true, auClic = null, titre = null } = {}) {
+  const lignes = segments.map((s) => s.map((p) => [p[0], p[1]]));
+  const g = groupe(nom);
+  if (bord) L.polyline(lignes, { className: 'trace-bord', interactive: false }).addTo(g);
+  const l = L.polyline(lignes, { className: `trace ${classe}`, interactive: Boolean(auClic) }).addTo(g);
+  if (auClic) l.on('click', (e) => { L.DomEvent.stop(e); auClic(); });
+  if (titre) l.bindTooltip(h('span', {}, titre)); // un élément, jamais du texte brut : Leaflet 1.9.4 le lirait comme du HTML
+  return l;
+}
+export function repere(nom, point, { classe = '', texte = '', titre = '', auClic = null } = {}) {
+  const icon = L.divIcon({ className: `repere-carte ${classe}`, html: String(texte).replace(/[<>&]/g, ''), iconSize: null });
+  const m = L.marker([point[0], point[1]], { icon, title: titre, alt: titre, interactive: Boolean(auClic), keyboard: Boolean(auClic) }).addTo(groupe(nom));
+  if (auClic) m.on('click', auClic);
+  return m;
+}
+export function maPosition(p) {
+  const g = groupe('moi');
+  g.clearLayers();
+  if (!p) return;
+  L.circle([p.lat, p.lon], { radius: p.precision, className: 'precision', interactive: false }).addTo(g);
+  repere('moi', [p.lat, p.lon], { classe: 'moi', titre: 'Ma position' });
+}
+// cle : on ne recadre qu'une fois par trajet, pour ne pas déplacer la carte sous le doigt.
+export function cadrer(points, cle = null) {
+  if (!points.length || (cle && cle === dernierCadre)) return;
+  dernierCadre = cle;
+  const limites = L.latLngBounds(points.map((p) => [p[0], p[1]]));
+  setTimeout(() => { map.invalidateSize({ animate: false }); map.fitBounds(limites, { paddingTopLeft: [28, map.getSize().y > 260 && toile.closest('.plein') ? 84 : 28], paddingBottomRight: [toile.closest('.plein') ? 64 : 28, 28], maxZoom: 16, animate: false }); });
+}
+export function centrer(point, zoom = null) {
+  setTimeout(() => { map.invalidateSize({ animate: false }); map.setView([point[0], point[1]], zoom ?? map.getZoom(), { animate: false }); });
+}
+export const zoomActuel = () => map.getZoom();
+export const centre = () => { const c = map.getCenter().wrap(); return [c.lat, c.lng]; };
+export const limites = () => { const b = map.getBounds(); return [[b.getSouth(), b.getWest()], [b.getNorth(), b.getEast()]]; };

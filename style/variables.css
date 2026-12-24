@@ -1,0 +1,84 @@
+/* TOUT LE LOOK EST ICI : change une valeur, toute l'appli suit. */
+:root {
+  /* Polices */
+  --police: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --texte-mini: 0.75rem; /* crédits de la carte */
+  --texte-petit: 0.875rem;
+  --texte: 1rem;
+  --texte-moyen: 1.125rem;
+  --texte-grand: 1.375rem;
+  --texte-geant: 2rem;
+  --gras: 600;
+  --interligne: 1.45;
+
+  /* Espacements */
+  --e1: 4px;
+  --e2: 8px;
+  --e3: 12px;
+  --e4: 16px;
+  --e5: 24px;
+
+  /* Arrondis et tailles */
+  --arrondi: 8px;
+  --arrondi-carte: 12px;
+  --arrondi-photo: 50%;
+  --trait: 1px;
+  --touche: 48px; /* hauteur minimale d'un bouton au doigt */
+  --largeur-max: 560px;
+
+  /* Thème clair */
+  color-scheme: light;
+  --fond: #f3f4f5;
+  --surface: #ffffff;
+  --surface-2: #e9ebed;
+  --bord: #d5d8dc;
+  --bord-champ: #82878d;
+  --encre: #191919;
+  --encre-2: #5c6166;
+  --accent: #2370cd;
+  --sur-accent: #ffffff;
+  --graphique: #257de0;
+  --danger: #b3261e;
+  /* Rangs : le même bleu, de plus en plus fort de E à S */
+  --rang-e: #e9ebed; --sur-rang-e: #191919;
+  --rang-d: #dce9f9; --sur-rang-d: #191919;
+  --rang-c: #b7d3f5; --sur-rang-c: #191919;
+  --rang-b: #7db0ee; --sur-rang-b: #191919;
+  --rang-a: #2370cd; --sur-rang-a: #ffffff;
+  --rang-s: #12407f; --sur-rang-s: #ffffff;
+  /* Tracés sur la carte, une couleur par sport */
+  --sport-velo: #1f5fb8;
+  --sport-course: #e8710a;
+  --sport-rando: #0f9d76;
+  --sport-marche: #a3195b;
+  --lisere: #ffffff;
+  --sur-trace: #ffffff;
+  --message-fond: #191919;
+  --message-encre: #ffffff;
+  --message-action: #9dc8f7;
+}
+
+[data-theme="sombre"] {
+  color-scheme: dark;
+  --fond: #101112;
+  --surface: #191919;
+  --surface-2: #2a2c2e;
+  --bord: #34373a;
+  --bord-champ: #7d8287;
+  --encre: #efefef;
+  --encre-2: #a6aaae;
+  --accent: #84b9f3;
+  --sur-accent: #101112;
+  --graphique: #338ced;
+  --danger: #ff9a92;
+  /* Sur fond sombre, plus le rang est haut, plus il est lumineux */
+  --rang-e: #2a2c2e; --sur-rang-e: #efefef;
+  --rang-d: #20344c; --sur-rang-d: #efefef;
+  --rang-c: #234b78; --sur-rang-c: #efefef;
+  --rang-b: #2a67a8; --sur-rang-b: #ffffff;
+  --rang-a: #84b9f3; --sur-rang-a: #101112;
+  --rang-s: #dcebfd; --sur-rang-s: #101112;
+  --message-fond: #efefef;
+  --message-encre: #191919;
+  --message-action: #1757ac;
+}

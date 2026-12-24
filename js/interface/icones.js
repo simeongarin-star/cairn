@@ -1,0 +1,25 @@
+import { h } from './dom.js';
+const TRACES = {
+  profil: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm-8 8a8 8 0 0 1 16 0',
+  basket: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Zm0 0v18M3 12h18M5.6 5.6c3.6 3.6 3.6 9.2 0 12.8M18.4 5.6c-3.6 3.6-3.6 9.2 0 12.8',
+  muscu: 'M7 6v12M17 6v12M4 9v6M20 9v6M7 12h10',
+  journal: 'M6 4h12v16H6zM9 9h6M9 13h6',
+  reglages: 'M4 7h10m4 0h2M4 17h2m4 0h10M14 7a2 2 0 1 0 4 0 2 2 0 0 0-4 0ZM6 17a2 2 0 1 0 4 0 2 2 0 0 0-4 0Z',
+  course: 'M14.5 6a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3ZM5.5 11l3-3 4 .5-2.5 5 4 2.5-1 5M10 13.5l-2 4H4M12.5 8.5l2.5 3h3.5',
+  velo: 'M5.5 18.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7Zm13 0a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7ZM5.5 15 9 8h6.5l3 7M9 8l3.5 7 3-7M7.5 8h3M15.5 8 15 5.5h2.5',
+  rando: 'm2.5 19 7-12 4 7 2-3 6 8ZM7.5 10.5l2 1.5 2-1.5',
+  marche: 'M12.5 6a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3ZM12 8.5v6l3 6.5M12 14.5 9 21M8.5 13l.5-3 3-1.5 2 3 2.5 1',
+  peche: 'M3 12c3-5 10-6.5 14 0-4 6.5-11 5-14 0Zm14 0 4-4v8ZM7.5 11.2v.1',
+  autre: 'M3 12h4l3-7 4 14 3-7h4',
+  sports: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z',
+  carte: 'm3 6 6-2 6 2 6-2v14l-6 2-6-2-6 2ZM9 4v14M15 6v14',
+  planning: 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4M8 14h3M13 14h3',
+  position: 'M12 5a7 7 0 1 0 0 14 7 7 0 0 0 0-14ZM12 2v5M12 17v5M2 12h5M17 12h5',
+  calques: 'm12 4 9 5-9 5-9-5ZM3 14l9 5 9-5',
+  loupe: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14ZM16 16l5 5',
+  son: 'M4 9v6h4l5 4V5L8 9ZM16.5 9a4 4 0 0 1 0 6M19 6.500a8 8 0 0 1 0 11',
+  muet: 'M4 9v6h4l5 4V5L8 9ZM17 9.500l5 5M22 9.500l-5 5',
+  fleche: 'M12 20V5M6 11l6-6 6 6',
+  gauche: 'm15 5-7 7 7 7', droite: 'm9 5 7 7-7 7',
+};
+export const icone = (nom) => h('svg', { viewBox: '0 0 24 24', class: 'icone', 'aria-hidden': 'true' }, h('path', { d: TRACES[nom] }));

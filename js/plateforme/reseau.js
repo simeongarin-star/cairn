@@ -1,0 +1,98 @@
+// Les seuls échanges avec l'extérieur, toujours à ta demande : un trajet, une recherche, un sentier ou la météo.
+// Ton profil, ton journal et tes spots ne partent jamais.
+import { urlTrajet, urlBoucle, lireBrouter, sansCulDeSac, rayonDepart, rayonCorrige } from '../logique/trajets.js';
+import { depuisMercator, versMercator } from '../logique/geo.js';
+
+export class ErreurReseau extends Error {}
+const memoire = new Map(); // évite de redemander deux fois la même chose
+let file = Promise.resolve();
+const attendre = (ms) => new Promise((ok) => { setTimeout(ok, ms); });
+
+async function demander(url, secondes = 25) {
+  if (memoire.has(url)) return memoire.get(url);
+  if (navigator.onLine === false) throw new ErreurReseau('Pas de réseau. Réessaie quand tu auras de la connexion.');
+  let r;
+  try { r = await fetch(url, { signal: AbortSignal.timeout(secondes * 1000), credentials: 'omit' }); } catch {
+    throw new ErreurReseau('Le service ne répond pas. Vérifie ta connexion et réessaie.');
+  }
+  const texte = await r.text();
+  if (!r.ok) {
+    const e = new ErreurReseau(r.status === 429 ? 'Trop de demandes d’un coup. Attends une minute.' : 'Le service n’a pas trouvé de réponse. Réessaie, ou essaie un autre endroit.');
+    e.retenter = r.status !== 429 && !/not mapped|not found|no track/i.test(texte); // BRouter surchargé : souvent, le deuxième essai passe
+    throw e;
+  }
+  let json;
+  try { json = JSON.parse(texte); } catch { throw new ErreurReseau('Aucun chemin trouvé ici. Rapproche le départ d’une route ou d’un sentier.'); }
+  if (memoire.size > 60) memoire.delete(memoire.keys().next().value);
+  memoire.set(url, json);
+  return json;
+}
+// BRouter est offert par des bénévoles : une seule demande à la fois, avec une pause.
+function poliment(action) {
+  const suite = file.then(action);
+  file = suite.catch(() => {}).then(() => attendre(300));
+  return suite;
+}
+const brouter = (url) => poliment(async () => {
+  try { return lireBrouter(await demander(url, 40)); } catch (e) {
+    if (!e.retenter) throw e;
+    await attendre(1500);
+    return lireBrouter(await demander(url, 40));
+  }
+});
+
+export const itineraire = (points, profil, variante) => brouter(urlTrajet(points, profil, variante));
+
+export async function boucle(depart, profil, km, direction) {
+  let rayon = rayonDepart(km), mieux = null;
+  for (let essai = 0; essai < 2; essai++) {
+    const t = sansCulDeSac(await brouter(urlBoucle(depart, profil, rayon, direction)));
+    if (!mieux || Math.abs(t.distance - km) < Math.abs(mieux.distance - km)) mieux = t;
+    if (Math.abs(mieux.distance - km) / km < 0.15) break;
+    rayon = rayonCorrige(rayon, km, t.distance);
+  }
+  return mieux;
+}
+
+export async function chercherLieu(texte) {
+  const j = await demander(`https://data.geopf.fr/geocodage/search?q=${encodeURIComponent(texte)}&index=address,poi&limit=6`, 10);
+  return (j.features ?? []).map((f) => {
+    const p = f.properties, nom = p.label ?? p.toponym ?? [p.name].flat()[0] ?? 'Lieu';
+    return { nom, detail: [...new Set([[p.city].flat()[0], [p.postcode].flat()[0], p.label ? null : [p.category].flat().at(-1)])].filter((x) => x && !String(nom).includes(x)).join(' · '), point: [f.geometry.coordinates[1], f.geometry.coordinates[0]] };
+  }).filter((x, i, l) => l.findIndex((y) => y.nom === x.nom && y.detail === x.detail) === i);
+}
+
+const wmt = (type) => `https://${type}.waymarkedtrails.org/api/v1`;
+export async function sentiersIci(type, sudOuest, nordEst) {
+  const [a, b] = [versMercator(sudOuest), versMercator(nordEst)];
+  const j = await demander(`${wmt(type)}/list/by_area?bbox=${[...a, ...b].map((n) => Math.round(n)).join(',')}&limit=30`, 15);
+  return (j.results ?? []).filter((r) => r.name || r.ref).map((r) => ({ id: r.id, nom: r.name ?? r.ref, ref: r.name ? r.ref : null, groupe: r.group }));
+}
+export async function sentier(type, id) {
+  const base = `${wmt(type)}/details/relation/${Number(id)}`;
+  const d = await demander(base, 20);
+  const alt = await demander(`${base}/way-elevation`, 20).catch(() => null);
+  const ways = [];
+  const parcourir = (x) => { for (const w of x?.ways ?? []) ways.push(w); for (const m of x?.main ?? []) parcourir(m); for (const f of x?.forward ?? []) parcourir(Array.isArray(f) ? { main: f } : f); };
+  parcourir(d.route);
+  const points = [];
+  for (const w of ways) {
+    const releves = alt?.segments?.[w.id]?.elevation;
+    let c = releves?.length > 1 ? releves.map((e) => [...depuisMercator(e.x, e.y), e.ele]) : (w.geometry?.coordinates ?? []).map(([x, y]) => [...depuisMercator(x, y), null]);
+    if (releves?.length > 1 && w.geometry?.coordinates?.length) { // même sens que la carte
+      const [x] = w.geometry.coordinates[0], y = w.geometry.coordinates[0][1], bout = releves.at(-1), tete = releves[0];
+      if (Math.hypot(bout.x - x, bout.y - y) < Math.hypot(tete.x - x, tete.y - y)) c = c.reverse();
+    }
+    points.push(...c);
+  }
+  if (points.length < 2) throw new ErreurReseau('Le tracé de ce circuit n’est pas disponible.');
+  return { nom: d.name ?? d.ref ?? 'Circuit', operateur: d.operator ?? null, points, distance: (d.route?.length ?? 0) / 1000 };
+}
+
+const TEMPS = [[0, 'Soleil'], [2, 'Éclaircies'], [3, 'Nuageux'], [48, 'Brouillard'], [57, 'Bruine'], [67, 'Pluie'], [77, 'Neige'], [82, 'Averses'], [86, 'Neige'], [99, 'Orage']];
+// La position est arrondie à 10 km près : le service météo ne connaît pas ton spot.
+export async function meteoIci([lat, lon]) {
+  const c = (await demander(`https://api.open-meteo.com/v1/forecast?latitude=${lat.toFixed(1)}&longitude=${lon.toFixed(1)}&current=temperature_2m,weather_code,wind_speed_10m,surface_pressure`, 10)).current;
+  memoire.clear();
+  return `${TEMPS.find(([n]) => c.weather_code <= n)?.[1] ?? 'Variable'}, ${Math.round(c.temperature_2m)} °C, vent ${Math.round(c.wind_speed_10m)} km/h, ${Math.round(c.surface_pressure)} hPa`;
+}

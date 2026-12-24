@@ -1,0 +1,24 @@
+// Petits réglages propres à cet appareil. La dernière zone de carte vue reste ici aussi, jamais envoyée.
+const lire = (cle) => { try { return localStorage.getItem(`cairn.${cle}`); } catch { return null; } };
+const ecrire = (cle, v) => { try { localStorage.setItem(`cairn.${cle}`, v); } catch { /* stockage bloqué */ } };
+
+export const themeChoisi = () => lire('theme') ?? 'auto';
+export function choisirTheme(theme) {
+  ecrire('theme', theme);
+  window.appliquerTheme(); // défini dans theme.js, chargé avant l'affichage
+}
+export const dureeRepos = () => Number(lire('dureeRepos')) || 90;
+export const choisirDureeRepos = (s) => ecrire('dureeRepos', String(s));
+export const finRepos = () => Number(lire('finRepos')) || 0;
+export const noterFinRepos = (t) => ecrire('finRepos', String(t));
+export const derniereSauvegarde = () => Number(lire('derniereSauvegarde')) || null;
+export const noterSauvegarde = () => ecrire('derniereSauvegarde', String(Date.now()));
+const lireJson = (cle, defaut) => { try { return JSON.parse(lire(cle)) ?? defaut; } catch { return defaut; } };
+export const vueCarte = () => lireJson('vueCarte', { lat: 46.6, lon: 2.4, zoom: 5 });
+export const noterVueCarte = (v) => ecrire('vueCarte', JSON.stringify(v));
+export const choixCarte = () => ({ fond: 'plan', sentiers: '', ...lireJson('choixCarte', {}) });
+export const noterChoixCarte = (c) => ecrire('choixCarte', JSON.stringify(c));
+export const voixActive = () => lire('voix') !== 'non';
+export const activerVoix = (oui) => ecrire('voix', oui ? 'oui' : 'non');
+export const ancienneBaseReprise = () => lire('ancienneBase') === 'reprise';
+export const noterReprise = () => ecrire('ancienneBase', 'reprise');

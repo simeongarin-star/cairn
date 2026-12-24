@@ -1,0 +1,90 @@
+import { STATS } from '../config/seuils.js';
+import { SPORTS } from '../config/sports.js';
+import { jourValide, dateHeureValide } from './dates.js';
+
+export const APPLICATION = 'cairn';
+const NOMS_ACCEPTES = [APPLICATION, 'rang-s']; // les sauvegardes faites avant le nom Cairn restent lisibles
+export const FORMAT = 2; // 2 : trajets, spots de pêche et planning. À augmenter si la structure des données change
+const TAILLE_PHOTO_MAX = 2_000_000;
+
+export const creerSauvegarde = ({ profil, mesures, activites, trajets = [], spots = [], seances = [] }, maintenant = new Date()) => ({
+  application: APPLICATION, format: FORMAT, exporteLe: maintenant.toISOString(),
+  donnees: { profil, mesures, activites, trajets, spots, seances },
+});
+
+const objet = (x) => x !== null && typeof x === 'object' && !Array.isArray(x);
+const positif = (x) => Number.isFinite(x) && x >= 0 && x < 1e12;
+const facultatif = (x, test) => x === null || x === undefined || test(x);
+const texte = (x) => typeof x === 'string' && x.length < 200_000;
+const identifiant = (x) => texte(x) && x.length > 0 && x.length < 100;
+export const photoValide = (x) =>
+  texte(x) && x.length < TAILLE_PHOTO_MAX && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(x);
+
+const liste = (x, test) => Array.isArray(x) && x.every(test);
+const exoPerso = (e) => objet(e) && identifiant(e.id) && texte(e.nom) && ['charge', 'corps'].includes(e.type);
+const athletePerso = (a) => objet(a) && identifiant(a.id) && texte(a.nom) && objet(a.chiffres) && Object.values(a.chiffres).every(positif);
+const tirValide = (t) => objet(t) && typeof t.ok === 'boolean' && (t.lf === true || (positif(t.x) && positif(t.y) && t.x <= 15 && t.y <= 14));
+const matchValide = (m) => objet(m) && positif(m.points) && positif(m.rebonds) && positif(m.passes);
+const muscuValide = (m) => objet(m) && facultatif(m.poidsCorps, positif) &&
+  liste(m.exercices, (e) => objet(e) && identifiant(e.exo) && liste(e.series, (s) => objet(s) && positif(s.poids) && positif(s.reps)));
+
+const nombreOuNul = (x) => x === null || x === undefined || Number.isFinite(x);
+const degres = (x, max) => Number.isFinite(x) && Math.abs(x) <= max;
+const lieu = (o) => degres(o.lat, 90) && degres(o.lon, 180);
+const pointValide = (p) => Array.isArray(p) && p.length >= 2 && degres(p[0], 90) && degres(p[1], 180) && nombreOuNul(p[2]) && nombreOuNul(p[3]);
+const traceValide = (t) => liste(t, (seg) => liste(seg, pointValide));
+const priseValide = (p) => objet(p) && texte(p.espece) && facultatif(p.taille, positif) && facultatif(p.poids, positif) && facultatif(p.leurre, texte) && facultatif(p.photo, photoValide);
+const pecheValide = (p) => objet(p) && facultatif(p.spot, identifiant) && facultatif(p.lieu, texte) && facultatif(p.meteo, texte) && liste(p.prises, priseValide);
+const trajetValide = (t) => objet(t) && identifiant(t.id) && texte(t.nom) && SPORTS.some((s) => s.id === t.sport) && positif(t.distance) && facultatif(t.denivele, positif) &&
+  liste(t.points, pointValide) && t.points.length > 1 && facultatif(t.indications, (l) => liste(l, (x) => objet(x) && Number.isInteger(x.i) && x.i >= 0 && x.i < t.points.length && Number.isFinite(x.code)));
+const spotValide = (s) => objet(s) && identifiant(s.id) && texte(s.nom) && lieu(s) && facultatif(s.notes, texte);
+const heure = (x) => /^([01]\d|2[0-3]):[0-5]\d$/.test(x);
+const seanceValide = (s) => objet(s) && identifiant(s.id) && jourValide(s.date) && facultatif(s.heure, heure) && texte(s.titre) && SPORTS.some((x) => x.id === s.sport) &&
+  positif(s.duree) && facultatif(s.etapes, (l) => liste(l, texte)) && facultatif(s.exercices, (l) => liste(l, identifiant));
+const creneauValide = (c) => objet(c) && identifiant(c.id) && Number.isInteger(c.jour) && c.jour >= 0 && c.jour <= 6 && texte(c.nom) && heure(c.debut) && heure(c.fin) && facultatif(c.type, texte);
+
+const profilValide = (p) => objet(p) && facultatif(p.pseudo, texte) && facultatif(p.poste, texte) &&
+  facultatif(p.taille, positif) && facultatif(p.poids, positif) && facultatif(p.photo, photoValide) &&
+  facultatif(p.modeles, (l) => liste(l, identifiant)) && facultatif(p.athletes, (l) => liste(l, athletePerso)) &&
+  facultatif(p.exercices, (l) => liste(l, exoPerso)) && facultatif(p.emploi, (l) => liste(l, creneauValide)) && facultatif(p.vacances, (l) => liste(l, jourValide));
+const mesureValide = (m) => objet(m) && identifiant(m.id) && STATS.some((s) => s.id === m.stat) &&
+  jourValide(m.date) && Number.isFinite(m.valeur) && facultatif(m.details, objet);
+const activiteValide = (a) => objet(a) && identifiant(a.id) && SPORTS.some((s) => s.id === a.sport) &&
+  dateHeureValide(a.debut) && positif(a.duree) && facultatif(a.distance, positif) &&
+  facultatif(a.denivele, positif) && facultatif(a.notes, texte) &&
+  facultatif(a.tirs, (l) => liste(l, tirValide)) && facultatif(a.match, matchValide) && facultatif(a.muscu, muscuValide) &&
+  facultatif(a.trace, traceValide) && facultatif(a.peche, pecheValide) && facultatif(a.secondes, positif) && facultatif(a.vitesseMax, positif) && facultatif(a.titre, texte);
+
+// On vérifie TOUT avant de toucher aux données : un fichier abîmé ne casse rien.
+export function lireSauvegarde(contenu) {
+  let s;
+  try { s = JSON.parse(contenu); } catch { return { erreur: 'Ce fichier n’est pas une sauvegarde lisible.' }; }
+  if (!objet(s) || !NOMS_ACCEPTES.includes(s.application) || !objet(s.donnees)) return { erreur: 'Ce fichier ne vient pas de Cairn.' };
+  if (!Number.isInteger(s.format) || s.format < 1) return { erreur: 'Format de sauvegarde inconnu.' };
+  if (s.format > FORMAT) return { erreur: 'Cette sauvegarde vient d’une version plus récente. Mets d’abord l’appli à jour.' };
+  const { profil = null, mesures, activites, trajets = [], spots = [], seances = [] } = s.donnees; // absents du format 1
+  if (profil !== null && !profilValide(profil)) return { erreur: 'Le profil de cette sauvegarde est abîmé.' };
+  if (!Array.isArray(mesures) || !mesures.every(mesureValide)) return { erreur: 'Les mesures de cette sauvegarde sont abîmées.' };
+  if (!Array.isArray(activites) || !activites.every(activiteValide)) return { erreur: 'Le journal de cette sauvegarde est abîmé.' };
+  if (!liste(trajets, trajetValide)) return { erreur: 'Les trajets de cette sauvegarde sont abîmés.' };
+  if (!liste(spots, spotValide)) return { erreur: 'Les spots de cette sauvegarde sont abîmés.' };
+  if (!liste(seances, seanceValide)) return { erreur: 'Le planning de cette sauvegarde est abîmé.' };
+  const complets = trajets.map((t) => ({ ...t, denivele: t.denivele ?? null, indications: t.indications ?? [] })); // les écrans comptent dessus
+  return { donnees: { profil, mesures, activites, trajets: complets, spots, seances }, exporteLe: texte(s.exporteLe) ? s.exporteLe : null };
+}
+
+// Fusion : on garde tout ; si un élément existe des deux côtés, la version modifiée en dernier gagne.
+export function fusionner(actuel, importe) {
+  const plusRecent = (a, b) => ((b.modifieLe ?? 0) > (a.modifieLe ?? 0) ? b : a);
+  const listes = (x, y) => {
+    const m = new Map(x.map((e) => [e.id, e]));
+    for (const e of y) m.set(e.id, m.has(e.id) ? plusRecent(m.get(e.id), e) : e);
+    return [...m.values()];
+  };
+  return {
+    profil: actuel.profil && importe.profil ? plusRecent(actuel.profil, importe.profil) : actuel.profil ?? importe.profil,
+    mesures: listes(actuel.mesures, importe.mesures),
+    activites: listes(actuel.activites, importe.activites),
+    ...Object.fromEntries(['trajets', 'spots', 'seances'].map((m) => [m, listes(actuel[m] ?? [], importe[m] ?? [])])),
+  };
+}
