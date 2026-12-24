@@ -4,6 +4,7 @@
 !/.github/
 !/README.md
 !/package.json
+!/package-lock.json
 !/app/
 !/outils/
 !/serveur/

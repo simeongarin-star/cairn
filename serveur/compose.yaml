@@ -11,6 +11,14 @@ services:
       CAIRN_ENTETE_IP: ${CAIRN_ENTETE_IP:-}
       CAIRN_COMPTES_MAX: ${CAIRN_COMPTES_MAX:-100}
       CAIRN_PLACE_MO: ${CAIRN_PLACE_MO:-5000}
+      CAIRN_CONTACT: ${CAIRN_CONTACT:-}
+      PROXY_IPS: ${PROXY_IPS:-}
+      OIDC_ISSUER: ${OIDC_ISSUER:-}
+      OIDC_CLIENT_ID: ${OIDC_CLIENT_ID:-}
+      OIDC_CLIENT_SECRET: ${OIDC_CLIENT_SECRET:-}
+      SIGNAL_SECRET: ${SIGNAL_SECRET:-}
+      GROUPE_ACCES: ${GROUPE_ACCES:-}
+      CREATION_AUTO: ${CREATION_AUTO:-non}
     ports:
       - "127.0.0.1:${CAIRN_PORT:-8080}:8080" # jamais ouvert sur le réseau : seul le proxy ou le tunnel de la machine y accède
     volumes:

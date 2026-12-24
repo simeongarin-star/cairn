@@ -1,5 +1,5 @@
 // Le compte, les amis et leurs publications. Rien n'est gardé sur le téléphone : tout est relu sur le serveur.
-import { demander, comptesPossibles } from '../plateforme/serveur.js';
+import { demander, comptesPossibles, comptePartage } from '../plateforme/serveur.js';
 import { etat } from './magasin.js';
 import { calculerProfil } from '../logique/profil.js';
 import { fichePublique } from '../logique/partage.js';
@@ -7,7 +7,7 @@ import { jourLocal } from '../logique/dates.js';
 import { partageDepuisIci, noterPartageIci } from '../plateforme/preferences.js';
 
 const vide = () => ({ amis: [], recues: [], envoyees: [], bloques: [], fils: new Map(), appareils: null, lu: 0 });
-export const reseau = { pret: false, moi: null, inscriptions: false, erreur: null, ...vide() };
+export const reseau = { pret: false, moi: null, inscriptions: false, erreur: null, contact: '', adresseCompte: null, ...vide() };
 const abonnes = new Set();
 export const abonnerAmis = (f) => abonnes.add(f);
 const prevenir = () => abonnes.forEach((f) => f());
@@ -33,11 +33,15 @@ export async function chercherServeur() {
   if (!amisPossibles()) return;
   try {
     const r = await demander('GET', 'etat');
-    Object.assign(reseau, { pret: true, erreur: null, moi: r.moi, inscriptions: r.inscriptions });
+    Object.assign(reseau, { pret: true, erreur: null, moi: r.moi, inscriptions: r.inscriptions, contact: r.contact, adresseCompte: r.adresseCompte });
+    if (!r.moi) Object.assign(reseau, vide());
+    if (r.message) annonce = r.message;
     if (r.moi) await actualiser();
   } catch (e) { reseau.erreur = e.message; }
   prevenir();
 }
+let annonce = null; // le résultat de la connexion, dit une seule fois
+export const prendreAnnonce = () => { const a = annonce; annonce = null; return a; };
 let enCours = null;
 export function actualiser() {
   enCours ??= (async () => {
@@ -87,8 +91,13 @@ async function entrer(chemin, corps) {
 export const creerCompte = (corps) => entrer('inscription', corps);
 export const seConnecter = (corps) => entrer('connexion', corps);
 export const recupererCompte = (corps) => entrer('secours', corps);
-export async function seDeconnecter() { await demander('POST', 'deconnexion'); oublier(); prevenir(); }
-export async function supprimerCompte(motDePasse) { await appel('POST', 'moi/supprimer', { motDePasse }); oublier(); prevenir(); }
+export async function seDeconnecter() {
+  const { redirection } = await demander('POST', comptePartage() ? 'auth/logout' : 'deconnexion');
+  oublier();
+  if (redirection) location.href = redirection; // ferme aussi le compte partagé, puis revient ici
+  else prevenir();
+}
+export async function supprimerCompte(motDePasse) { await appel('POST', 'moi/supprimer', comptePartage() ? { confirmation: 'SUPPRIMER' } : { motDePasse }); oublier(); prevenir(); }
 export async function changerMotDePasse(ancien, motDePasse) { await appel('POST', 'moi/mot-de-passe', { ancien, motDePasse }); reseau.appareils = null; prevenir(); }
 export async function lireAppareils() { reseau.appareils = (await appel('GET', 'moi/appareils')).appareils; prevenir(); }
 export async function fermerAutresAppareils() { await appel('POST', 'moi/appareils/fermer'); await lireAppareils(); }

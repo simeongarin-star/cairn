@@ -1,11 +1,15 @@
 // La base de données : un seul fichier SQLite. Toutes les demandes sont préparées, jamais de texte collé dans une requête.
 import { DatabaseSync } from 'node:sqlite';
 import { randomUUID } from 'node:crypto';
+import { codeAuHasard } from './secrets.mjs';
 
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS comptes (
   id TEXT PRIMARY KEY, pseudo TEXT NOT NULL, pseudo_cle TEXT NOT NULL UNIQUE, mot_de_passe TEXT NOT NULL, secours TEXT NOT NULL,
   code_ami TEXT NOT NULL UNIQUE, fiche TEXT, cree_le INTEGER NOT NULL) STRICT;
+CREATE TABLE IF NOT EXISTS connexions (
+  jeton TEXT PRIMARY KEY, state TEXT NOT NULL, nonce TEXT NOT NULL, verifier TEXT NOT NULL, retour TEXT NOT NULL, mode TEXT NOT NULL, compte TEXT, expire_le INTEGER NOT NULL) STRICT;
+CREATE TABLE IF NOT EXISTS jetons_vus (jti TEXT PRIMARY KEY, expire_le INTEGER NOT NULL) STRICT;
 CREATE TABLE IF NOT EXISTS sessions (
   jeton TEXT PRIMARY KEY, compte TEXT NOT NULL REFERENCES comptes(id) ON DELETE CASCADE, cree_le INTEGER NOT NULL, vu_le INTEGER NOT NULL, appareil TEXT NOT NULL) STRICT;
 CREATE INDEX IF NOT EXISTS sessions_compte ON sessions(compte);
@@ -26,15 +30,19 @@ CREATE INDEX IF NOT EXISTS photos_publication ON photos(publication, ordre);
 CREATE TABLE IF NOT EXISTS jaimes (
   publication TEXT NOT NULL REFERENCES publications(id) ON DELETE CASCADE, compte TEXT NOT NULL REFERENCES comptes(id) ON DELETE CASCADE, cree_le INTEGER NOT NULL, PRIMARY KEY (publication, compte)) STRICT;
 `;
+// Colonnes ajoutées pour la connexion partagée. « sub » : l'identifiant du compte partagé, la seule clé qui le relie.
+const AJOUTS = [['comptes', 'sub', 'TEXT'], ['comptes', 'bloque', 'INTEGER NOT NULL DEFAULT 0'], ['comptes', 'a_relire', 'INTEGER NOT NULL DEFAULT 0'], ['sessions', 'lu_le', 'INTEGER NOT NULL DEFAULT 0']];
 const JOUR = 86400000;
 export const SESSION = { inactif: 30 * JOUR, total: 180 * JOUR };
 export const PHOTOS_MAX_PAR_COMPTE = 150e6; // octets
 const PUBLICATIONS_MAX = 3000;
 
-export function ouvrirBase(chemin, maintenant = () => Date.now()) {
+export function ouvrirBase(chemin, maintenant = () => Date.now(), duree = SESSION) {
   const db = new DatabaseSync(chemin, { enableForeignKeyConstraints: true, timeout: 5000 });
   db.exec('PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL; PRAGMA secure_delete = ON; PRAGMA trusted_schema = OFF;');
   db.exec(SCHEMA);
+  for (const [table, nom, type] of AJOUTS) if (!db.prepare('SELECT 1 FROM pragma_table_info(?) WHERE name = ?').get(table, nom)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${nom} ${type}`);
+  db.exec('CREATE UNIQUE INDEX IF NOT EXISTS comptes_sub ON comptes(sub)');
   const pretes = new Map();
   const q = (sql) => { if (!pretes.has(sql)) pretes.set(sql, db.prepare(sql)); return pretes.get(sql); };
   const un = (sql, ...x) => q(sql).get(...x) ?? null, tous = (sql, ...x) => q(sql).all(...x), faire = (sql, ...x) => q(sql).run(...x).changes;
@@ -53,6 +61,31 @@ export function ouvrirBase(chemin, maintenant = () => Date.now()) {
     nombreComptes: () => un('SELECT count(*) AS n FROM comptes').n,
     compteParPseudo: (cle) => un('SELECT * FROM comptes WHERE pseudo_cle = ?', cle),
     compte: (id) => un('SELECT * FROM comptes WHERE id = ?', id),
+    // Connexion partagée
+    creerCompteSub({ sub, pseudo, cle }) {
+      const id = randomUUID();
+      faire("INSERT INTO comptes (id, pseudo, pseudo_cle, mot_de_passe, secours, code_ami, sub, cree_le) VALUES (?, ?, ?, '', '', ?, ?, ?)", id, pseudo, cle, codeAuHasard(10), sub, maintenant());
+      return id;
+    },
+    compteParSub: (sub) => un('SELECT * FROM comptes WHERE sub = ?', sub),
+    changerPseudo: (id, pseudo, cle) => faire('UPDATE comptes SET pseudo = ?, pseudo_cle = ? WHERE id = ?', pseudo, cle, id),
+    marquerARelire: (sub) => faire('UPDATE comptes SET a_relire = ? WHERE sub = ?', maintenant(), sub),
+    sessionRelue: (jeton) => faire('UPDATE sessions SET lu_le = ? WHERE jeton = ?', maintenant() + 1, jeton),
+    fermerToutes: (id) => faire('DELETE FROM sessions WHERE compte = ?', id),
+    ouvrirConnexion(jeton, { state, nonce, verifier, retour, mode, compte }, dureeMs) {
+      faire('DELETE FROM connexions WHERE expire_le < ?', maintenant());
+      faire('INSERT INTO connexions (jeton, state, nonce, verifier, retour, mode, compte, expire_le) VALUES (?, ?, ?, ?, ?, ?, ?, ?)', jeton, state, nonce, verifier, retour, mode, compte, maintenant() + dureeMs);
+    },
+    prendreConnexion(jeton) {
+      const l = un('DELETE FROM connexions WHERE jeton = ? RETURNING *', jeton);
+      return l && l.expire_le > maintenant() ? l : null;
+    },
+    jtiNouveau(jti, expire) {
+      faire('DELETE FROM jetons_vus WHERE expire_le < ?', maintenant());
+      return faire('INSERT OR IGNORE INTO jetons_vus (jti, expire_le) VALUES (?, ?)', jti, expire) === 1;
+    },
+    // Coupe tout de suite l'accès d'une personne, sans effacer son compte.
+    bloquerCompte: (id, oui) => ensemble(() => { faire('UPDATE comptes SET bloque = ? WHERE id = ?', oui ? 1 : 0, id); if (oui) faire('DELETE FROM sessions WHERE compte = ?', id); }),
     // Le mot de passe change et toutes les connexions se ferment, en une seule fois.
     // « ancien » : ne change rien si le mot de passe n'est plus celui qui a été vérifié.
     changerMotDePasse: (id, motDePasse, secours, ancien = null) => ensemble(() => {
@@ -67,18 +100,18 @@ export function ouvrirBase(chemin, maintenant = () => Date.now()) {
     // Connexions
     ouvrirSession(jeton, compte, appareil) {
       const t = maintenant();
-      faire('DELETE FROM sessions WHERE vu_le < ? OR cree_le < ?', t - SESSION.inactif, t - SESSION.total);
-      faire('INSERT INTO sessions (jeton, compte, cree_le, vu_le, appareil) VALUES (?, ?, ?, ?, ?)', jeton, compte, t, t, appareil);
+      faire('DELETE FROM sessions WHERE vu_le < ? OR cree_le < ?', t - duree.inactif, t - duree.total);
+      faire('INSERT INTO sessions (jeton, compte, cree_le, vu_le, appareil, lu_le) VALUES (?, ?, ?, ?, ?, ?)', jeton, compte, t, t, appareil, t + 1);
       faire('DELETE FROM sessions WHERE compte = ? AND jeton NOT IN (SELECT jeton FROM sessions WHERE compte = ? ORDER BY vu_le DESC, rowid DESC LIMIT 10)', compte, compte);
     },
     compteDeSession(jeton) {
       const t = maintenant();
-      const s = un('SELECT s.vu_le, c.id, c.pseudo, c.code_ami, c.fiche FROM sessions s JOIN comptes c ON c.id = s.compte WHERE s.jeton = ? AND s.vu_le >= ? AND s.cree_le >= ?', jeton, t - SESSION.inactif, t - SESSION.total);
+      const s = un('SELECT s.vu_le, s.lu_le, c.id, c.pseudo, c.code_ami, c.fiche, c.a_relire FROM sessions s JOIN comptes c ON c.id = s.compte WHERE s.jeton = ? AND s.vu_le >= ? AND s.cree_le >= ? AND c.bloque = 0', jeton, t - duree.inactif, t - duree.total);
       if (s && t - s.vu_le > 3600000) faire('UPDATE sessions SET vu_le = ? WHERE jeton = ?', t, jeton);
       return s;
     },
     fermerSession: (jeton) => faire('DELETE FROM sessions WHERE jeton = ?', jeton),
-    appareils: (moi, jeton) => { const t = maintenant(); return tous('SELECT appareil, vu_le AS vu, jeton = ? AS actuel FROM sessions WHERE compte = ? AND vu_le >= ? AND cree_le >= ? ORDER BY actuel DESC, vu_le DESC', jeton, moi, t - SESSION.inactif, t - SESSION.total).map((s) => ({ ...s, actuel: s.actuel === 1 })); },
+    appareils: (moi, jeton) => { const t = maintenant(); return tous('SELECT appareil, vu_le AS vu, jeton = ? AS actuel FROM sessions WHERE compte = ? AND vu_le >= ? AND cree_le >= ? ORDER BY actuel DESC, vu_le DESC', jeton, moi, t - duree.inactif, t - duree.total).map((s) => ({ ...s, actuel: s.actuel === 1 })); },
     fermerAutres: (moi, jeton) => faire('DELETE FROM sessions WHERE compte = ? AND jeton <> ?', moi, jeton),
     // Amis
     sontAmis: (x, y) => un('SELECT 1 FROM amities WHERE a = ? AND b = ? AND accepte = 1', ...paire(x, y)) !== null,
@@ -151,7 +184,7 @@ export function ouvrirBase(chemin, maintenant = () => Date.now()) {
     nePlusAimer: (moi, id) => faire('DELETE FROM jaimes WHERE publication = ? AND compte = ?', id, moi),
     // Pour la personne qui héberge (gerer.mjs)
     retirerPublication: (id) => faire('DELETE FROM publications WHERE id = ?', id),
-    listeComptes: () => tous('SELECT c.pseudo, c.cree_le, (SELECT count(*) FROM publications p WHERE p.compte = c.id) AS publications FROM comptes c ORDER BY c.cree_le'),
+    listeComptes: () => tous('SELECT c.pseudo, c.cree_le, c.bloque, (SELECT count(*) FROM publications p WHERE p.compte = c.id) AS publications FROM comptes c ORDER BY c.cree_le'),
     sauvegarder: (fichier) => q('VACUUM INTO ?').run(fichier),
   };
   return base;

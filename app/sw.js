@@ -1,6 +1,6 @@
 // Garde une copie de l'appli pour l'ouvrir sans réseau.
 // Les deux lignes suivantes sont écrites par « npm run preparer » : ne pas les modifier à la main.
-const VERSION = '20e194b738ee';
+const VERSION = 'aaf6623ab931';
 const FICHIERS = ["./","icones/icone-180.png","icones/icone-192.png","icones/icone-512.png","icones/logo.svg","index.html","js/app.js","js/config/athletes.js","js/config/cartes.js","js/config/coach.js","js/config/exercices.js","js/config/joueurs.js","js/config/peche.js","js/config/programme.js","js/config/seuils.js","js/config/sports.js","js/donnees/amis.js","js/donnees/base.js","js/donnees/enregistreur.js","js/donnees/magasin.js","js/ecrans/accueil.js","js/ecrans/activite.js","js/ecrans/amis.js","js/ecrans/basket.js","js/ecrans/bilan-seance.js","js/ecrans/carnet.js","js/ecrans/carte.js","js/ecrans/coach.js","js/ecrans/compte.js","js/ecrans/consignes.js","js/ecrans/fin-seance.js","js/ecrans/gps.js","js/ecrans/installer.js","js/ecrans/journal.js","js/ecrans/modeles.js","js/ecrans/muscu.js","js/ecrans/pauses.js","js/ecrans/peche-meteo.js","js/ecrans/peche.js","js/ecrans/planning.js","js/ecrans/profil-modifier.js","js/ecrans/profil.js","js/ecrans/publier.js","js/ecrans/reglages.js","js/ecrans/sports.js","js/ecrans/spots.js","js/ecrans/stat.js","js/ecrans/terrains.js","js/ecrans/tests-filmes.js","js/interface/altitude.js","js/interface/bandeau.js","js/interface/boutons.js","js/interface/calendrier.js","js/interface/carte.js","js/interface/champs.js","js/interface/courbe.js","js/interface/dessin-trace.js","js/interface/dessins-visite.js","js/interface/dom.js","js/interface/icones.js","js/interface/jauge.js","js/interface/lecteur-video.js","js/interface/message.js","js/interface/publication.js","js/interface/radar.js","js/interface/rang.js","js/interface/repos.js","js/interface/scene.js","js/interface/terrain.js","js/interface/textes.js","js/logique/basket.js","js/logique/circuits.js","js/logique/coach.js","js/logique/dates.js","js/logique/derivees.js","js/logique/geo.js","js/logique/gps.js","js/logique/gpx.js","js/logique/journal.js","js/logique/mesures.js","js/logique/meteo-peche.js","js/logique/modeles.js","js/logique/muscu.js","js/logique/navigation.js","js/logique/nombres.js","js/logique/partage.js","js/logique/peche.js","js/logique/profil.js","js/logique/programme.js","js/logique/rangs.js","js/logique/sauvegarde.js","js/logique/terrains.js","js/logique/tests-filmes.js","js/logique/trajets.js","js/logique/xp.js","js/plateforme/android.js","js/plateforme/camera.js","js/plateforme/ecran.js","js/plateforme/fichiers.js","js/plateforme/installation.js","js/plateforme/position.js","js/plateforme/preferences.js","js/plateforme/reseau.js","js/plateforme/serveur.js","js/plateforme/theme.js","js/plateforme/voix.js","manifest.webmanifest","style/carte.css","style/composants.css","style/polices/OFL.txt","style/polices/gabarito.woff2","style/variables.css","vendor/leaflet/LICENSE.txt","vendor/leaflet/leaflet.css","vendor/leaflet/leaflet.js"];
 
 const CACHE = `cairn-${VERSION}`;
@@ -11,12 +11,20 @@ self.addEventListener('activate', (e) => e.waitUntil((async () => {
   await self.clients.claim();
 })()));
 self.addEventListener('message', (e) => { if (e.data === 'activer') self.skipWaiting(); });
+// Avec un compte partagé, le serveur a parfois besoin de vérifier la connexion à l'ouverture : on lui demande, 2 secondes au plus.
+// La page, elle, vient toujours de la copie : l'appli s'ouvre donc aussi sans réseau.
+async function verifierCompte(demande, page) {
+  if (!(await page.clone().text()).includes('data-comptes="partage"')) return null;
+  const r = await Promise.race([fetch(demande).catch(() => null), new Promise((ok) => { setTimeout(ok, 2000); })]);
+  return r?.type === 'opaqueredirect' ? r : null;
+}
 self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET' || new URL(e.request.url).origin !== location.origin) return;
   if (e.request.url.startsWith(new URL('api/', self.registration.scope).href)) return; // comptes et photos des amis : jamais gardés ici
   e.respondWith((async () => {
     const cache = await caches.open(CACHE);
     const cle = e.request.mode === 'navigate' ? './' : e.request;
-    return (await cache.match(cle, { ignoreSearch: true })) ?? fetch(e.request);
+    const copie = await cache.match(cle, { ignoreSearch: true });
+    return (copie && e.request.destination === 'document' && await verifierCompte(e.request, copie)) || copie || fetch(e.request);
   })());
 });

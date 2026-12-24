@@ -2,7 +2,7 @@ import { h } from './interface/dom.js';
 import { icone } from './interface/icones.js';
 import { message } from './interface/message.js';
 import { charger, abonner, etat } from './donnees/magasin.js';
-import { abonnerAmis, chercherServeur, amisPossibles, demandesRecues } from './donnees/amis.js';
+import { abonnerAmis, chercherServeur, amisPossibles, demandesRecues, prendreAnnonce } from './donnees/amis.js';
 import { ecranBienvenue, ecranVisite } from './ecrans/accueil.js';
 import { ecranAmis, ecranAmi, ecranPublication } from './ecrans/amis.js';
 import { ecranPublier } from './ecrans/publier.js';
@@ -139,6 +139,11 @@ function dessinerOnglets() {
       id === 'amis' && demandesRecues() > 0 && h('span', { class: 'point', role: 'img', 'aria-label': 'Nouvelle demande' }), nom)));
 }
 
+// Ce que dit le serveur après une connexion avec le compte partagé.
+const ANNONCES = {
+  ok: 'Tu es connecté.', echec: 'La connexion n’a pas marché. Réessaie.', refuse: 'Ce compte n’a pas accès à Cairn.', plein: 'Il n’y a plus de place pour un nouveau compte.',
+  email: 'Vérifie d’abord l’adresse e-mail de ton compte, puis reconnecte-toi.', trop: 'Trop d’essais. Attends quelques minutes.', indisponible: 'La connexion est indisponible pour le moment. Tes séances marchent quand même.',
+};
 // Redessine sans perdre la position ni le bouton actif.
 function rafraichir() {
   document.getElementById('ecran').classList.remove('va', 'vient', 'change');
@@ -162,7 +167,8 @@ async function demarrer() {
   if (await retrouver()) location.replace('#/gps'); // une sortie GPS était en cours
   afficher();
   reprendreRepos();
-  chercherServeur();
+  chercherServeur().then(() => { const a = ANNONCES[prendreAnnonce()]; if (a) message(a); });
+  addEventListener('pageshow', (e) => { if (e.persisted) chercherServeur(); }); // bouton Précédent : pas de vieille page connectée
   horsLigne();
 }
 

@@ -57,6 +57,18 @@ Limites acceptées :
 - Un autre site publié sous la même adresse `github.io` pourrait lire les données de Cairn dans le navigateur.
 - Les données ne sont pas chiffrées par l'appli : c'est le verrouillage du téléphone qui les protège.
 
+## Quatrième passage, le 25 décembre 2026 : la connexion par compte partagé
+
+Mots de passe remplacés par OpenID Connect, d'après une appli modèle écrite pour ce type de service. 21 tests d'attaque dans `tests/connexion.test.js`, contre un **faux** service de comptes. **Pas encore testé avec le vrai service.**
+
+| Gravité | Problème | Prouvé par | Correction |
+| --- | --- | --- | --- |
+| Moyenne | Service de comptes en panne : l'ouverture de l'appli pouvait mener à une page d'erreur, une fois par jour. | test | On vérifie que le service répond avant d'y envoyer quelqu'un sans clic. |
+| Basse | La reconnexion et la relecture des droits ne partaient jamais dans l'appli installée : le navigateur change `Sec-Fetch-Dest` en `empty` quand la page passe par le service worker. | essai dans Chrome | Accepté seulement avec `Sec-Fetch-Site: same-origin`, et le service worker ne transmet que les vraies pages. |
+| Basse | Un pseudo égal à l'adresse e-mail aurait montré l'adresse aux amis. | lecture | Tout ce qui suit @ est retiré. |
+
+Attaqué sans succès : page de retour piégée (14 formes), retour volé, rejoué ou trop vieux, 6 faux jetons d'identité, service trafiqué, e-mail non vérifié, 12 faux jetons de déconnexion et un vrai rejoué après redémarrage, signal sans le bon secret, bascule vers un autre compte, cookie en double, action lancée depuis un site voisin, e-mail ou jeton laissé dans la base ou le journal.
+
 ## Attaqué sans succès
 
 Accès sans compte ou au compte d'un autre, demande d'ami non acceptée, personne bloquée, injection SQL, code caché dans les titres, textes et pseudos, action lancée depuis un autre site, fichiers hors de l'appli, photos piégées (3 000 variantes), JSON piégé de 4 Mo, envois de 500 Mo, connexions très lentes, 60 connexions en même temps, 20 j'aime en même temps, requêtes HTTP ambiguës.
@@ -64,6 +76,7 @@ Accès sans compte ou au compte d'un autre, demande d'ami non acceptée, personn
 ## Pas testé
 
 - Les outils de scan automatiques (gitleaks, trivy, ZAP) : pas installés sur ce PC.
+- Le vrai service de comptes, et la connexion dans Safari ou dans l'appli installée sur un iPhone.
 - L'image Docker, le Raspberry Pi, le proxy ou le tunnel réel, un iPhone ou un Android réel (seulement des simulations).
 - Une attaque massive depuis des milliers d'adresses : c'est le rôle du tunnel ou du proxy.
 

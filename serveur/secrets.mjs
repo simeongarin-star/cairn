@@ -25,10 +25,10 @@ export async function cacherMotDePasse(texte) {
 // Un faux mot de passe caché : quand le pseudo n'existe pas, on fait le même calcul pour ne pas le révéler par le temps de réponse.
 const LEURRE = await cacherMotDePasse(randomBytes(32).toString('hex'));
 export async function verifierMotDePasse(texte, cache) {
-  const [, memory, passes, parallelism, sel, attendu] = (cache ?? LEURRE).split('$');
+  const [, memory, passes, parallelism, sel, attendu] = (cache || LEURRE).split('$');
   const voulu = Buffer.from(attendu, 'base64url');
   const lu = await calculer(texte, Buffer.from(sel, 'base64url'), { memory: +memory, passes: +passes, parallelism: +parallelism, tagLength: voulu.length });
-  return timingSafeEqual(lu, voulu) && cache !== null && cache !== undefined;
+  return timingSafeEqual(lu, voulu) && Boolean(cache);
 }
 
 export const nouveauJeton = () => randomBytes(32).toString('base64url');

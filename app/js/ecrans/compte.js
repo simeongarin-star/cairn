@@ -4,6 +4,7 @@ import { champ, segments, montrerErreurs } from '../interface/champs.js';
 import { message, essayer } from '../interface/message.js';
 import { dateCourte } from '../interface/textes.js';
 import { jourLocal } from '../logique/dates.js';
+import { comptePartage, adresseConnexion } from '../plateforme/serveur.js';
 import { boutonEnvoi, boutonSur, occuper } from '../interface/boutons.js';
 import { reseau, amisPossibles, creerCompte, seConnecter, recupererCompte, seDeconnecter, supprimerCompte, changerMotDePasse, changerCodeAmi, partagerFiche, partageIci, lireAppareils, fermerAutresAppareils } from '../donnees/amis.js';
 
@@ -54,6 +55,14 @@ const ecranCode = (aller) => ({ titre: 'Ton code de secours', sansOnglets: true,
   h('p', { class: 'code' }, secours.match(/.{4}/g).join(' ')),
   h('button', { type: 'button', class: 'bouton', onclick: () => { secours = null; aller('#/amis'); } }, 'Je l’ai noté')) });
 
+// Ce que le serveur garde. Écrit pour être lu avant de se connecter.
+export const confidentialite = () => h('details', {}, h('summary', { class: 'lien' }, 'Ce que Cairn garde sur toi'), h('div', { class: 'encadre' },
+  h('p', { class: 'discret' }, 'Sur le serveur : ton pseudo, un identifiant qui relie ton compte, tes amis, ce que tu publies, ton rang si tu le partages, et la liste de tes appareils (par exemple « iPhone · Safari »). Ton adresse e-mail n’est pas gardée.'),
+  h('p', { class: 'discret' }, 'Tes séances, tes mesures et tes spots restent sur ton téléphone. Pas de publicité, pas de suivi. En cas de connexion refusée, l’adresse internet est notée dans le journal du serveur, pour la sécurité.'),
+  h('p', { class: 'discret' }, 'Les cookies servent seulement à la connexion : la session (14 jours), la connexion en cours (10 minutes), un seul essai de reconnexion (30 minutes) et de relecture du compte (10 minutes), le message affiché après (1 minute), et le choix d’être reconnecté ou non (400 jours).'),
+  h('p', { class: 'discret' }, 'Supprimer ton compte efface tout ça du serveur. Si tu as moins de 15 ans, demande l’accord d’un parent.'),
+  reseau.contact && h('p', { class: 'discret' }, `Une question sur tes données : ${reseau.contact}`)));
+
 let lecture = false;
 function appareils() {
   if (!reseau.appareils && !lecture) { lecture = true; essayer(async () => { try { await lireAppareils(); } finally { lecture = false; } }); }
@@ -67,6 +76,7 @@ function appareils() {
 export function ecranCompte({ id, aller, rafraichir }) {
   if (!amisPossibles()) return null;
   if (secours) return ecranCode(aller);
+  if (!reseau.moi && comptePartage()) return { titre: 'Mon compte', retour: '#/amis', contenu: reseau.pret ? h('a', { class: 'bouton', href: adresseConnexion() }, 'Se connecter') : h('p', { class: 'discret' }, reseau.erreur ?? 'Chargement…') };
   if (!reseau.moi) { const v = (DEHORS[id] ?? DEHORS.connexion)(aller); return { ...v, retour: '#/amis' }; }
   const m = reseau.moi, partage = Boolean(m.fiche);
   return { titre: 'Mon compte', retour: '#/amis', contenu: [
@@ -78,10 +88,18 @@ export function ecranCompte({ id, aller, rafraichir }) {
     h('section', { class: 'carte' }, h('h2', {}, 'Mon code ami'), h('p', { class: 'code' }, m.codeAmi.replace(/(.{5})/, '$1 ')),
       boutonSur('Changer de code', 'L’ancien ne marchera plus : appuie encore', async () => { await changerCodeAmi(); message('Ton code ami a changé.'); }, 'bouton secondaire')),
     appareils(),
-    formulaire([['ancien', 'Mot de passe actuel', secret(false)], ['motDePasse', 'Nouveau mot de passe', secret(true), AIDE_MDP]], 'Changer mon mot de passe', async (v, f) => { await changerMotDePasse(v.ancien, v.motDePasse); f.reset(); message('Mot de passe changé. Tes autres appareils sont déconnectés.'); }),
+    ...(comptePartage() ? [
+      h('a', { class: 'bouton secondaire', href: reseau.adresseCompte }, 'Gérer mon compte'),
+      boutonEnvoi('Se déconnecter', async () => { await seDeconnecter(); }),
+      h('p', { class: 'discret' }, 'Te déconnecter ferme ton compte sur tous tes appareils et sur les autres sites reliés. Tes séances restent sur ce téléphone.'),
+      confidentialite(),
+      h('details', {}, h('summary', { class: 'lien' }, 'Supprimer mon compte Cairn'), h('div', { class: 'encadre' },
+        h('p', { class: 'discret' }, 'Tes publications, tes photos et tes amis sont effacés du serveur. Tes séances restent sur ton téléphone, et ton compte sur les autres sites aussi.'),
+        boutonSur('Supprimer définitivement', 'Appuie encore pour tout effacer', async () => { await supprimerCompte(); aller('#/amis'); message('Compte supprimé, avec tes publications et tes photos.'); }, 'bouton danger'))),
+    ] : [formulaire([['ancien', 'Mot de passe actuel', secret(false)], ['motDePasse', 'Nouveau mot de passe', secret(true), AIDE_MDP]], 'Changer mon mot de passe', async (v, f) => { await changerMotDePasse(v.ancien, v.motDePasse); f.reset(); message('Mot de passe changé. Tes autres appareils sont déconnectés.'); }),
     boutonEnvoi('Me déconnecter', async () => { await seDeconnecter(); aller('#/amis'); message('Déconnecté. Tes séances restent sur ce téléphone.'); }),
     h('details', {}, h('summary', { class: 'lien' }, 'Supprimer mon compte'),
       formulaire([['confirmer', 'Mot de passe', secret(false)]], 'Supprimer définitivement', async (v) => { await supprimerCompte(v.confirmer); aller('#/amis'); message('Compte supprimé, avec tes publications et tes photos.'); },
-        h('p', { class: 'discret' }, 'Tes publications, tes photos et tes amis sont effacés du serveur. Tes séances restent sur ton téléphone.'))),
+        h('p', { class: 'discret' }, 'Tes publications, tes photos et tes amis sont effacés du serveur. Tes séances restent sur ton téléphone.')))]),
   ] };
 }

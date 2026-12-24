@@ -1,4 +1,5 @@
 // Essayer les comptes sur le PC : npm run essai, puis http://localhost:8124
+// Avec « npm run essai -- partage » : la connexion par compte partagé, devant un faux service qui accepte tout le monde.
 // Tout est faux et reste ici : la base est vidée à chaque démarrage. Code d'invitation : ESSAI-CAIRN
 import { mkdirSync, readFileSync, rmSync } from 'node:fs';
 import { creerApplication } from '../serveur/application.mjs';
@@ -9,7 +10,15 @@ import { jourLocal, ajouterJours } from '../app/js/logique/dates.js';
 const dossier = new URL('../essai/', import.meta.url), port = Number(process.env.PORT) || 8124;
 mkdirSync(dossier, { recursive: true });
 for (const f of ['essai.db', 'essai.db-wal', 'essai.db-shm']) rmSync(new URL(f, dossier), { force: true });
-const { serveur, base } = creerApplication({ donnees: decodeURIComponent(new URL('essai.db', dossier).pathname).replace(/^\/(?=[A-Z]:)/i, ''), origine: `http://localhost:${port}`, invitation: 'ESSAI-CAIRN' });
+const partage = process.argv.includes('partage'), origine = `http://localhost:${port}`;
+let oidc = null;
+if (partage) {
+  const { fauxService } = await import('./essai/faux-service.mjs'), { ouvrirOidc } = await import('../serveur/oidc.mjs');
+  const faux = await fauxService({ clientId: 'essai', clientSecret: 'essai-seulement' });
+  Object.assign(faux.etat, { parDefaut: { sub: 'a'.repeat(64), preferred_username: 'Testeur', email: 'test@example.com', email_verified: true }, apres: `${origine}/` });
+  oidc = ouvrirOidc({ emetteur: faux.emetteur, clientId: 'essai', clientSecret: 'essai-seulement', origine });
+}
+const { serveur, base } = creerApplication({ oidc, contact: 'la personne qui t’héberge', donnees: decodeURIComponent(new URL('essai.db', dossier).pathname).replace(/^\/(?=[A-Z]:)/i, ''), origine, invitation: 'ESSAI-CAIRN' });
 
 const photo = (nom) => readFileSync(new URL(`essai/${nom}.jpg`, import.meta.url)).toString('base64');
 const auj = jourLocal();
@@ -22,4 +31,4 @@ for (const p of [
 ]) { const x = publication(p, auj); base.publier(lina, x.p, x.photos); await new Promise((ok) => { setTimeout(ok, 5); }); }
 // Lina accepte toutes les demandes, pour pouvoir essayer seul.
 setInterval(() => { for (const x of base.listeAmis(lina).recues) base.accepterAmi(lina, x.id); }, 1500);
-serveur.listen(port, '127.0.0.1', () => console.log(`Cairn avec les comptes : http://localhost:${port}\nCode d’invitation : ESSAI-CAIRN\nAmie fictive à ajouter : AAAAA BBBBB`));
+serveur.listen(port, '127.0.0.1', () => console.log(`Cairn avec les comptes : http://localhost:${port}\n${partage ? 'Connexion : faux compte partagé' : 'Code d’invitation : ESSAI-CAIRN'}\nAmie fictive à ajouter : AAAAA BBBBB`));

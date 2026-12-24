@@ -13,8 +13,12 @@ const e = process.env, donnees = resolve(e.CAIRN_DONNEES || './donnees/cairn.db'
 process.umask(0o077); // la base n'est lisible que par le serveur
 mkdirSync(dirname(donnees), { recursive: true });
 const port = Number(e.PORT) || 8080, hote = e.CAIRN_HOTE || '127.0.0.1';
+// Connexion avec un compte partagé : seulement si OIDC_ISSUER est rempli. Sinon, pseudo et mot de passe.
+const origine = e.CAIRN_ORIGINE || `http://localhost:${port}`;
+const oidc = e.OIDC_ISSUER ? (await import('./oidc.mjs')).ouvrirOidc({ emetteur: e.OIDC_ISSUER, clientId: e.OIDC_CLIENT_ID, clientSecret: e.OIDC_CLIENT_SECRET, origine, groupeAcces: e.GROUPE_ACCES }) : null;
 const { serveur, base } = creerApplication({
-  donnees, origine: e.CAIRN_ORIGINE || `http://localhost:${port}`, invitation: e.CAIRN_INVITATION || '', enteteIp: e.CAIRN_ENTETE_IP || '',
+  oidc, signalSecret: e.SIGNAL_SECRET || '', creationAuto: e.CREATION_AUTO === 'oui', contact: e.CAIRN_CONTACT || '', proxys: (e.PROXY_IPS || '').split(',').map((x) => x.trim()).filter(Boolean),
+  donnees, origine, invitation: e.CAIRN_INVITATION || '', enteteIp: e.CAIRN_ENTETE_IP || '',
   comptesMax: Number(e.CAIRN_COMPTES_MAX) || 100, placeMax: (Number(e.CAIRN_PLACE_MO) || 5000) * 1e6, verifierFuites: e.CAIRN_VERIFIER_FUITES !== 'non',
 });
 serveur.listen(port, hote, () => console.log(`Cairn écoute sur ${hote}:${port}`));

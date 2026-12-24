@@ -1,8 +1,13 @@
 # Installer Cairn sur un serveur
 
-Cairn est un seul programme Node, sans aucune dépendance npm. Il sert l'appli et les comptes à la même adresse. Les données tiennent dans un fichier SQLite.
+Cairn est un seul programme Node. Il sert l'appli et les comptes à la même adresse. Les données tiennent dans un fichier SQLite.
 
-Statut : testé sur Windows avec Node 24.15. **L'image Docker et le Raspberry Pi n'ont pas encore été testés.** Relis le code avant de l'exposer : `serveur/` fait environ 750 lignes.
+Statut : testé sur Windows avec Node 24.15. **L'image Docker et le Raspberry Pi n'ont pas encore été testés.** Relis le code avant de l'exposer : `serveur/` fait environ 1 100 lignes.
+
+Deux façons de se connecter, au choix :
+
+- **Compte partagé** (`OIDC_ISSUER` rempli, conseillé) : un service de comptes comme Authentik s'occupe des mots de passe. Cairn n'en garde aucun. Utilise `openid-client` et `jose`, 3 paquets npm en tout.
+- **Pseudo et mot de passe** (`OIDC_ISSUER` vide) : tout est dans Cairn, sans aucun paquet npm.
 
 ## Ce qu'il faut
 
@@ -29,12 +34,47 @@ Le port n'est ouvert que sur `127.0.0.1`. Fais pointer ton tunnel ou nginx vers 
 
 Si ton proxy tourne dans un conteneur, `127.0.0.1` ne marche pas : mets Cairn et le proxy dans un réseau Docker commun, supprime la partie `ports`, et vise `http://cairn:8080`.
 
+## Connexion avec un compte partagé
+
+Adresses à déclarer dans le service de comptes, au caractère près :
+
+| Rôle | Adresse |
+| --- | --- |
+| Retour après connexion | `https://ADRESSE/api/auth/callback` |
+| Déconnexion back-channel | `https://ADRESSE/api/auth/backchannel-logout` |
+| Retour après déconnexion | `https://ADRESSE/` |
+| Signal « compte modifié » | `https://ADRESSE/api/auth/compte-modifie` |
+
+Client confidentiel, `client_secret_post`, PKCE S256, signature RS256, portées `openid email profile`. Le service doit envoyer `preferred_username` et `email_verified`, et `groups` si `GROUPE_ACCES` est rempli.
+
+Vérifie que le serveur joint le service (200 attendu) :
+
+```sh
+docker compose exec cairn node -e "fetch(process.env.OIDC_ISSUER + '.well-known/openid-configuration').then((r) => console.log(r.status))"
+```
+
+Puis, en navigation privée avec un vrai compte : se connecter, recharger, se déconnecter ici, se déconnecter depuis un autre site relié, changer de pseudo dans le service.
+
+Écarts voulus avec une appli ordinaire :
+
+- **Ni e-mail, ni photo de profil** : Cairn garde seulement l'identifiant et le pseudo. Donc pas de bouton « Changer ma photo » ni de route `actualiser`.
+- **Reconnexion sans clic seulement sur un navigateur déjà connecté une fois** : le compte est facultatif, on n'envoie personne vers le service sans raison.
+- **`Referrer-Policy: strict-origin-when-cross-origin`** : OpenStreetMap exige de savoir quel site affiche ses cartes. Il voit le nom du site, jamais la page.
+- **Pas d'administrateur dans l'appli** : tout se fait avec `gerer.mjs`, sur la machine.
+
+Ne change pas de façon de se connecter après l'ouverture : les comptes d'un mode ne s'ouvrent pas dans l'autre.
+
 ## Réglages importants
 
 | Réglage | Rôle |
 | --- | --- |
 | `CAIRN_ORIGINE` | Adresse exacte de l'appli. Toute autre adresse est refusée. |
-| `CAIRN_INVITATION` | Code demandé à l'inscription. Vide : inscriptions fermées. |
+| `OIDC_ISSUER`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET` | Le service de comptes. |
+| `SIGNAL_SECRET` | Secret du signal « compte modifié », 32 caractères ou plus. Vide : signal refusé. |
+| `GROUPE_ACCES` | Groupe obligatoire. Vide : tout compte du service peut entrer. |
+| `PROXY_IPS` | Machines qui ont le droit de joindre Cairn. Inutile si le port reste sur `127.0.0.1`. Sinon, remplis-le : le journal « machine refusée » donne l'adresse vue par Cairn. Derrière Docker, ce peut être la passerelle `172.x.x.1`, la même pour tout le monde : le filtre ne filtre alors plus rien. |
+| `CAIRN_CONTACT` | À qui écrire pour ses données. Affiché dans l'appli. |
+| `CAIRN_INVITATION` | Mode mot de passe : code demandé à l'inscription. Vide : inscriptions fermées. |
 | `CAIRN_ENTETE_IP` | En-tête qui contient la vraie adresse du visiteur. **À remplir derrière un proxy**, sinon tout le monde partage les mêmes limites d'essais. À laisser vide si quelqu'un peut joindre Cairn sans passer par le proxy, car il pourrait alors le falsifier. Si l'en-tête contient une liste, seule la dernière adresse compte. |
 | `CAIRN_PLACE_MO` | Place maximale de la base (5 000 Mo par défaut), pour ne pas remplir le disque. |
 | `CAIRN_VERIFIER_FUITES` | `non` pour ne pas vérifier les mots de passe auprès de Have I Been Pwned (seuls 5 caractères d'une empreinte sont envoyés). |
@@ -45,7 +85,9 @@ Avec nginx : `client_max_body_size 5m;`, `proxy_set_header Host $host;`, `proxy_
 
 ```sh
 docker compose exec cairn node serveur/gerer.mjs comptes
-docker compose exec cairn node serveur/gerer.mjs code-secours PSEUDO
+docker compose exec cairn node serveur/gerer.mjs bloquer PSEUDO        # dehors tout de suite, sans rien effacer
+docker compose exec cairn node serveur/gerer.mjs debloquer PSEUDO
+docker compose exec cairn node serveur/gerer.mjs code-secours PSEUDO   # mode mot de passe seulement
 docker compose exec cairn node serveur/gerer.mjs supprimer-compte PSEUDO
 docker compose exec cairn node serveur/gerer.mjs supprimer-publication IDENTIFIANT
 ```
@@ -60,12 +102,22 @@ docker compose exec cairn rm /donnees/copie.db
 
 Garde la copie ailleurs, chiffrée : elle contient les photos et les pseudos. Pour restaurer, arrête Cairn et remets ce fichier à la place de `/donnees/cairn.db`.
 
-**Mise à jour** : `git pull`, puis `docker compose build --pull && docker compose up -d`. À refaire environ une fois par mois, même sans nouveauté, pour les correctifs de Node.
+**Mise à jour** : `git pull`, puis `docker compose build --pull && docker compose up -d`. À refaire environ une fois par mois, même sans nouveauté, pour les correctifs de Node. Regarde aussi `npm audit`.
 
 ## Ce qui est protégé, et comment
 
+Avec un compte partagé :
+
+- Code + PKCE S256 + `state` + `nonce`, valables 10 minutes et une seule fois. Jeton vérifié : signature RS256, émetteur, destinataire, date, nonce. Le profil doit parler de la même personne.
+- Compte retrouvé par son identifiant, jamais par l'e-mail ou le pseudo. E-mail vérifié obligatoire. Aucun jeton n'est gardé.
+- Cookies `__Host-`, `HttpOnly`, `Secure`, `SameSite=Lax`. Session de 14 jours au plus, nouvelle à chaque connexion, seule son empreinte est dans la base.
+- Se déconnecter ferme tous les appareils. Une déconnexion faite ailleurs aussi, avec un jeton signé qui ne sert qu'une fois, même après un redémarrage.
+- Page de retour limitée à l'appli. Service en panne : l'appli s'ouvre quand même.
+
+Dans les deux cas, ou avec un mot de passe :
+
 - Mots de passe : argon2id (32 Mio, 3 passes). Codes de secours et connexions : seule leur empreinte est gardée.
-- Connexion : cookie `__Host-`, `HttpOnly`, `Secure`, `SameSite=Strict`, fermée après 30 jours sans visite et 180 jours au plus.
+- Connexion par mot de passe : cookie `__Host-`, `HttpOnly`, `Secure`, `SameSite=Strict`, fermée après 30 jours sans visite et 180 jours au plus.
 - Une action doit venir de l'appli (`Origin`, `Sec-Fetch-Site`, JSON obligatoire). Chaque publication et chaque photo n'est lisible que par son auteur et ses amis acceptés.
 - Photos : reconstruites sans les infos cachées, 4 par publication, 150 Mo par compte. L'accès est revérifié à chaque affichage.
 - Un changement de mot de passe ferme toutes les autres connexions, même celles qui étaient en train de s'ouvrir.
@@ -77,7 +129,7 @@ Garde la copie ailleurs, chiffrée : elle contient les photos et les pseudos. Po
 ## Surveiller
 
 ```sh
-docker compose logs --since 24h | grep -E 'limite atteinte|connexion refusée|erreur|place du serveur'
+docker compose logs --since 24h | grep -E 'limite atteinte|refusé|impossible|injoignable|erreur|place du serveur'
 ```
 
 Beaucoup de lignes « limite atteinte » : quelqu'un essaie des mots de passe. En cas de piratage : arrête Cairn sans rien supprimer, garde une copie du volume et des journaux, puis change le code d'invitation.
@@ -93,7 +145,9 @@ Le détail de ce qui a été attaqué et corrigé est dans `AUDIT.md`.
 - Quelqu'un peut inventer une séance crédible : seuls les chiffres impossibles sont refusés.
 - Un ami peut faire une capture d'écran. Un trajet coupé cache l'adresse dans un carré d'environ 400 m, pas le quartier.
 - Avec un rang de force et une charge publiée au développé couché, un ami peut estimer un poids à une dizaine de kilos près, pas le connaître.
-- Quelqu'un qui connaît un pseudo peut bloquer ses nouvelles connexions pendant une heure en se trompant exprès. Les appareils déjà connectés ne sont pas touchés.
+- Compte partagé : un droit retiré ou un pseudo changé est pris en compte à la prochaine ouverture de l'appli, pas sur un écran déjà ouvert. Pour couper quelqu'un tout de suite : `gerer.mjs bloquer`.
+- Compte partagé : l'appli Android 1.1 ouvre la page de connexion dans le navigateur, donc on n'est pas connecté dans l'appli. À corriger dans la 1.2.
+- Mode mot de passe : quelqu'un qui connaît un pseudo peut bloquer ses nouvelles connexions pendant une heure en se trompant exprès. Les appareils déjà connectés ne sont pas touchés.
 - La personne qui héberge peut lire les publications et les photos : elles ne sont pas chiffrées dans la base.
 - Les limites d'essais repartent de zéro au redémarrage.
 - Le journal du serveur contient l'adresse IP des connexions refusées.

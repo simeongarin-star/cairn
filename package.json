@@ -6,8 +6,13 @@
   "scripts": {
     "start": "node outils/serveur.mjs",
     "essai": "node outils/essai-amis.mjs",
+    "essai-partage": "node outils/essai-amis.mjs partage",
     "serveur": "node serveur/serveur.mjs",
     "preparer": "node outils/preparer.mjs",
     "test": "node --test"
+  },
+  "dependencies": {
+    "jose": "6.3.1",
+    "openid-client": "6.9.1"
   }
 }

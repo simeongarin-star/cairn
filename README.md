@@ -16,7 +16,8 @@ Puis ouvrir http://localhost:8123.
 |---|---|
 | `npm start` | lance l'appli sur le PC |
 | `npm run essai` | lance l'appli avec les comptes, une base vide et une amie fictive, sur http://localhost:8124 |
-| `npm test` | vérifie les calculs, les couleurs, le mode hors ligne et la sécurité des comptes |
+| `npm run essai-partage` | pareil, avec la connexion par compte partagé, devant un faux service de comptes |
+| `npm test` | vérifie (la première fois : `npm ci --ignore-scripts`) les calculs, les couleurs, le mode hors ligne et la sécurité des comptes |
 | `npm run preparer` | à lancer après chaque modification : met à jour la version hors ligne |
 
 ## Où changer quoi
@@ -107,7 +108,8 @@ Fabriquer l'APK : `node outils/android/fabriquer.mjs`, avec les outils Android e
 - **Stats** : les amis voient les rangs et le graphique, jamais les mesures exactes. Désactivé au départ, et tenu à jour seulement depuis l'appareil où on l'a activé.
 - **Modifier** : le titre et le texte d'une publication se changent, et le trajet peut être retiré.
 - **Appareils connectés** : la liste est dans « Mon compte », avec un bouton pour déconnecter les autres.
-- **Le serveur** : Node seul, avec sa base SQLite intégrée, sans aucune dépendance. Installation dans `serveur/INSTALLER.md`.
+- **Connexion** : avec un compte partagé entre plusieurs sites (OpenID Connect, `serveur/sso.mjs` et `serveur/oidc.mjs`), ou avec un pseudo et un mot de passe. Celui qui héberge choisit. Avec un compte partagé, Cairn garde l'identifiant et le pseudo, jamais l'e-mail.
+- **Le serveur** : Node, avec sa base SQLite intégrée. Seule la connexion partagée utilise des bibliothèques (`openid-client`, `jose`). Installation dans `serveur/INSTALLER.md`.
 
 Essai sur le PC : `npm run essai`, code d'invitation `ESSAI-CAIRN`, code de l'amie fictive `AAAAA BBBBB`. La base repart de zéro à chaque lancement.
 
@@ -129,4 +131,4 @@ Audit du 24 décembre 2026, avant la mise en ligne.
 - `.gitignore` refuse tout, sauf une courte liste : rien de personnel ne part dans le dépôt par erreur.
 - Tous les sites `github.io` d'un même compte partagent leur mémoire. N'y publie pas le code de quelqu'un d'autre.
 - Chaque faille corrigée a son test dans `tests/securite.test.js`.
-- Comptes : les attaques testées sont dans `tests/comptes.test.js`, les protections et les limites connues dans `serveur/INSTALLER.md`, le rapport d'audit dans `serveur/AUDIT.md`.
+- Comptes : les attaques testées sont dans `tests/comptes.test.js` et `tests/connexion.test.js`, les protections et les limites connues dans `serveur/INSTALLER.md`, le rapport d'audit dans `serveur/AUDIT.md`.
