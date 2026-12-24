@@ -22,6 +22,8 @@ export function chiffresPublies(s) {
     s.tirs && chiffre('Tirs', `${s.tirs.marques} sur ${s.tirs.tentes}`), s.tirs && chiffre('Réussite', `${nombre((100 * s.tirs.marques) / s.tirs.tentes)} %`),
     s.prises && chiffre('Prises', nombre(s.prises.length)));
 }
+// Absent des publications d'avant : on ne dit rien.
+const origine = (s) => (typeof s.gps === 'boolean' ? h('p', { class: 'discret' }, s.gps ? 'Suivi au GPS' : 'Distance tapée à la main') : null);
 export const detailsPublies = (s) => [
   s.muscu?.exercices.length > 0 && h('ul', { class: 'liste' }, s.muscu.exercices.map((e) => h('li', { class: 'ligne' }, h('span', { class: 'pousse' }, h('span', { class: 'fort bloc' }, e.nom),
     h('span', { class: 'discret' }, [pluriel(e.series, 'série'), e.reps && `meilleure : ${e.poids ? `${nombre(e.poids, 1)} kg × ` : ''}${e.reps}${e.poids ? '' : ' répétitions'}`, e.secondes && `meilleure : ${e.secondes} s`].filter(Boolean).join(' · ')))))),
@@ -56,7 +58,7 @@ export function cartePublication(p, { carte = null, detail = false, aller = null
       h('span', { class: 'discret' }, `${sportParId(p.sport).nom} · ${dateCourte(p.jour)}`)), icone(p.sport)),
     detail ? h('h2', {}, p.titre) : h('h2', {}, h('a', { href: lien }, p.titre)),
     p.texte && h('p', { class: 'texte-libre' }, p.texte),
-    chiffresPublies(p.stats),
+    chiffresPublies(p.stats), origine(p.stats),
     p.photos.length > 0 && h('div', { class: 'photos', tabindex: p.photos.length > 1 ? 0 : null, role: p.photos.length > 1 ? 'group' : null, 'aria-label': p.photos.length > 1 ? 'Photos, à faire défiler' : null },
       p.photos.map((f, i) => h('img', { src: adressePhoto(f.id), width: f.largeur, height: f.hauteur, loading: detail ? null : 'lazy', alt: `Photo ${i + 1} de ${p.auteur.pseudo}` }))),
     carte ?? (p.trace && h('a', { href: lien, 'aria-label': 'Voir le trajet sur la carte' }, dessinTrace(p.trace, p.sport))),

@@ -18,6 +18,7 @@ import { derniereSauvegarde, premiersPasCaches, cacherPremiersPas } from '../pla
 export function ecranProfil({ rafraichir }) {
   const p = etat.profil;
   const c = calculerProfil(etat, jourLocal()), choisies = c.stats.filter((s) => s.coef > 0);
+  const lignes = choisies.flatMap((s) => (s.stat.id === 'detente' ? [s, ...c.plus] : [s])); // la détente avec élan, juste sous la sèche
   const physique = [p.poste, p.taille && `${(p.taille / 100).toFixed(2).replace('.', ',')} m`, p.poids && `${nombre(p.poids, 1)} kg`].filter(Boolean).join(' · ');
   const manquantes = STATS_MIN_POUR_RANG_GLOBAL - c.remplies;
   const aSauvegarder = etat.activites.length + etat.mesures.length >= 5 &&
@@ -43,7 +44,7 @@ export function ecranProfil({ rafraichir }) {
       h('h2', {}, 'Mes stats'),
       radar(choisies),
       reseau.moi && h('a', { class: 'lien', href: '#/compte' }, reseau.moi.fiche ? 'Partagé avec tes amis' : 'Partager avec mes amis'),
-      h('ul', { class: 'liste' }, choisies.map((s) => h('li', {}, h('a', { class: 'ligne', href: `#/stat/${s.stat.id}` },
+      h('ul', { class: 'liste' }, lignes.map((s) => h('li', {}, h('a', { class: 'ligne', href: `#/stat/${s.stat.id}` },
         pastille(s.rang),
         h('span', { class: 'pousse' },
           h('span', { class: 'entre' }, h('span', {}, h('span', { class: 'fort' }, s.stat.nom), s.coef !== 1 && h('span', { class: 'discret' }, ` ×${nombre(s.coef, 1)}`)), h('span', { class: 'valeur' }, s.valeur === null ? '' : afficherValeur(s.stat, s.valeur))),
@@ -51,7 +52,7 @@ export function ecranProfil({ rafraichir }) {
           s.manque && h('span', { class: 'jauge fine', 'aria-hidden': 'true' }, h('span', { largeur: `${Math.round((s.score % 1) * 100)}%` }))),
         icone('droite'))))),
       reglerCoefs(p, rafraichir)),
-    carteModeles(c.stats),
+    carteModeles([...c.stats, ...c.plus]),
     h('a', { class: 'bouton', href: '#/activite/nouvelle' }, 'Ajouter une activité'),
   ] };
 }

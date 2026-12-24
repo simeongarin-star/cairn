@@ -59,6 +59,8 @@ Puis ouvrir http://localhost:8123.
 - **Régularité** : jours actifs par semaine sur les 4 dernières semaines, sans la moins bonne. Une semaine en pause (blessure, examens) ne fait pas baisser la note.
 - **Rang global** : moyenne des positions sur l'échelle E → S, à partir de 3 stats. Chacun choisit l'importance de ses stats : « À bosser » compte double (2 au maximum), « Pas pour moi » enlève la stat du profil et du rang (2 au maximum). La régularité compte pour la moitié.
 - **Valeur d'une stat** : la mesure la plus récente. Le record est affiché à part.
+- **Détente avec élan** : mesurée à part, hors du rang global. Ses seuils valent 20 % de plus que ceux de la détente sèche. C’est elle qu’on compare aux joueurs NBA, dont les détentes sont mesurées avec élan.
+- **Fausses stats** (`app/js/logique/fiabilite.js`) : un chiffre impossible est refusé, un chiffre étonnant demande un deuxième appui. Les amis voient si chaque stat est « mesurée » (filmée, ou suivie au GPS), « déclarée » ou « à prouver ». Un rang S sans preuve s’affiche A, et le serveur le vérifie aussi. Limite : tout est mesuré sur le téléphone de chacun, donc quelqu’un qui modifie l’appli ou filme quelqu’un d’autre peut encore tricher.
 - **Tests filmés** : la vidéo et la caméra sont lues sur le téléphone, ni gardées ni envoyées. Détente par le temps en l'air ou la hauteur touchée, sprint avec un chrono qui voit passer quelqu'un. L'appli peut filmer elle-même, au plus d'images par seconde que le navigateur accepte (souvent 60). L'écran dit la précision et ce qui est estimé.
 
 ## Vie privée

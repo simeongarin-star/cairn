@@ -9,11 +9,13 @@ import { cartePublication, avatar } from '../interface/publication.js';
 import { pluriel } from '../interface/textes.js';
 import * as carte from '../interface/carte.js';
 import { partagerTexte } from '../plateforme/fichiers.js';
+import { fichePublique } from '../logique/partage.js';
+import { SOURCES } from '../logique/fiabilite.js';
 import { comptePartage, adresseConnexion } from '../plateforme/serveur.js';
 import { etat } from '../donnees/magasin.js';
 import { confidentialite } from './compte.js';
 import { reseau, amisPossibles, chercherServeur, rafraichirFil, suiteDuFil, amiParId, demanderAmi, accepterAmi, retirerAmi, bloquerAmi, debloquerAmi, publicationParId, lirePublication, modifierPublication } from '../donnees/amis.js';
-import { STATS, RANGS } from '../config/seuils.js';
+import { STATS, TOUTES_STATS, RANGS } from '../config/seuils.js';
 import { calculerProfil } from '../logique/profil.js';
 import { jourLocal } from '../logique/dates.js';
 
@@ -74,8 +76,9 @@ export function ecranAmi({ id, aller }) {
   const a = amiParId(id);
   if (!a) return reseau.lu ? null : { titre: 'Ami', retour: '#/amis', contenu: h('p', { class: 'discret' }, 'Chargement…') };
   rafraichirFil(id);
-  const moi = calculerProfil(etat, jourLocal()).stats, lui = a.fiche && STATS.map((s) => a.fiche.scores[s.id] ?? null);
+  const calcul = calculerProfil(etat, jourLocal()), moi = calcul.stats, maFiche = fichePublique(calcul, etat.activites, jourLocal()), lui = a.fiche && STATS.map((s) => a.fiche.scores[s.id] ?? null);
   const lettre = (v) => (v === null ? '–' : RANGS[Math.min(5, Math.floor(v))]);
+  const cellule = (f, s) => h('td', {}, lettre(f.scores[s.id] ?? null), f.sources?.[s.id] && h('span', { class: 'discret bloc' }, SOURCES[f.sources[s.id]]));
   return { titre: a.pseudo, retour: '#/amis', contenu: [
     h('section', { class: 'carte' },
       h('div', { class: 'rang-global' }, a.fiche ? pastille(a.fiche.rang, true) : avatar(a.pseudo), h('div', { class: 'pousse' }, h('p', { class: 'fort titre-rang' }, a.fiche?.rang ? `Rang global ${a.fiche.rang}` : a.pseudo),
@@ -83,7 +86,8 @@ export function ecranAmi({ id, aller }) {
       lui && [radar(moi, { nom: a.pseudo, scores: lui }),
         h('p', { class: 'legende' }, h('span', {}, h('svg', { viewBox: '0 0 10 10', class: 'moi', 'aria-hidden': 'true' }, h('circle', { cx: 5, cy: 5, r: 4 })), 'Toi'), h('span', {}, h('svg', { viewBox: '0 0 10 10', class: 'lui', 'aria-hidden': 'true' }, h('rect', { x: 1, y: 1, width: 8, height: 8 })), a.pseudo)),
         h('table', { class: 'comparees' }, h('thead', {}, h('tr', {}, h('th', { scope: 'col' }, 'Stat'), h('th', { scope: 'col' }, 'Toi'), h('th', { scope: 'col' }, a.pseudo))),
-          h('tbody', {}, STATS.map((s, i) => h('tr', {}, h('th', { scope: 'row' }, s.nom), h('td', {}, moi[i].rang ?? '–'), h('td', {}, lettre(lui[i]))))))]),
+          h('tbody', {}, TOUTES_STATS.map((s) => h('tr', {}, h('th', { scope: 'row' }, s.nom), cellule(maFiche, s), cellule(a.fiche, s))))),
+        h('p', { class: 'discret' }, 'Mesuré : filmé, ou suivi au GPS. Déclaré : tapé à la main. À prouver : un rang S sans preuve, affiché A, ou un progrès très rapide.')]),
     listePublications(id, reseau.fils.get(id), h('p', { class: 'discret' }, `${a.pseudo} n’a rien publié pour l’instant.`)),
     h('section', { class: 'carte' }, boutonSur('Retirer de mes amis', 'Appuie encore pour retirer', async () => { await retirerAmi(id); aller('#/amis'); message(`${a.pseudo} n’est plus dans tes amis.`); }, 'bouton secondaire'),
       boutonSur('Bloquer', 'Appuie encore pour bloquer', async () => { await bloquerAmi(id); aller('#/amis'); message(`${a.pseudo} ne peut plus te demander en ami.`); }, 'bouton danger')),

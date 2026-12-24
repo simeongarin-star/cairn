@@ -55,6 +55,6 @@ test('ce qui part ne contient rien de privé, et le serveur l’accepte', () => 
     assert.ok(publication(envoi, '2026-12-24').p);
   }
   const f = fichePublique(calculerProfil({ mesures: [], activites: [peche, muscu, velo, basket] }, '2026-12-24'), [peche, muscu, velo, basket], '2026-12-24');
-  assert.deepEqual(Object.keys(f), ['scores', 'rang', 'niveau', 'semaine']);
+  assert.deepEqual(Object.keys(f), ['scores', 'sources', 'rang', 'niveau', 'semaine']);
   assert.equal(f.semaine, 3);
 });

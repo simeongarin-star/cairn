@@ -23,7 +23,7 @@ const { serveur, base } = creerApplication({ oidc, contact: 'la personne qui t�
 const photo = (nom) => readFileSync(new URL(`essai/${nom}.jpg`, import.meta.url)).toString('base64');
 const auj = jourLocal();
 const lina = base.creerCompte({ pseudo: 'Lina', cle: 'lina', motDePasse: await cacherMotDePasse(codeAuHasard(24)), secours: empreinte(codeAuHasard(16)), codeAmi: 'AAAAABBBBB' });
-base.noterFiche(lina, JSON.stringify(fiche({ scores: { detente: 2.4, shoot: 1.6, force: 1.2, vitesse: 3.1, endurance: 3.8, regularite: 4.2 }, niveau: 7, semaine: 4 })));
+base.noterFiche(lina, JSON.stringify(fiche({ scores: { detente: 2.4, elan: 3.4, shoot: 1.6, force: 1.2, vitesse: 3.1, endurance: 3.8, regularite: 4.2 }, sources: { detente: 'mesure', elan: 'mesure', shoot: 'declare', force: 'declare', vitesse: 'mesure', endurance: 'confirmer', regularite: 'mesure' }, niveau: 7, semaine: 4 })));
 const lac = Array.from({ length: 160 }, (_, i) => { const a = (i / 159) * Math.PI * 1.7; return [45.862 + 0.018 * Math.sin(a) + 0.002 * Math.sin(a * 7), 6.165 + 0.02 * Math.cos(a) + 0.002 * Math.cos(a * 5)]; });
 for (const p of [
   { cle: 'essai-2', sport: 'peche', titre: 'Matin au lac', texte: 'Enfin une belle perche !', jour: ajouterJours(auj, -2), stats: { duree: 150, prises: [{ espece: 'Perche', taille: 31, poids: 0.45, leurre: 'Cuillère n°2' }, { espece: 'Gardon', taille: 18 }] }, photos: [photo('prise')] },

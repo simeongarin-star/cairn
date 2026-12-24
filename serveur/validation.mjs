@@ -1,6 +1,6 @@
 // Tout ce qui arrive est vérifié ici. Un champ inconnu, trop long ou impossible est refusé.
 import { SPORTS } from '../app/js/config/sports.js';
-import { RANGS, STATS } from '../app/js/config/seuils.js';
+import { RANGS, STATS, TOUTES_STATS } from '../app/js/config/seuils.js';
 import { rangGlobal } from '../app/js/logique/rangs.js';
 import { jourValide, jourVersNombre } from '../app/js/logique/dates.js';
 import { STATS_MIN_POUR_RANG_GLOBAL } from '../app/js/config/seuils.js';
@@ -12,8 +12,11 @@ export class Refus extends Error {
 const refuser = (message, code = 400) => { throw new Refus(code, message); };
 export const PHOTOS_MAX = 4, PHOTO_OCTETS = 700000;
 
+// Vitesse moyenne maximale en course à pied, selon la distance : un peu au-dessus des records du monde.
+const ALLURES = [[2, 28], [6, 24.5], [12, 23.5], [25, 23], [45, 21.7], [Infinity, 18]];
+const allureMax = (sport, km, moyenne) => (sport === 'course' ? ALLURES.find(([d]) => km <= d)[1] : moyenne);
 // Limites humaines larges, par sport : distance (km), vitesse moyenne et vitesse max (km/h).
-const HUMAIN = { course: [120, 25, 45], velo: [500, 60, 130], rando: [100, 12, 30], marche: [100, 12, 25] };
+const HUMAIN = { course: [120, 28, 45], velo: [500, 60, 130], rando: [100, 12, 30], marche: [100, 12, 25] };
 
 export function champs(corps, permis) {
   if (!corps || typeof corps !== 'object' || Array.isArray(corps)) refuser('Demande incorrecte.');
@@ -56,16 +59,18 @@ export const motDePasse = (v) => (typeof v === 'string' && v.length > 0 && v.len
 export const identifiant = (v) => (typeof v === 'string' && /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(v) ? v : refuser('Introuvable.', 404));
 
 function statsPropres(s, sport) {
-  champs(s, ['duree', 'secondes', 'distance', 'denivele', 'vitesseMax', 'match', 'tirs', 'muscu', 'prises']);
+  champs(s, ['duree', 'secondes', 'distance', 'denivele', 'vitesseMax', 'gps', 'match', 'tirs', 'muscu', 'prises']);
   const sortie = { duree: entier(s.duree, 1, 1440, 'Durée'), secondes: facultatif(s.secondes, (v) => entier(v, 1, 86400, 'Durée')) };
   const h = HUMAIN[sport];
   const interdit = (cle, ok) => { if (!ok && s[cle] !== undefined && s[cle] !== null) refuser('Ces chiffres ne vont pas avec ce sport.'); };
-  for (const c of ['distance', 'denivele', 'vitesseMax']) interdit(c, h);
+  if (s.gps !== undefined && typeof s.gps !== 'boolean') refuser('Demande incorrecte.');
+  for (const c of ['distance', 'denivele', 'vitesseMax', 'gps']) interdit(c, h);
   interdit('match', sport === 'basket'); interdit('tirs', sport === 'basket'); interdit('muscu', sport === 'muscu'); interdit('prises', sport === 'peche');
   if (h) {
     const [km, moyenne, max] = h, heures = (sortie.secondes ?? sortie.duree * 60) / 3600;
     sortie.distance = facultatif(s.distance, (v) => dixieme(entre(v, 0, km, 'Distance'), 2));
-    if (sortie.distance > 0.2 && sortie.distance / heures > moyenne) refuser('Cette vitesse n’est pas possible pour ce sport. Vérifie la distance et la durée.');
+    if (sortie.distance > 0.2 && sortie.distance / heures > allureMax(sport, sortie.distance, moyenne)) refuser('Cette vitesse n’est pas possible pour ce sport. Vérifie la distance et la durée.');
+    sortie.gps = s.gps;
     sortie.denivele = facultatif(s.denivele, (v) => Math.round(entre(v, 0, Math.max(300, heures * 3000), 'Dénivelé')));
     sortie.vitesseMax = facultatif(s.vitesseMax, (v) => dixieme(entre(v, 0, max, 'Vitesse max')));
   }
@@ -110,13 +115,22 @@ export function modification(corps) {
 }
 // Les stats partagées avec les amis : le rang de chaque stat, jamais la position exacte, qui permettrait de recalculer une mesure ou un poids.
 export function fiche(corps) {
-  champs(corps, ['scores', 'rang', 'niveau', 'semaine']);
-  const ids = STATS.map((s) => s.id);
+  champs(corps, ['scores', 'sources', 'rang', 'niveau', 'semaine']);
+  const ids = TOUTES_STATS.map((s) => s.id);
   champs(corps.scores, ids);
-  const scores = Object.fromEntries(ids.map((id) => [id, corps.scores[id] === undefined || corps.scores[id] === null ? null : Math.min(5, Math.floor(entre(corps.scores[id], 0, 6, 'Stats'))) + 0.5]));
-  const remplis = Object.values(scores).filter((x) => x !== null);
+  champs(corps.sources ?? {}, ids);
+  const recus = Object.fromEntries(ids.map((id) => [id, corps.scores[id] === undefined || corps.scores[id] === null ? null : Math.min(5, Math.floor(entre(corps.scores[id], 0, 6, 'Stats'))) + 0.5]));
+  // D'où vient chaque stat. Sans réponse : « déclaré ».
+  const sources = Object.fromEntries(ids.filter((id) => recus[id] !== null).map((id) => [id, ['mesure', 'declare', 'confirmer'].includes(corps.sources?.[id] ?? 'declare') ? corps.sources?.[id] ?? 'declare' : refuser('Demande incorrecte.')]));
+  // Un rang S se prouve : sinon les amis voient A.
+  const scores = Object.fromEntries(TOUTES_STATS.map(({ id, preuve }) => {
+    const sansPreuve = recus[id] > 5 && (sources[id] === 'confirmer' || (preuve === 'film' && sources[id] === 'declare') || (preuve === 'gps' && sources[id] === 'declare'));
+    if (sansPreuve) sources[id] = 'confirmer';
+    return [id, sansPreuve ? 4.5 : recus[id]];
+  }));
+  const remplis = STATS.map((s) => scores[s.id]).filter((x) => x !== null); // la détente avec élan ne compte pas dans le rang
   // Le rang global annoncé doit coller aux stats, à un rang près (les stats reçues sont arrondies).
   const calcule = remplis.length >= STATS_MIN_POUR_RANG_GLOBAL ? rangGlobal(remplis)?.rang ?? null : null, annonce = corps.rang ?? calcule;
   if (annonce !== calcule && !(calcule && RANGS.includes(annonce) && Math.abs(RANGS.indexOf(annonce) - RANGS.indexOf(calcule)) <= 1)) refuser('Ce rang n’est pas possible.');
-  return { scores, rang: annonce, niveau: entier(corps.niveau, 1, 200, 'Niveau'), semaine: entier(corps.semaine, 0, 50, 'Séances') };
+  return { scores, sources, rang: annonce, niveau: entier(corps.niveau, 1, 200, 'Niveau'), semaine: entier(corps.semaine, 0, 50, 'Séances') };
 }

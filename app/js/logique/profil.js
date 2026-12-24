@@ -1,4 +1,4 @@
-import { STATS, COEFS, COEF_REGULARITE, PRIORITES_MAX, LAISSEES_MAX } from '../config/seuils.js';
+import { STATS, STATS_EN_PLUS, COEFS, COEF_REGULARITE, PRIORITES_MAX, LAISSEES_MAX } from '../config/seuils.js';
 import { score, rang, manque, rangGlobal } from './rangs.js';
 import { regularite, trierRecentes } from './journal.js';
 import { xpTotale, niveau } from './xp.js';
@@ -36,7 +36,7 @@ export function phraseCalcul({ stat, historique }) {
 // Tout ce que l'écran Profil affiche, calculé à partir des données brutes.
 export function calculerProfil({ mesures: saisies, activites, profil }, aujourdhui) {
   const mesures = [...saisies, ...mesuresDerivees(activites)];
-  const stats = STATS.map((stat) => {
+  const lire = (stat) => {
     const historique = trierRecentes(mesures.filter((m) => m.stat === stat.id), 'date');
     const valeur = stat.id === 'regularite' ? regularite(activites, aujourdhui, profil?.pauses) : valeurActuelle(stat, historique);
     const coef = coefDe(stat.id, profil?.coefs);
@@ -47,10 +47,11 @@ export function calculerProfil({ mesures: saisies, activites, profil }, aujourdh
       score: score(stat, valeur), rang: rang(stat, valeur), manque: manque(stat, valeur),
       record: historique.length ? meilleur(...historique.map((m) => m.valeur)) : null,
     };
-  });
+  };
+  const stats = STATS.map(lire), plus = STATS_EN_PLUS.map(lire);
   const remplies = stats.filter((s) => s.score !== null && s.coef > 0);
   const xp = xpTotale(activites, mesures);
-  return { stats, remplies: remplies.length, global: rangGlobal(remplies.map((s) => s.score), remplies.map((s) => s.coef)), xp, ...niveau(xp) };
+  return { stats, plus, remplies: remplies.length, global: rangGlobal(remplies.map((s) => s.score), remplies.map((s) => s.coef)), xp, ...niveau(xp) };
 }
 
 export const afficherValeur = (stat, v) => `${nombre(v, stat.decimales)} ${stat.unite}`;

@@ -15,7 +15,7 @@ export function mesChiffres(activites, stats) {
   return {
     pct3: pct(troisPoints(tirs)), pctLF: pct(tirs.filter((t) => t.lf)),
     points: matchs?.points ?? null, rebonds: matchs?.rebonds ?? null, passes: matchs?.passes ?? null,
-    detente: valeur('detente'),
+    detente: valeur('elan'), // les détentes des joueurs sont mesurées avec élan
     vitesseSprint: valeur('vitesse') ? (28 / valeur('vitesse')) * 3.6 : null,
     vitesseCourse: allures.length ? Math.max(...allures) : null,
   };

@@ -303,8 +303,8 @@ test('un compte ne peut pas prendre toutes les places d’envoi', async () => {
 });
 test('la fiche ne garde que des rangs, jamais une position exacte', async () => {
   const scores = { detente: 2.71, shoot: 1.02, force: 3.82, vitesse: 6, endurance: null, regularite: 0 };
-  const f = (await appeler('PUT', '/api/moi/fiche', { cookie: alba.cookie, corps: { scores, rang: 'C', niveau: 3, semaine: 2 } })).json.fiche;
-  assert.deepEqual(f.scores, { detente: 2.5, shoot: 1.5, force: 3.5, vitesse: 5.5, endurance: null, regularite: 0.5 });
+  const f = (await appeler('PUT', '/api/moi/fiche', { cookie: alba.cookie, corps: { scores, sources: { vitesse: 'mesure' }, rang: 'C', niveau: 3, semaine: 2 } })).json.fiche;
+  assert.deepEqual(f.scores, { detente: 2.5, shoot: 1.5, force: 3.5, vitesse: 5.5, endurance: null, regularite: 0.5, elan: null });
 });
 test('pseudos imités et textes invisibles', async () => {
   for (const pseudo of ['\u0251lba', '\u0269lba', 'al\u0253a', 'a\u200blba']) assert.equal((await appeler('POST', '/api/inscription', { ip: nouvelleIp(), corps: { invitation: 'ESSAI-CAIRN', pseudo, motDePasse: MDP } })).code, 400, pseudo);
