@@ -95,6 +95,8 @@ export function cadrer(points, cle = null) {
 export function centrer(point, zoom = null) {
   setTimeout(() => { map.invalidateSize({ animate: false }); map.setView([point[0], point[1]], zoom ?? map.getZoom(), { animate: false }); });
 }
+// Ramène un point dans la partie visible, si le panneau l'a recouvert.
+export function montrer(point) { setTimeout(() => { map.invalidateSize({ animate: false }); map.panInside([point[0], point[1]], { paddingTopLeft: [40, 40], paddingBottomRight: [70, 80], animate: false }); }); }
 export const metresParPixel = () => 40075017 * Math.cos((map.getCenter().lat * Math.PI) / 180) / 2 ** (map.getZoom() + 8);
 export const zoomActuel = () => map.getZoom();
 export const centre = () => { const c = map.getCenter().wrap(); return [c.lat, c.lng]; };

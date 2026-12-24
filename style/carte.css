@@ -114,3 +114,4 @@ input[type="range"] { padding: 0; border: 0; accent-color: var(--accent); backgr
 .resultat-test { font-size: var(--texte-grand); font-weight: var(--gras); }
 .resultat-test:empty { display: none; }
 .question { display: grid; gap: var(--e2); }
+.zone-test:empty { display: none; }

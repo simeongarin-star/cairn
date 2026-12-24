@@ -52,7 +52,8 @@ const jourDe = (annee, mois, jourSemaine, n) => { // n-ième lundi (0) … diman
 export const saisonTruite = (annee) => ({ debut: jourDe(annee, 3, 5, 2), fin: jourDe(annee, 9, 6, 3) });
 export const fermetureBrochet = (annee) => ({ debut: ajouterJours(jourDe(annee, 1, 6, -1), 1), fin: ajouterJours(jourDe(annee, 4, 5, -1), -1) });
 export function ouverture(categorie, jour) {
-  const annee = Number(jour.slice(0, 4)), t = saisonTruite(annee), b = fermetureBrochet(annee);
+  const annee = Number(jour.slice(0, 4)), t = saisonTruite(annee), cetteAnnee = fermetureBrochet(annee);
+  const b = jour > cetteAnnee.fin ? fermetureBrochet(annee + 1) : cetteAnnee; // déjà passée : on annonce la prochaine
   const brochet = !(jour >= b.debut && jour <= b.fin);
   if (categorie !== '1') return { ouvert: true, brochet, fermetureBrochet: b };
   return { ouvert: jour >= t.debut && jour <= t.fin, brochet, prochaine: jour > t.fin ? saisonTruite(annee + 1) : t, fermetureBrochet: b };
