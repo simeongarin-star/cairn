@@ -80,6 +80,6 @@ function formulaireMesure(stat, rafraichir) {
     METHODES[methode].aide && h('p', { class: 'discret' }, METHODES[methode].aide),
     champs.map((c) => champ(c.nom, saisieNombre(null), { id: c.id })),
     champ('Date', h('input', { type: 'date', value: jourLocal(), max: jourLocal() }), { id: 'date' }),
-    h('button', { class: 'bouton' }, 'Enregistrer'));
+    h('button', { class: stat.filme ? 'bouton secondaire' : 'bouton' }, 'Enregistrer'));
   return formulaire;
 }

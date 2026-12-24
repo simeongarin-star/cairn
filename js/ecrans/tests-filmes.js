@@ -24,9 +24,9 @@ const choisirVideo = (surFichier, texte = 'Choisir ma vidéo', classe = 'bouton'
   return [f, h('label', { class: classe, for: 'video-test' }, texte)];
 };
 // Filmer ici, ou prendre une vidéo déjà faite. ouvrir reçoit la vidéo, et true si elle vient d'être filmée ici.
-const filmerOuChoisir = (zone, ouvrir, cadrer) => {
-  if (!saitFilmer()) return choisirVideo(ouvrir);
-  const b = h('button', { type: 'button', class: 'bouton', onclick: () => { preparerSon(); occuper(b, () => filmerIci(zone, ouvrir, cadrer)); } }, 'Filmer maintenant');
+const filmerOuChoisir = (zone, ouvrir, cadrer, classe = 'bouton') => {
+  if (!saitFilmer()) return choisirVideo(ouvrir, undefined, classe);
+  const b = h('button', { type: 'button', class: classe, onclick: () => { preparerSon(); occuper(b, () => filmerIci(zone, ouvrir, cadrer)); } }, 'Filmer maintenant');
   return [b, choisirVideo((f) => { arreter(); ouvrir(f); }, 'Choisir une vidéo', 'bouton secondaire')];
 };
 const DUREE = 6; // secondes filmées
@@ -118,7 +118,7 @@ function testToucher(aller) {
     champ('Allonge bras levé (cm)', allonge, { id: 'allonge', aide: estimee ? 'Estimée avec ta taille, à plusieurs cm près. Mesure-la contre un mur, pieds à plat.' : 'Mesurée contre un mur, pieds à plat.' }),
     champ('Hauteur touchée (cm)', touche, { id: 'touche', aide: 'Le cercle est à 305 cm, le bas de la planche à 290 cm.' }), resultat,
     h('button', { type: 'button', class: 'bouton', onclick: () => { const d = lire(); enregistrer('detente', 'toucher', { ...d, estimee: Number(estimee && !corrigee), marge: marge() }, aller, corrigee && d.allonge >= 130 && d.allonge <= 320 ? { allonge: d.allonge } : {}); } }, 'Enregistrer')),
-  h('section', { class: 'carte' }, h('h2', {}, 'Mesurer sur une vidéo'), h('p', { class: 'discret' }, 'Le cercle sert de règle pour trouver la hauteur de tes doigts.'), filmerOuChoisir(zone, ouvrir, 'Cadre du sol au panier')), zone];
+  h('section', { class: 'carte' }, h('h2', {}, 'Mesurer sur une vidéo'), h('p', { class: 'discret' }, 'Le cercle sert de règle pour trouver la hauteur de tes doigts.'), filmerOuChoisir(zone, ouvrir, 'Cadre du sol au panier', 'bouton secondaire')), zone];
 }
 
 function testSprint(aller) {
@@ -143,7 +143,7 @@ function testSprint(aller) {
   return [avant, h('section', { class: 'carte' }, h('h2', {}, `Trace ${SPRINT} m`), champ('Distance', comment, { id: 'distance-sprint' }), blocPas),
     h('section', { class: 'carte' }, h('h2', {}, 'Chrono automatique'), h('ol', { class: 'etapes' }, ['Pose le téléphone sur le côté de la ligne d’arrivée, bien calé, volume à fond.', 'La ligne du milieu de l’image doit être pile sur l’arrivée.', 'Va au départ. 3 bips courts, puis un bip long : pars.', 'Le chrono s’arrête quand tu passes devant.'].map((t) => h('li', {}, t))),
       champ('Temps pour aller au départ', delai, { id: 'delai-depart' }), camera, h('p', { class: 'discret' }, 'Précis à 0,1 ou 0,2 s, temps de réaction compris. Garde assez de place pour freiner après la ligne.')),
-    zone, h('section', { class: 'carte' }, h('h2', {}, 'Ou une vidéo déjà filmée'), h('p', { class: 'discret' }, 'On doit voir le départ et l’arrivée sans bouger la caméra.'), choisirVideo(ouvrirFichier))];
+    zone, h('section', { class: 'carte' }, h('h2', {}, 'Ou une vidéo déjà filmée'), h('p', { class: 'discret' }, 'On doit voir le départ et l’arrivée sans bouger la caméra.'), choisirVideo(ouvrirFichier, 'Choisir une vidéo', 'bouton secondaire'))];
 }
 
 async function lancerCamera(zone, garder, margeDe) {

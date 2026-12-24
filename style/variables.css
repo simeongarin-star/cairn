@@ -18,6 +18,12 @@
   --e4: 16px;
   --e5: 24px;
 
+  /* Mouvements : départ vite, arrivée douce. On sort plus vite qu'on entre. */
+  --entree: 220ms;
+  --sortie: 130ms;
+  --elan: cubic-bezier(0.22, 1, 0.36, 1);
+  --glisse: 20px;
+
   /* Arrondis et tailles */
   --arrondi: 8px;
   --arrondi-carte: 12px;

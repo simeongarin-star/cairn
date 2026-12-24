@@ -108,8 +108,20 @@ function montrer(vue, onglet) {
     vue.action && h('a', { class: 'rond droite', href: vue.action.href, 'aria-label': vue.action.nom }, icone(vue.action.icone))].filter(Boolean));
   document.getElementById('ecran').replaceChildren(...[vue.contenu].flat(Infinity).filter(Boolean));
   ongletActif = onglet;
+  retourPrevu = vue.retour ?? null;
   dessinerOnglets();
 }
+// L'écran arrive de la droite, et repart par la droite quand on revient. Un onglet apparaît sur place.
+let chemin = [];
+function animer(ancien) {
+  const ici = location.hash, ecran = document.getElementById('ecran');
+  const sens = ici === ancien || ici === chemin.at(-2) ? 'vient' : ONGLETS.some(([id]) => ici === `#/${id}`) ? 'change' : 'va';
+  if (sens === 'vient') { chemin.pop(); if (chemin.at(-1) !== ici) chemin = [ici]; } else chemin = sens === 'change' ? [ici] : [...chemin.slice(-20), ici];
+  ecran.classList.remove('va', 'vient', 'change');
+  void ecran.offsetWidth; // sans ça, la même animation ne repart pas
+  ecran.classList.add(sens);
+}
+let retourPrevu = null;
 let ongletActif = null;
 function dessinerOnglets() {
   document.getElementById('onglets').replaceChildren(...[...ONGLETS, ...(amisPossibles() ? [AMIS] : [])].map(([id, nom]) =>
@@ -135,7 +147,7 @@ async function demarrer() {
   }
   abonner(rafraichir);
   abonnerAmis(() => { if (/^#\/(amis|ami\/|compte|publication\/|profil$|activite\/)/.test(location.hash) && !document.activeElement?.matches('input, textarea')) rafraichir(); else dessinerOnglets(); });
-  addEventListener('hashchange', () => { afficher(); scrollTo(0, 0); document.querySelector('h1')?.focus({ preventScroll: true }); });
+  addEventListener('hashchange', () => { const retour = retourPrevu; afficher(); animer(retour); scrollTo(0, 0); document.querySelector('h1')?.focus({ preventScroll: true }); });
   if (await retrouver()) location.replace('#/gps'); // une sortie GPS était en cours
   afficher();
   reprendreRepos();
