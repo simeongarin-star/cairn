@@ -3,10 +3,12 @@ import { h } from '../interface/dom.js';
 import { icone } from '../interface/icones.js';
 import { pastille } from '../interface/rang.js';
 import { animerDecor, decor } from '../interface/scene.js';
-import { etat } from '../donnees/magasin.js';
+import { dessins } from '../interface/dessins-visite.js';
+import { essayer } from '../interface/message.js';
+import { etat, enregistrerProfil } from '../donnees/magasin.js';
 import { RANGS, STATS_MIN_POUR_RANG_GLOBAL } from '../config/seuils.js';
 import { SPORTS } from '../config/sports.js';
-import { noterVisite } from '../plateforme/preferences.js';
+import { montrerPremiersPas } from '../plateforme/preferences.js';
 import { installee, surIphone } from '../plateforme/installation.js';
 import { amisPossibles } from '../donnees/amis.js';
 
@@ -14,45 +16,56 @@ export function ecranBienvenue() {
   const installerAvant = surIphone && !installee(); // sur iPhone, l'appli installée ne voit pas ce qui est noté dans Safari
   const scene = h('section', { class: 'scene' },
     h('div', { class: 'scene-horizon' }), decor(),
-    h('div', { class: 'scene-texte' }, h('h2', {}, 'Pose ta première pierre'), h('p', {}, 'Suis tes séances, monte du rang\u00a0E au rang\u00a0S et trouve des trajets.')),
+    h('div', { class: 'scene-texte' }, h('h2', {}, 'Pose ta première pierre'),
+      h('ul', { class: 'atouts' }, [['muscu', 'Note tes séances de sport'], ['fleche', 'Gagne des rangs, de E à S'], ['carte', 'Trouve où courir, marcher, pêcher']].map(([i, x]) => h('li', {}, icone(i), x)))),
     h('div', { class: 'scene-actions' },
-      installerAvant ? h('a', { class: 'bouton', href: '#/installer' }, 'Installer Cairn') : h('a', { class: 'bouton', href: '#/profil/modifier' }, 'Créer mon profil'),
-      h('a', { class: 'lien', href: '#/reglages' }, 'J’ai déjà une sauvegarde'),
-      h('p', {}, installerAvant ? 'Installe l’appli avant de créer ton profil : elle ne voit pas ce que tu notes dans Safari.' : 'Ton profil sert à calculer tes rangs. Il reste sur ton téléphone.')));
+      installerAvant ? h('a', { class: 'bouton', href: '#/installer' }, 'Installer Cairn', icone('droite')) : h('a', { class: 'bouton', href: '#/profil/modifier' }, 'Créer mon profil', icone('droite')),
+      h('a', { class: 'bouton secondaire', href: '#/reglages' }, 'J’ai déjà une sauvegarde'),
+      h('p', {}, installerAvant ? 'Installe l’appli avant de créer ton profil : elle ne voit pas ce que tu notes dans Safari.' : 'Gratuit, sans compte. Tout reste sur ton téléphone.')));
   requestAnimationFrame(() => scene.isConnected && animerDecor(scene)); // une fois l'écran affiché
   return { titre: 'Cairn', sansOnglets: true, scene: true, contenu: scene };
 }
 
-const rangee = (...x) => h('div', { class: 'visite-image', 'aria-hidden': 'true' }, x);
-const etapes = () => [
-  { titre: 'Tes rangs, de E à S', image: rangee(RANGS.map((r) => pastille(r))),
-    texte: `Tu as 6 stats : détente, shoot, force, vitesse, endurance et régularité. Remplis-en ${STATS_MIN_POUR_RANG_GLOBAL} pour avoir ton rang global.`, ou: 'Onglet Profil : touche une stat pour la mesurer.' },
-  { titre: 'Tous tes sports', image: rangee(SPORTS.slice(0, 7).map((s) => icone(s.id))),
-    texte: 'Note tes tirs, tes séries de muscu, tes sorties et tes prises de pêche. Chaque séance donne de l’XP.', ou: 'Onglet Sports : choisis ton sport, puis lance-toi.' },
-  { titre: 'La carte et le GPS', image: rangee(icone('carte'), icone('position'), icone('fleche')),
-    texte: 'Trouve une boucle à la distance que tu veux ou un circuit balisé, puis laisse-toi guider. Garde l’écran allumé pendant la sortie.', ou: 'Onglet Carte : « Créer un trajet » ou « Circuits ici ».' },
-  { titre: 'Ton programme', image: rangee(icone('planning')),
-    texte: 'L’assistant place tes séances autour des cours et du club, avec assez de repos.', ou: 'Onglet Planning : « Créer un programme ».' },
-  amisPossibles() && { titre: 'Tes amis', image: rangee(icone('amis'), icone('photo'), icone('coeur')),
-    texte: 'Publie une sortie ou une prise avec des photos, et vois celles de tes amis. Le compte est facultatif, et rien ne part sans que tu appuies sur Publier.', ou: 'Onglet Amis : crée un compte avec le code d’invitation.' },
-  { titre: 'Garde tes données', image: rangee(icone('journal'), icone('reglages')),
-    texte: 'Ton journal n’existe que sur ce téléphone. Fais une sauvegarde de temps en temps : l’appli te le rappelle.', ou: 'Profil, puis les réglages en haut à droite.' },
+const ou = (onglet, nom, texte) => h('p', { class: 'visite-ou' }, icone(onglet), h('span', {}, h('span', { class: 'fort' }, `Onglet ${nom} : `), texte));
+
+const etapes = (choisis, basculer) => [
+  { titre: `Salut ${etat.profil.pseudo} !`, contenu: [
+    h('p', {}, 'Je te montre Cairn en une minute. D’abord, quels sports tu fais ?'),
+    h('div', { class: 'visite-sports', role: 'group', 'aria-label': 'Tes sports' }, SPORTS.map((s) => h('button', { type: 'button', class: 'puce', id: `mon-sport-${s.id}`, 'data-sport': s.id, 'aria-pressed': String(choisis.has(s.id)), onclick: () => basculer(s.id) }, icone(s.id), s.nom))),
+    h('p', { class: 'discret' }, 'Ils seront en premier dans l’onglet Sports. Les autres restent disponibles.')] },
+  { titre: 'Tu montes de rang, de E à S', dessin: 'rangs', contenu: [h('p', { class: 'six-rangs' }, RANGS.map((r) => pastille(r))),
+    h('p', {}, `Tu as 6 stats : détente, shoot, force, vitesse, endurance et régularité. Chacune a son rang. À chaque rang global gagné, une pierre se pose sur ton cairn. Il apparaît dès que ${STATS_MIN_POUR_RANG_GLOBAL} stats sont mesurées.`),
+    ou('profil', 'Profil', 'touche une stat pour la mesurer, même avec la caméra.')] },
+  { titre: 'Chaque séance compte', dessin: 'seance', contenu: [
+    h('p', {}, 'Tu lances ta séance, tu notes tes tirs, tes séries ou tes prises, puis tu enregistres. Elle va dans ton journal, te donne de l’XP et met tes rangs et tes records à jour.'),
+    ou('sports', 'Sports', 'choisis ton sport, puis lance-toi.')] },
+  { titre: 'Trouve où aller', dessin: 'carte', contenu: [
+    h('p', {}, 'Des circuits de rando dans toute la France, des boucles à la distance que tu veux, et le guidage par GPS avec la voix. Pour la pêche : la météo, les cours d’eau et tes spots secrets.'),
+    ou('carte', 'Carte', '« Circuits ici » ou « Créer un trajet ».')] },
+  { titre: 'Un programme à ta mesure', dessin: 'planning', contenu: [
+    h('p', {}, 'L’assistant place tes séances autour des cours et du club, avec assez de repos. Le coach te dit si aujourd’hui c’est une bonne idée de forcer.'),
+    ou('planning', 'Planning', '« Créer un programme ».')] },
+  amisPossibles() && { titre: 'Tes amis, si tu veux', dessin: 'amis', contenu: [
+    h('p', {}, 'Publie une sortie ou une prise avec des photos, et vois celles de tes amis. Le compte est facultatif, et rien ne part sans que tu appuies sur Publier.'),
+    ou('amis', 'Amis', 'crée un compte avec le code d’invitation.')] },
+  { titre: 'Tes données restent chez toi', dessin: 'donnees', contenu: [
+    h('p', {}, 'Ton journal n’existe que sur ce téléphone. Fais une sauvegarde de temps en temps : l’appli te le rappelle.'),
+    ou('profil', 'Profil', 'les réglages sont en haut à droite. Tu peux y revoir cette visite.')] },
 ].filter(Boolean);
 
 let numero = 0;
 // Pas de compte sur la version simple en ligne : l'étape « Tes amis » n'apparaît alors pas.
-export const commencerVisite = () => { numero = 0; };
+export const commencerVisite = () => { numero = 0; montrerPremiersPas(); };
 export function ecranVisite({ aller, rafraichir }) {
-  const liste = etapes(), e = liste[Math.min(numero, liste.length - 1)], derniere = numero >= liste.length - 1;
-  const finir = (adresse) => { noterVisite(); numero = 0; aller(adresse); };
-  const bouger = (n) => { numero = n; rafraichir(); document.getElementById('visite-titre')?.focus({ preventScroll: true }); };
-  return { titre: 'Visite', sansOnglets: true, contenu: h('section', { class: 'carte visite' },
-    h('p', { class: 'discret' }, `${numero + 1} sur ${liste.length}`),
-    e.image, h('h2', { id: 'visite-titre', tabindex: -1 }, e.titre), h('p', {}, e.texte), h('p', { class: 'discret' }, e.ou),
-    derniere
-      ? [h('button', { type: 'button', class: 'bouton', onclick: () => finir(etat.activites.length ? '#/profil' : '#/sports') }, etat.activites.length ? 'Terminer' : 'Commencer ma première séance'),
-        h('button', { type: 'button', class: 'bouton secondaire', onclick: () => finir('#/profil') }, 'Voir mon profil')]
-      : [h('button', { type: 'button', class: 'bouton', onclick: () => bouger(numero + 1) }, 'Suivant'),
-        h('div', { class: 'entre' }, numero > 0 ? h('button', { type: 'button', class: 'lien', onclick: () => bouger(numero - 1) }, 'Retour') : h('span', {}),
-          h('button', { type: 'button', class: 'lien', onclick: () => finir('#/profil') }, 'Passer la visite'))]) };
+  const choisis = new Set(etat.profil.sports ?? []);
+  const basculer = (id) => essayer(() => enregistrerProfil({ sports: choisis.has(id) ? [...choisis].filter((x) => x !== id) : [...choisis, id] }));
+  const liste = etapes(choisis, basculer), n = Math.min(numero, liste.length - 1), e = liste[n], derniere = n === liste.length - 1;
+  const finir = () => { numero = 0; aller('#/profil'); };
+  const bouger = (x) => { numero = x; rafraichir(); scrollTo(0, 0); document.getElementById('visite-titre')?.focus({ preventScroll: true }); };
+  return { titre: 'Découvrir Cairn', sansOnglets: true, contenu: [
+    h('div', { class: 'visite-avance', role: 'img', 'aria-label': `Étape ${n + 1} sur ${liste.length}` }, liste.map((_, i) => h('span', { class: i <= n ? 'faite' : '' }))),
+    h('section', { class: 'carte visite' }, e.dessin && dessins[e.dessin](), h('div', { class: 'visite-texte' }, h('h2', { id: 'visite-titre', tabindex: -1 }, e.titre), e.contenu)),
+    h('button', { type: 'button', class: 'bouton', id: 'visite-suite', onclick: () => (derniere ? finir() : bouger(n + 1)) }, derniere ? 'C’est parti' : 'Suivant', icone('droite')),
+    h('div', { class: 'entre' }, n > 0 ? h('button', { type: 'button', class: 'lien', onclick: () => bouger(n - 1) }, 'Retour') : h('span', {}),
+      !derniere && h('button', { type: 'button', class: 'lien', onclick: finir }, 'Passer'))] };
 }

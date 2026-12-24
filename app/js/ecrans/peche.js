@@ -6,13 +6,14 @@ import { dateCourte, pluriel } from '../interface/textes.js';
 import * as carte from '../interface/carte.js';
 import { etat, modifierBrouillon } from '../donnees/magasin.js';
 import { ESPECES } from '../config/peche.js';
-import { records, erreursPrise, carnet } from '../logique/peche.js';
+import { records, erreursPrise, carnet, ouverture } from '../logique/peche.js';
 import { trierRecentes } from '../logique/journal.js';
-import { dateHeureLocale, dateHeureValide } from '../logique/dates.js';
+import { jourLocal, dateHeureLocale, dateHeureValide } from '../logique/dates.js';
 import { lireNombre, nombre } from '../logique/nombres.js';
 import { photoAPublier, tropGros } from '../plateforme/fichiers.js';
 import { positionActuelle } from '../plateforme/position.js';
 import { meteoIci } from '../plateforme/reseau.js';
+import { bandeau, raccourcis } from '../interface/bandeau.js';
 import { nouvelleSeance, formulaireFin, rouvrir } from './fin-seance.js';
 import { galerie } from './carnet.js';
 import { poserSpots } from './spots.js';
@@ -32,9 +33,15 @@ export function ecranPeche({ aller }) {
     poserSpots(aller);
     carte.cadrer(etat.spots.map((s) => [s.lat, s.lon]));
   }
-  return { titre: 'Pêche', retour: '#/sports', contenu: [
-    h('button', { type: 'button', class: 'bouton', onclick: () => essayer(async () => { if (!b) await nouvelleSeance('peche', { prises: [] }); aller('#/peche/sortie'); }) }, b ? `Reprendre ma sortie (${pluriel(b.prises.length, 'prise')})` : 'Commencer une sortie'),
-    h('div', { class: 'deux-boutons' }, h('a', { class: 'bouton secondaire', href: '#/peche/meteo' }, 'Météo de pêche'), h('a', { class: 'bouton secondaire', href: '#/peche/carte' }, 'Carte de pêche')),
+  return { titre: 'Pêche', retour: '#/sports', bandeau: true, contenu: [
+    bandeau('peche', 'Note tes prises, garde tes spots secrets et trouve les bonnes heures.', h('button', { type: 'button', class: 'bouton', onclick: () => essayer(async () => { if (!b) await nouvelleSeance('peche', { prises: [] }); aller('#/peche/sortie'); }) }, b ? `Reprendre ma sortie (${pluriel(b.prises.length, 'prise')})` : 'Commencer une sortie')),
+    h('section', { class: 'carte' }, h('h2', {}, 'Avant de partir'), raccourcis([
+      ['planning', 'velo', 'Météo de pêche', 'Les meilleures heures, selon le poisson visé', '#/peche/meteo'],
+      ['carte', 'rando', 'Carte de pêche', 'Touche l’eau : son nom, sa catégorie et les poissons du coin', '#/peche/carte'],
+      ['journal', 'basket', 'Dates et règles', `1re catégorie : ${ouverture('1', jourLocal()).ouvert ? 'ouverte' : 'fermée'}. Brochet : ${ouverture('2', jourLocal()).brochet ? 'ouvert' : 'fermé'}. Dates nationales`, '#/peche/regles']])),
+    !sorties.length && !b && h('section', { class: 'carte' }, h('h2', {}, 'Comment ça marche'), h('ol', { class: 'etapes' }, [
+      'Appuie sur « Commencer une sortie » en arrivant au bord de l’eau.', 'À chaque poisson, note l’espèce. La taille, le poids et la photo sont facultatifs.', 'Enregistre à la fin : tes prises vont dans ton carnet, et l’appli trouve tes records, tes meilleures heures et tes meilleurs leurres.',
+    ].map((x) => h('li', {}, x)))),
     prises.length > 0 && h('section', { class: 'carte' }, h('h2', {}, 'Carnet de prises'), galerie(prises.slice(0, 6)), h('a', { class: 'bouton secondaire', href: '#/peche/carnet' }, `Voir le carnet (${pluriel(prises.length, 'prise')})`)),
     r.length > 0 && h('section', { class: 'carte' }, h('h2', {}, 'Records par espèce'), h('ul', { class: 'liste' }, r.map((x) => h('li', { class: 'ligne' },
       h('span', { class: 'pousse' }, h('span', { class: 'fort bloc' }, x.espece), h('span', { class: 'discret' }, pluriel(x.nombre, 'prise'))),
@@ -45,7 +52,7 @@ export function ecranPeche({ aller }) {
       h('a', { class: 'bouton secondaire', href: '#/spot/nouveau' }, 'Ajouter un spot')),
     sorties.length > 0 && h('section', { class: 'carte' }, h('h2', {}, 'Dernières sorties'), h('ul', { class: 'liste' }, sorties.slice(0, 10).map((a) => h('li', {}, h('a', { class: 'ligne', href: `#/activite/${encodeURIComponent(a.id)}` },
       h('span', { class: 'pousse' }, h('span', { class: 'fort bloc' }, nomSpot(a.peche.spot) ?? (a.peche.lieu || dateCourte(a.debut))), h('span', { class: 'discret' }, `${dateCourte(a.debut)} · ${a.peche.prises.length ? pluriel(a.peche.prises.length, 'prise') : 'aucune prise'}`)), icone('droite')))))),
-    h('a', { class: 'lien', href: '#/peche/regles' }, 'Dates d’ouverture et règles')] };
+  ] };
 }
 
 export function ecranSortiePeche({ aller }) {

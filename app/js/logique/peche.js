@@ -72,3 +72,16 @@ export function lireCategorie(texte) {
   const vues = new Set([...texte.matchAll(/\bcategorie\s*=\s*'([12])'/gi)].map((m) => m[1]));
   return vues.size === 1 ? [...vues][0] : null;
 }
+
+// Inventaires de poissons : du plus souvent trouvé au plus rare. null = aucun inventaire dans le coin.
+const ACCENTS = { 'Truite de riviere': 'Truite de rivière', 'Truite arc en ciel': 'Truite arc-en-ciel' };
+export function lirePoissons(lignes) {
+  const especes = new Map(), annees = lignes.map((x) => x.date_operation?.slice(0, 4)).filter(Boolean).sort();
+  for (const { nom_commun_taxon: nom, date_operation: date } of lignes) {
+    if (!nom || /ind[ée]termin|[ée]crevisse|hybride/i.test(nom)) continue;
+    const propre = ACCENTS[nom] ?? nom;
+    especes.set(propre, (especes.get(propre) ?? new Set()).add(date));
+  }
+  if (!especes.size) return null;
+  return { especes: [...especes].sort((a, b) => b[1].size - a[1].size || a[0].localeCompare(b[0], 'fr')).map(([n]) => n), de: annees[0], a: annees.at(-1) };
+}

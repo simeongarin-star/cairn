@@ -12,7 +12,7 @@ import { cacherMotDePasse, verifierMotDePasse, defautMotDePasse, nouveauJeton, e
 import { Refus, champs, texte, pseudo as lirePseudo, clePseudo, motDePasse as lireMotDePasse, identifiant, publication, modification, fiche } from './validation.mjs';
 
 const APP = new URL('../app/', import.meta.url);
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.png': 'image/png', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json', '.txt': 'text/plain; charset=utf-8' };
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.png': 'image/png', '.woff2': 'font/woff2', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json', '.txt': 'text/plain; charset=utf-8' };
 const COOKIE = '__Host-cairn';
 const CORPS = 20000, CORPS_PUBLICATION = 4200000, ENVOIS_EN_MEME_TEMPS = 6, ENVOIS_PAR_COMPTE = 2;
 const MIN = 60, HEURE = 3600, JOUR = 86400;

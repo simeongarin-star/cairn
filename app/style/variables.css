@@ -1,14 +1,18 @@
+/* Gabarito, de Naipe Foundry : police libre (licence dans polices/OFL.txt), gardée dans l'appli. */
+@font-face { font-family: "Gabarito"; src: url("polices/gabarito.woff2") format("woff2"); font-weight: 400 900; font-display: swap; }
+
 /* TOUT LE LOOK EST ICI : change une valeur, toute l'appli suit. */
 :root {
   /* Polices */
+  --police-titre: "Gabarito", system-ui, sans-serif; /* titres, chiffres, boutons */
   --police: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --texte-mini: 0.75rem; /* crédits de la carte */
   --texte-petit: 0.875rem;
   --texte: 1rem;
-  --texte-moyen: 1.125rem;
-  --texte-grand: 1.375rem;
-  --texte-geant: 2rem;
-  --gras: 600;
+  --texte-moyen: 1.25rem;
+  --texte-grand: 1.75rem;
+  --texte-geant: 2.25rem;
+  --gras: 650;
   --interligne: 1.45;
 
   /* Espacements */
@@ -19,45 +23,68 @@
   --e5: 24px;
 
   /* Mouvements : départ vite, arrivée douce. On sort plus vite qu'on entre. */
-  --entree: 220ms;
+  --entree: 320ms;
   --sortie: 130ms;
   --elan: cubic-bezier(0.22, 1, 0.36, 1);
   --glisse: 20px;
 
   /* Arrondis et tailles */
-  --arrondi: 8px;
-  --arrondi-carte: 12px;
+  --arrondi: 12px;
+  --arrondi-carte: 20px;
   --arrondi-photo: 50%;
   --trait: 1px;
   --touche: 48px; /* hauteur minimale d'un bouton au doigt */
   --largeur-max: 560px;
 
+  /* Relief : des ombres douces, et une tranche sombre sous les boutons */
+  --ombre-carte: 0 1px 2px rgb(15 27 42 / 0.06), 0 6px 20px rgb(15 27 42 / 0.07);
+  --ombre-haute: 0 -4px 20px rgb(15 27 42 / 0.08);
+  --tranche: inset 0 -3px 0 rgb(0 0 0 / 0.2);
+  --lueur: rgb(255 255 255 / 0.16); /* haut des bandeaux colorés */
+  --creux: rgb(0 0 0 / 0.16); /* bas des bandeaux colorés */
+  --voile: rgb(255 255 255 / 0.2);
+
   /* Thème clair */
   color-scheme: light;
-  --fond: #f3f4f5;
+  --fond: #eaf0f7;
   --surface: #ffffff;
-  --surface-2: #e9ebed;
-  --bord: #d5d8dc;
-  --bord-champ: #82878d;
-  --encre: #191919;
-  --encre-2: #5c6166;
+  --surface-2: #e3eaf3;
+  --bord: #cfd9e6;
+  --bord-champ: #74818f;
+  --encre: #0f1b2a;
+  --encre-2: #4c5b6b;
   --accent: #2370cd;
   --sur-accent: #ffffff;
   --graphique: #257de0;
   --danger: #b3261e;
-  /* Rangs : le même bleu, de plus en plus fort de E à S */
-  --rang-e: #e9ebed; --sur-rang-e: #191919;
-  --rang-d: #dce9f9; --sur-rang-d: #191919;
-  --rang-c: #b7d3f5; --sur-rang-c: #191919;
-  --rang-b: #7db0ee; --sur-rang-b: #191919;
-  --rang-a: #2370cd; --sur-rang-a: #ffffff;
-  --rang-s: #12407f; --sur-rang-s: #ffffff;
-  /* Tracés sur la carte, une couleur par sport */
+  /* Rangs, comme dans un jeu : pierre, vert, bleu, violet, orange, or */
+  --rang-e: #5b6978; --sur-rang-e: #ffffff;
+  --rang-d: #0b7d58; --sur-rang-d: #ffffff;
+  --rang-c: #2370cd; --sur-rang-c: #ffffff;
+  --rang-b: #7b45d1; --sur-rang-b: #ffffff;
+  --rang-a: #c94b08; --sur-rang-a: #ffffff;
+  --rang-s: #f5bd1f; --sur-rang-s: #33230a;
+  /* Une couleur par sport : tuiles, bandeaux et tracés sur la carte */
   --ami: #b4530a; /* l'ami, sur le graphique comparé */
-  --sport-velo: #1f5fb8;
-  --sport-course: #e8710a;
-  --sport-rando: #0f9d76;
-  --sport-marche: #a3195b;
+  --sport-basket: #c94b08;
+  --sport-muscu: #c2264f;
+  --sport-course: #7b45d1;
+  --sport-velo: #2370cd;
+  --sport-rando: #0b7d58;
+  --sport-marche: #5f7512;
+  --sport-peche: #0a7590;
+  --sport-autre: #56636f;
+  --plein: #2370cd; /* la couleur des bandeaux ; chaque sport met la sienne */
+  /* Les mêmes, pour les boutons et les icônes (elles changent en thème sombre) */
+  --ton-basket: #c94b08;
+  --ton-muscu: #c2264f;
+  --ton-course: #7b45d1;
+  --ton-velo: #2370cd;
+  --ton-rando: #0b7d58;
+  --ton-marche: #5f7512;
+  --ton-peche: #0a7590;
+  --ton-autre: #56636f;
+  --sport-noir: #0f1b2a; /* texte des boutons blancs posés sur une couleur */
   --lisere: #ffffff;
   --sur-trace: #ffffff;
   --message-fond: #191919;
@@ -83,25 +110,29 @@
 
 [data-theme="sombre"] {
   color-scheme: dark;
-  --fond: #101112;
-  --surface: #191919;
-  --surface-2: #2a2c2e;
-  --bord: #34373a;
-  --bord-champ: #7d8287;
-  --encre: #efefef;
-  --encre-2: #a6aaae;
+  --fond: #0b1118;
+  --surface: #151e29;
+  --surface-2: #223040;
+  --bord: #2a3848;
+  --bord-champ: #75869a;
+  --encre: #eef4fb;
+  --encre-2: #a3b2c3;
   --accent: #84b9f3;
-  --sur-accent: #101112;
+  --sur-accent: #0b1118;
   --graphique: #338ced;
   --danger: #ff9a92;
   --ami: #f0a35e;
-  /* Sur fond sombre, plus le rang est haut, plus il est lumineux */
-  --rang-e: #2a2c2e; --sur-rang-e: #efefef;
-  --rang-d: #20344c; --sur-rang-d: #efefef;
-  --rang-c: #234b78; --sur-rang-c: #efefef;
-  --rang-b: #2a67a8; --sur-rang-b: #ffffff;
-  --rang-a: #84b9f3; --sur-rang-a: #101112;
-  --rang-s: #dcebfd; --sur-rang-s: #101112;
+  /* Les couleurs de sport, plus claires pour rester lisibles sur le noir */
+  --ton-basket: #ff9a5c;
+  --ton-muscu: #ff8aa4;
+  --ton-course: #bd9cff;
+  --ton-velo: #84b9f3;
+  --ton-rando: #5fd3a6;
+  --ton-marche: #b9cf62;
+  --ton-peche: #63cfe6;
+  --ton-autre: #b3c0cd;
+  --ombre-carte: inset 0 0 0 1px rgb(255 255 255 / 0.06);
+  --ombre-haute: 0 -1px 0 rgb(255 255 255 / 0.08);
   --message-fond: #efefef;
   --message-encre: #191919;
   --message-action: #1757ac;

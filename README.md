@@ -26,12 +26,15 @@ Puis ouvrir http://localhost:8123.
 | les seuils des rangs et l'XP | `app/js/config/seuils.js` |
 | la liste des sports | `app/js/config/sports.js` |
 | les exercices de muscu et les temps de repos | `app/js/config/exercices.js` |
-| les athlètes modèles et leurs chiffres | `app/js/config/athletes.js` |
+| les idoles et leurs chiffres | `app/js/config/joueurs.js` (basket), `app/js/config/athletes.js` (styles, course) |
 | les fonds de carte et les sports à trajet | `app/js/config/cartes.js` |
 | les séances de l'assistant de programme | `app/js/config/programme.js` |
 | les espèces de poissons | `app/js/config/peche.js` |
 | les règles et les conseils du coach | `app/js/config/coach.js` |
-| les couleurs (dont celles des rangs), polices, espacements, arrondis | `app/style/variables.css` |
+| les couleurs (sports, rangs), polices, espacements, arrondis | `app/style/variables.css` |
+| les hauts de page colorés des sports | `app/js/interface/bandeau.js` |
+| le cairn du profil et la bienvenue | `app/js/interface/scene.js` |
+| les dessins de la visite guidée | `app/js/interface/dessins-visite.js` |
 
 ## Les choix techniques, simplement
 
@@ -39,6 +42,7 @@ Puis ouvrir http://localhost:8123.
 - **JavaScript sans framework** (ni React, ni Vue) : ce qui est écrit est exactement ce qui tourne. Rien à compiler, rien à mettre à jour.
 - **IndexedDB** : une base de données intégrée au navigateur. Tout reste sur le téléphone.
 - **Service worker** (`sw.js`) : garde une copie de l'appli pour l'ouvrir sans réseau.
+- **Police Gabarito** (licence OFL, `app/style/polices`) : pour les titres, les chiffres et les boutons. Elle est servie par l'appli, pas par Google. Les textes gardent la police du téléphone.
 - **Logique séparée des écrans** : les calculs de `js/logique/` ne connaissent pas l'affichage. On peut les tester seuls et changer tout le look sans les toucher.
 - **`js/plateforme/`** : regroupe ce qui dépend du téléphone (fichiers, stockage, GPS, voix, réseau). C'est aussi là que passe le lien avec l'APK (`android.js`).
 
@@ -76,7 +80,8 @@ Tous gratuits et sans clé. Ils sont dans `app/js/config/cartes.js` et `app/js/p
 | Service | Sert à | Ce qu'il reçoit |
 |---|---|---|
 | OpenStreetMap, OpenTopoMap, IGN | fonds de carte et satellite | la zone affichée |
-| Waymarked Trails | circuits balisés | la zone affichée |
+| Waymarked Trails, IGN | circuits de rando et de vélo, altitudes | la zone affichée, le tracé du circuit ouvert |
+| Hub'Eau (OFB) | poissons recensés autour de l'eau touchée | l'endroit touché, arrondi à 1 km |
 | IGN Géoplateforme | recherche de lieux (France) | le texte cherché |
 | BRouter | trajets et boucles | le départ, l'arrivée |
 | Open-Meteo | météo de pêche | une position arrondie à 10 km |

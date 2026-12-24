@@ -192,3 +192,42 @@ test('consignes : chaque exercice du programme a la sienne', () => {
   assert.equal(consigneExercice(['Soulevé barre hexagonale léger et rapide : 3 × 4'], 'Soulevé barre hexagonale'), '3 × 4, léger et rapide');
   assert.equal(consigneExercice(undefined, 'Squat'), null);
 });
+
+// ---- circuits de l'IGN et poissons recensés ----
+import { relier, lireCircuits, fusionner as fusionnerCircuits, parLongueur, echantillon, poserAltitudes } from '../app/js/logique/circuits.js';
+import { lirePoissons } from '../app/js/logique/peche.js';
+import { ATHLETES } from '../app/js/config/athletes.js';
+import { filtrerAthletes } from '../app/js/logique/modeles.js';
+
+test('un circuit en morceaux est remis bout à bout, et les trous sont comptés', () => {
+  const a = [[45, 6], [45, 6.01]], b = [[45.01, 6.01], [45, 6.01]], c = [[45.01, 6.01], [45.01, 6], [45, 6]];
+  const r = relier([a, b, c]);
+  assert.equal(r.trous, 0);
+  assert.deepEqual(r.points[0], r.points.at(-1));
+  assert.equal(relier([a, [[45.1, 6.1], [45.1, 6.12]]]).trous, 1);
+  assert.deepEqual(relier([[[45, 6]]]), { points: [], trous: 0 });
+});
+test('lecture des circuits : nom propre, longueur, boucle, et rien d’inutile', () => {
+  const f = (nom, coordinates) => ({ properties: { cleabs: nom, toponyme: nom }, geometry: { type: 'MultiLineString', coordinates } });
+  const l = lireCircuits([f('tour du lac', [[[6, 45], [6.02, 45], [6.02, 45.02], [6, 45]]]), f('liaison', [[[6, 45], [6.001, 45]]]), f('', [[[6, 45], [7, 45]]]), { properties: {}, geometry: null }]);
+  assert.deepEqual(l.map((x) => [x.nom, x.boucle]), [['Tour du lac', true]]);
+  assert.ok(l[0].distance > 6 && l[0].distance < 7);
+  assert.deepEqual(fusionnerCircuits(l, [{ nom: 'Le Tour du Lac' }, { nom: 'Mont Rond' }]).map((x) => x.nom), ['Tour du lac', 'Mont Rond']);
+  assert.deepEqual([parLongueur(l, 'court').length, parLongueur(l, 'long').length, parLongueur(l, '').length], [1, 0, 1]);
+});
+test('les altitudes manquantes sont complétées entre deux points connus', () => {
+  const points = Array.from({ length: 11 }, (_, i) => [45 + i * 0.001, 6]);
+  assert.deepEqual([echantillon(points, 2)[0], echantillon(points, 2).at(-1)], [0, 10]);
+  assert.deepEqual(poserAltitudes(points, [0, 10], [100, 200]).map((p) => Math.round(p[2])), [100, 110, 120, 130, 140, 150, 160, 170, 180, 190, 200]);
+});
+test('poissons recensés : du plus fréquent au plus rare', () => {
+  const x = (nom_commun_taxon, date_operation) => ({ nom_commun_taxon, date_operation });
+  assert.deepEqual(lirePoissons([x('Vairon', '2019-06-01'), x('Truite de riviere', '2019-06-01'), x('Truite de riviere', '2021-06-01'), x('Truite de riviere', '2021-06-01'), x('Ecrevisse signal', '2021-06-01')]), { especes: ['Truite de rivière', 'Vairon'], de: '2019', a: '2021' });
+  assert.equal(lirePoissons([]), null);
+});
+test('idoles : identifiants uniques, recherche sans accent, tri par genre et par style', () => {
+  assert.equal(new Set(ATHLETES.map((a) => a.id)).size, ATHLETES.length);
+  assert.deepEqual(filtrerAthletes(ATHLETES, { texte: 'DONCIC' }).map((a) => a.nom), ['Luka Dončić']);
+  for (const nom of ['Vince Carter', 'Michael Jordan']) assert.ok(filtrerAthletes(ATHLETES, { famille: 'dunk', genre: 'homme' }).some((a) => a.nom === nom), nom);
+  assert.ok(filtrerAthletes(ATHLETES, { genre: 'femme' }).every((a) => a.infos.includes('femme')));
+});

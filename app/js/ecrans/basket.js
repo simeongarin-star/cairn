@@ -9,6 +9,7 @@ import { parZone, compter, tirsDuJeu, moyennesMatchs, zoneTir, ZONES } from '../
 import { filtrer, trierRecentes } from '../logique/journal.js';
 import { jourLocal, ajouterJours } from '../logique/dates.js';
 import { nombre, duree } from '../logique/nombres.js';
+import { bandeau } from '../interface/bandeau.js';
 import { nouvelleSeance, formulaireFin } from './fin-seance.js';
 import { consignes } from './consignes.js';
 import { champsBasket, detailsBasket, carteHabitudes } from './terrains.js';
@@ -30,14 +31,14 @@ export function ecranBasket({ rafraichir, aller }) {
   const jeu = compter(tirsDuJeu(tirs));
   const chiffre = (nom, valeur) => h('div', {}, h('dt', { class: 'discret' }, nom), h('dd', {}, valeur));
 
-  return { titre: 'Basket', retour: '#/sports', contenu: [
-    h('button', { type: 'button', class: 'bouton', onclick: () => essayer(async () => {
+  return { titre: 'Basket', retour: '#/sports', bandeau: true, contenu: [
+    bandeau('basket', 'Note tes tirs un par un et vois d’où tu marques le mieux.', h('button', { type: 'button', class: 'bouton', onclick: () => essayer(async () => {
       if (!etat.brouillons.shoot) await nouvelleSeance('shoot', { tirs: [], position: null });
       aller('#/shoot');
     }) }, etat.brouillons.shoot ? `Reprendre ma séance de shoot (${pluriel(etat.brouillons.shoot.tirs.length, 'tir')})` : 'Commencer une séance de shoot'),
     h('div', { class: 'deux-boutons' },
       h('a', { class: 'bouton secondaire', href: '#/activite/match' }, 'Ajouter un match'),
-      h('a', { class: 'bouton secondaire', href: '#/stat/detente' }, 'Test de détente')),
+      h('a', { class: 'bouton secondaire', href: '#/stat/detente' }, 'Test de détente'))),
     h('section', { class: 'carte' }, h('h2', {}, 'Mes terrains'),
       etat.terrains.length ? h('ul', { class: 'liste' }, etat.terrains.map((t) => { const n = basket.filter((a) => a.terrain === t.id).length;
         return h('li', {}, h('a', { class: 'ligne', href: `#/terrain/${encodeURIComponent(t.id)}` }, h('span', { class: 'pousse' }, h('span', { class: 'fort bloc' }, t.nom), h('span', { class: 'discret' }, n ? pluriel(n, 'séance') : 'Pas encore joué')), icone('droite'))); }))

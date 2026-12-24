@@ -12,6 +12,7 @@ import { trierRecentes } from '../logique/journal.js';
 import { lireNombre, nombre } from '../logique/nombres.js';
 import { dureeRepos, choisirDureeRepos } from '../plateforme/preferences.js';
 import { consigneExercice } from '../logique/programme.js';
+import { bandeau } from '../interface/bandeau.js';
 import { nouvelleSeance, formulaireFin } from './fin-seance.js';
 import { consignes, seancePrevue } from './consignes.js';
 
@@ -19,19 +20,24 @@ const perso = () => etat.profil?.exercices ?? [];
 const exercice = (id) => exerciceParId(id, perso());
 const uniteDe = (exo) => ({ corps: 'rép.', temps: 's' }[exo.type] ?? 'kg');
 const prevu = (b, exo) => { const c = consigneExercice(seancePrevue(b.prevue)?.etapes, exo.nom); return c && `Prévu : ${c}`; };
+const DEPART = [['developpe-couche', 'Donne ton rang de force'], ['squat', 'La base pour les jambes et la détente'], ['tractions', 'Le dos, sans matériel'], ['pompes', 'Partout, sans rien'], ['gainage', 'Le tronc, au chrono']];
 let creation = false;
 
 export function ecranMuscu({ aller }) {
   const seances = trierRecentes(etat.activites.filter((a) => a.muscu));
   const faits = [...new Set(seances.flatMap((a) => a.muscu.exercices.map((e) => e.exo)))];
   const b = etat.brouillons.muscu;
-  return { titre: 'Muscu', retour: '#/sports', contenu: [
-    h('button', { type: 'button', class: 'bouton', onclick: () => essayer(async () => {
+  const demarrer = (exo) => essayer(async () => { await nouvelleSeance('muscu', { exercices: [{ exo, series: [] }], actif: 0 }); aller('#/seance'); });
+  return { titre: 'Muscu', retour: '#/sports', bandeau: true, contenu: [
+    bandeau('muscu', 'Note tes séries. L’appli compte le repos et garde tes records.', h('button', { type: 'button', class: 'bouton', onclick: () => essayer(async () => {
       if (!etat.brouillons.muscu) await nouvelleSeance('muscu', { exercices: [], actif: -1 });
       aller('#/seance');
-    }) }, b ? `Reprendre ma séance (${pluriel(b.exercices.length, 'exercice')})` : 'Commencer une séance'),
-    h('section', { class: 'carte' }, h('h2', {}, 'Mes exercices'),
-      !faits.length && h('p', { class: 'discret' }, 'Après ta première séance, tu verras ici tes dernières perfs et tes records.'),
+    }) }, b ? `Reprendre ma séance (${pluriel(b.exercices.length, 'exercice')})` : 'Commencer une séance')),
+    !faits.length && !b && h('section', { class: 'carte' }, h('h2', {}, 'Par quoi commencer ?'),
+      h('p', { class: 'discret' }, 'Touche un exercice, la séance démarre avec lui.'),
+      h('ul', { class: 'liste' }, DEPART.map(([id, pourquoi]) => h('li', {}, h('button', { type: 'button', class: 'ligne', onclick: () => demarrer(id) },
+        h('span', { class: 'pousse' }, h('span', { class: 'fort bloc' }, exercice(id).nom), h('span', { class: 'discret' }, pourquoi)), icone('droite')))))),
+    faits.length > 0 && h('section', { class: 'carte' }, h('h2', {}, 'Mes exercices'),
       h('ul', { class: 'liste' }, faits.map((id) => {
         const exo = exercice(id), bilan = bilanExercice(exo, historiqueExercice(etat.activites, id));
         return h('li', {}, h('a', { class: 'ligne', href: `#/exercice/${encodeURIComponent(id)}` },

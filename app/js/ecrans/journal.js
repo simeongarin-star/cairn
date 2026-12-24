@@ -38,7 +38,7 @@ export function ecranJournal({ rafraichir }) {
       !trouvees.length && h('p', { class: 'discret' }, 'Aucune activité avec ces filtres.'),
       [...parJour].map(([jour, liste]) => [h('h3', {}, dateLongue(jour)),
         h('ul', { class: 'liste' }, liste.map((a) => h('li', {}, h('a', { class: 'ligne', href: `#/activite/${encodeURIComponent(a.id)}` },
-          h('span', { class: 'rang sport' }, icone(sportParId(a.sport).id)),
+          h('span', { class: 'jeton', 'data-sport': sportParId(a.sport).id }, icone(sportParId(a.sport).id)),
           h('span', { class: 'pousse' }, h('span', { class: 'fort' }, nomActivite(a)),
             h('span', { class: 'discret bloc' }, `${a.debut.slice(11).replace(':', ' h ')} · ${resumeActivite(a)}`),
             a.notes && h('span', { class: 'discret bloc note' }, a.notes)),

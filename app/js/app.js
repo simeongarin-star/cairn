@@ -79,6 +79,8 @@ const ROUTES = [
   [/^#\/ami\/([^/]+)$/, ecranAmi, 'amis'],
   [/^#\/publier\/([^/]+)$/, ecranPublier, 'amis'],
 ];
+// Les écrans d'un sport prennent sa couleur.
+const COULEURS = [[/^#\/(basket|shoot|terrain)/, 'basket'], [/^#\/(muscu|seance|exercice)/, 'muscu'], [/^#\/(peche|spot|prise)/, 'peche']];
 const ONGLETS = [['profil', 'Profil'], ['sports', 'Sports'], ['carte', 'Carte'], ['planning', 'Planning'], ['journal', 'Journal']];
 const AMIS = ['amis', 'Amis']; // seulement si l'appli est sur un serveur avec des comptes
 const SANS_PROFIL = /^#\/(profil\/modifier|reglages|installer)$/; // tout le reste attend que le profil existe
@@ -102,6 +104,10 @@ function afficher() {
 function montrer(vue, onglet) {
   document.body.classList.toggle('plein', Boolean(vue.plein));
   document.body.classList.toggle('en-scene', Boolean(vue.scene));
+  document.body.classList.toggle('a-bandeau', Boolean(vue.bandeau));
+  document.body.classList.toggle('au-profil', vue.bandeau === 'profil');
+  const sport = vue.sport ?? COULEURS.find(([motif]) => motif.test(location.hash))?.[1];
+  if (sport) document.body.dataset.sport = sport; else delete document.body.dataset.sport;
   document.getElementById('onglets').hidden = Boolean(vue.sansOnglets) || !etat.profil;
   window.appliquerTheme?.(); // la barre du téléphone prend la couleur du haut de l'écran
   document.title = vue.titre === 'Cairn' ? vue.titre : `${vue.titre} · Cairn`;
@@ -114,7 +120,7 @@ function montrer(vue, onglet) {
   dessinerOnglets();
 }
 // L'écran arrive de la droite, et repart par la droite quand on revient. Un onglet apparaît sur place.
-let chemin = [];
+let chemin = [], finAnimation = 0;
 function animer(ancien) {
   const ici = location.hash, ecran = document.getElementById('ecran');
   const sens = ici === ancien || ici === chemin.at(-2) ? 'vient' : ONGLETS.some(([id]) => ici === `#/${id}`) ? 'change' : 'va';
@@ -122,6 +128,8 @@ function animer(ancien) {
   ecran.classList.remove('va', 'vient', 'change');
   void ecran.offsetWidth; // sans ça, la même animation ne repart pas
   ecran.classList.add(sens);
+  clearTimeout(finAnimation);
+  finAnimation = setTimeout(() => ecran.classList.remove(sens), 1100); // sinon tout rejouerait au prochain appui
 }
 let retourPrevu = null;
 let ongletActif = null;
@@ -133,6 +141,7 @@ function dessinerOnglets() {
 
 // Redessine sans perdre la position ni le bouton actif.
 function rafraichir() {
+  document.getElementById('ecran').classList.remove('va', 'vient', 'change');
   const actif = document.activeElement?.id, y = scrollY, haut = document.querySelector('.panneau')?.scrollTop;
   afficher();
   if (actif) document.getElementById(actif)?.focus({ preventScroll: true });

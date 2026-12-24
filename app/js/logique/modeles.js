@@ -29,3 +29,10 @@ export function comparer(chiffres, moi) {
     return { id, metrique, cible, valeur, part: Math.min(1, valeur / cible), atteint, palier: atteint ? null : Math.min(cible, valeur + metrique.pas) };
   });
 }
+
+// « Dončić » se trouve aussi en tapant « doncic ».
+const simple = (t) => t.normalize('NFD').replace(/[\u0300-\u036f’']/g, '').toLowerCase();
+export function filtrerAthletes(liste, { texte = '', genre = '', famille = '' }) {
+  const mots = simple(texte).split(/\s+/).filter(Boolean);
+  return liste.filter((a) => mots.every((m) => simple(a.nom).includes(m)) && (!genre || a.infos?.includes(genre)) && (!famille || a.styles?.includes(famille) || a.infos?.includes(famille)));
+}

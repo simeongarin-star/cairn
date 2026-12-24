@@ -1,11 +1,11 @@
 import { h } from '../interface/dom.js';
+import { icone } from '../interface/icones.js';
 import { champ, choix, saisieNombre, montrerErreurs } from '../interface/champs.js';
 import { essayer, message } from '../interface/message.js';
 import { etat, enregistrerProfil } from '../donnees/magasin.js';
 import { reduirePhoto, demanderStockageDurable } from '../plateforme/fichiers.js';
 import { lireNombre } from '../logique/nombres.js';
 import { POSTES } from '../config/sports.js';
-import { visiteFaite } from '../plateforme/preferences.js';
 import { commencerVisite } from './accueil.js';
 
 export function ecranProfilModifier({ aller }) {
@@ -40,16 +40,18 @@ export function ecranProfilModifier({ aller }) {
     await essayer(async () => {
       await enregistrerProfil({ pseudo, taille: cm, poids, poste: v.poste, photo });
       demanderStockageDurable();
-      if (nouveau && !visiteFaite()) { commencerVisite(); aller('#/visite'); return; }
+      if (nouveau) { commencerVisite(); aller('#/visite'); return; }
       aller('#/profil');
       message('Profil enregistré.');
     });
   } },
-    apercu,
+    nouveau && h('p', {}, 'Il faut juste un pseudo. Le reste rend tes rangs plus justes, et tu peux le remplir plus tard.'),
+    !nouveau && apercu,
     champ('Pseudo', h('input', { type: 'text', value: p.pseudo ?? '', maxlength: 24, autocomplete: 'off' }), { id: 'pseudo' }),
-    champ('Taille (cm)', saisieNombre(p.taille), { id: 'taille', aide: 'Facultatif' }),
-    champ('Poids (kg)', saisieNombre(p.poids), { id: 'poids', aide: 'Facultatif. Sert à calculer ton rang de force.' }),
+    h('div', { class: 'deux' }, champ('Taille (cm)', saisieNombre(p.taille), { id: 'taille', aide: 'Facultatif' }),
+      champ('Poids (kg)', saisieNombre(p.poids), { id: 'poids', aide: 'Facultatif, pour ton rang de force' })),
     champ('Poste au basket', choix([['', 'Non précisé'], ...POSTES.map((x) => [x, x])], p.poste), { id: 'poste' }),
-    h('button', { class: 'bouton' }, 'Enregistrer'));
+    nouveau && apercu,
+    h('button', { class: 'bouton' }, nouveau ? ['Continuer', icone('droite')] : 'Enregistrer'));
   return { titre: etat.profil ? 'Modifier mon profil' : 'Créer mon profil', retour: '#/profil', contenu: formulaire };
 }

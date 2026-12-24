@@ -1,8 +1,9 @@
 // Les seuls échanges avec l'extérieur, toujours à ta demande : un trajet, une recherche, un sentier, la météo,
-// l'eau que tu touches sur la carte ou les terrains de basket d'une zone. Ton profil, ton journal et la liste de tes spots ne partent jamais.
+// l'eau que tu touches sur la carte (et les poissons recensés autour) ou les terrains de basket d'une zone. Ton profil, ton journal et la liste de tes spots ne partent jamais.
 import { urlTrajet, urlBoucle, lireBrouter, sansCulDeSac, rayonDepart, rayonCorrige } from '../logique/trajets.js';
 import { depuisMercator, versMercator } from '../logique/geo.js';
-import { lireEau, lireCategorie } from '../logique/peche.js';
+import { lireEau, lireCategorie, lirePoissons } from '../logique/peche.js';
+import { lireCircuits, echantillon, poserAltitudes } from '../logique/circuits.js';
 import { lireMeteo } from '../logique/meteo-peche.js';
 import { regrouperTerrains } from '../logique/terrains.js';
 import { DEPARTEMENTS, adresseCategorie } from '../config/peche.js';
@@ -69,8 +70,26 @@ export async function chercherLieu(texte) {
 const wmt = (type) => `https://${type}.waymarkedtrails.org/api/v1`;
 export async function sentiersIci(type, sudOuest, nordEst) {
   const [a, b] = [versMercator(sudOuest), versMercator(nordEst)];
-  const j = await demander(`${wmt(type)}/list/by_area?bbox=${[...a, ...b].map((n) => Math.round(n)).join(',')}&limit=30`, 15);
+  const j = await demander(`${wmt(type)}/list/by_area?bbox=${[...a, ...b].map((n) => Math.round(n)).join(',')}&limit=100`, 15);
   return (j.results ?? []).filter((r) => r.name || r.ref).map((r) => ({ id: r.id, nom: r.name ?? r.ref, ref: r.name ? r.ref : null, groupe: r.group }));
+}
+// Les circuits nommés de l'IGN, partout en France. Les très longs (GR, grandes traversées) sont laissés de côté : trop lourds.
+const NATURES = { hiking: 'Itinéraire de randonnée pédestre', cycling: 'Itinéraire cyclable' };
+export const CIRCUITS_MAX = 150;
+export async function circuitsIgn(type, sudOuest, nordEst) {
+  if (!NATURES[type]) return [];
+  const boite = [...sudOuest, ...nordEst].map((x) => x.toFixed(3)).join(',');
+  const j = await demander(`https://data.geopf.fr/wfs/ows?SERVICE=WFS&VERSION=2.0.0&REQUEST=GetFeature&TYPENAMES=BDTOPO_V3:itineraire_autre&OUTPUTFORMAT=application/json&COUNT=${CIRCUITS_MAX}&PROPERTYNAME=cleabs,toponyme,geometrie&CQL_FILTER=${encodeURIComponent(`BBOX(geometrie,${boite}) AND nature='${NATURES[type]}' AND toponyme IS NOT NULL AND geomLength(geometrie)<0.6`)}`, 25);
+  return lireCircuits(j.features ?? []);
+}
+// Ajoute l'altitude à un circuit. Sans réponse, le circuit reste utilisable.
+export async function avecAltitudes(points) {
+  const choix = echantillon(points), liste = (k) => choix.map((i) => points[i][k].toFixed(5)).join('|');
+  try {
+    const j = await demander(`https://data.geopf.fr/altimetrie/1.0/calcul/alti/rest/elevation.json?resource=ign_rge_alti_wld&zonly=true&delimiter=%7C&lon=${encodeURIComponent(liste(1))}&lat=${encodeURIComponent(liste(0))}`, 15);
+    if (j.elevations.length === choix.length && j.elevations.every((z) => Number.isFinite(z) && z > -100)) return poserAltitudes(points, choix, j.elevations);
+  } catch { /* pas d'altitude */ }
+  return points.map(([lat, lon]) => [lat, lon, null]);
 }
 export async function sentier(type, id) {
   const base = `${wmt(type)}/details/relation/${Number(id)}`;
@@ -143,4 +162,9 @@ export async function terrainsAutour([s, o], [n, e]) {
   const q = new URLSearchParams({ limit: '100', select: 'inst_nom,equip_nom,equip_coordonnees,equip_nature,equip_sol,equip_eclair,equip_acc_libre,new_name',
     where: `in_bbox(equip_coordonnees,${[Math.floor(s * 100), Math.floor(o * 100), Math.ceil(n * 100), Math.ceil(e * 100)].map((x) => x / 100).join(',')}) and equip_type_name like 'basket'` });
   return regrouperTerrains((await demander(`https://equipements.sports.gouv.fr/api/explore/v2.1/catalog/datasets/data-es/records?${q}`, 15)).results ?? []);
+}
+// Les poissons trouvés par les services de l'État (OFB) dans les cours d'eau à moins de 10 km, depuis 10 ans. Position arrondie à 1 km.
+export async function poissonsIci([lat, lon]) {
+  const j = await demander(`https://hubeau.eaufrance.fr/api/v1/etat_piscicole/observations?latitude=${lat.toFixed(2)}&longitude=${lon.toFixed(2)}&distance=10&size=5000&fields=nom_commun_taxon,date_operation&date_operation_min=${new Date().getFullYear() - 10}-01-01&format=json`, 20);
+  return lirePoissons(j.data ?? []);
 }

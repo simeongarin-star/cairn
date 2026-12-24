@@ -36,7 +36,11 @@ test('contraste des textes suffisant dans les deux thèmes', () => {
   const lum = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
     .map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)).reduce((t, c, i) => t + c * [0.2126, 0.7152, 0.0722][i], 0);
   const contraste = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m); return (x + 0.05) / (y + 0.05); };
-  for (const t of [clair, sombre]) {
+  for (const s of ['basket', 'muscu', 'course', 'velo', 'rando', 'marche', 'peche', 'autre']) {
+    assert.ok(contraste('#ffffff', clair[`sport-${s}`]) >= 4.5, s);
+    for (const t of [clair, sombre]) for (const fond of ['surface', 'sur-accent']) assert.ok(contraste(t[`ton-${s}`], t[fond]) >= 4.5, `${s} sur ${fond}`);
+  }
+  for (const t of [clair, { ...clair, ...sombre }]) {
     for (const [a, b, min] of [['encre', 'surface', 4.5], ['encre-2', 'surface', 4.5], ['encre-2', 'fond', 4.5], ['encre-2', 'surface-2', 4.5], ['accent', 'surface', 4.5],
       ['sur-accent', 'accent', 4.5], ['danger', 'surface', 4.5], ['scene-encre', 'scene-ciel', 4.5], ['scene-encre', 'scene-pres', 4.5], ['scene-lettre', 'scene-pierre', 4.5], ['message-action', 'message-fond', 4.5], ['graphique', 'surface', 3], ['bord-champ', 'surface', 3],
       ...[...'edcbas'].map((r) => [`sur-rang-${r}`, `rang-${r}`, 4.5])]) {

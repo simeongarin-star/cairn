@@ -14,7 +14,7 @@ export function calculer() {
   for (const f of fichiers) {
     const contenu = readFileSync(new URL(f, APP));
     // Windows et Linux ne terminent pas les lignes pareil : on ignore cette différence.
-    empreinte.update(f).update(f.endsWith('.png') ? contenu : contenu.toString('utf8').replaceAll('\r\n', '\n'));
+    empreinte.update(f).update(/\.(png|woff2)$/.test(f) ? contenu : contenu.toString('utf8').replaceAll('\r\n', '\n'));
   }
   const actuel = readFileSync(new URL('sw.js', APP), 'utf8');
   const nouveau = actuel

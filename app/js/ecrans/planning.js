@@ -45,7 +45,7 @@ export function ecranPlanning({ rafraichir }) {
         return h('div', { class: `jour-prevu${date === aujourdhui ? ' aujourdhui' : ''}` }, h('h3', {}, `${dateLongue(date)}${date === aujourdhui ? ', aujourd’hui' : ''}`),
           !lignes.length && h('p', { class: 'discret' }, 'Repos'),
           lignes.map((s) => (s.cours ? h('p', { class: 'discret' }, `${hh(s.debut)} – ${hh(s.fin)} · ${s.nom}`)
-            : h('a', { class: 'seance-prevue', href: `#/prevue/${encodeURIComponent(s.id)}` }, h('span', { class: 'rang sport' }, icone(s.sport)),
+            : h('a', { class: 'seance-prevue', href: `#/prevue/${encodeURIComponent(s.id)}` }, h('span', { class: 'jeton', 'data-sport': s.sport }, icone(s.sport)),
               h('span', { class: 'pousse' }, h('span', { class: 'fort bloc' }, s.titre), h('span', { class: 'discret' }, [s.heure && hh(s.heure), duree(s.duree)].filter(Boolean).join(' · '))),
               estFaite(s, etat.activites) ? h('span', { class: 'fait' }, 'Fait') : icone('droite')))));
       }))),
@@ -93,7 +93,7 @@ export function ecranProgramme({ aller, rafraichir }) {
       champ('Je commence le', h('input', { type: 'date', value: a.debut, min: jourLocal(), onchange: (e) => { if (jourValide(e.target.value)) choisir({ debut: e.target.value }); } }), { id: 'debut-programme' })),
     a.douleur && h('section', { class: 'carte avis' }, h('p', { class: 'fort' }, 'Parles-en à un parent et à un médecin ou un kiné.'), h('p', {}, 'En attendant, le programme enlève les sauts, la course et les jambes chargées.')),
     erreur ? h('p', { class: 'discret', role: 'status' }, erreur) : h('section', { class: 'carte' }, h('h2', {}, 'Ta semaine type'),
-      h('ul', { class: 'liste' }, semaineType.map((s) => h('li', { class: 'ligne' }, h('span', { class: 'rang sport' }, icone(s.sport)),
+      h('ul', { class: 'liste' }, semaineType.map((s) => h('li', { class: 'ligne' }, h('span', { class: 'jeton', 'data-sport': s.sport }, icone(s.sport)),
         h('span', { class: 'pousse' }, h('span', { class: 'fort bloc' }, `${JOURS[numeroJour(s.date)]} : ${s.titre}`), h('span', { class: 'discret' }, [s.heure ? hh(s.heure) : 'heure à choisir', duree(s.duree)].join(' · ')))))),
       p.sansPlace.length > 0 && h('p', { class: 'discret' }, `Pas de créneau libre trouvé : ${p.sansPlace.map((j) => JOURS[j].toLowerCase()).join(', ')}. Choisis l’heure toi-même.`),
       h('p', { class: 'discret' }, 'Les 2 premières semaines sont légères, puis une semaine sur 4.'),
