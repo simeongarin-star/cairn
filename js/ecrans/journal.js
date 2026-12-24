@@ -11,6 +11,7 @@ import { duree, nombre } from '../logique/nombres.js';
 import { xpActivite } from '../logique/xp.js';
 import { dateLongue, nomPeriode, resumeActivite, nomActivite } from '../interface/textes.js';
 import { SPORTS, sportParId } from '../config/sports.js';
+import { boutonPause, enPause, pauses } from './pauses.js';
 
 // Gardé en mémoire pour retrouver ses filtres en revenant sur l'écran.
 const vue = { type: 'semaine', decalage: 0, sport: '', jours: '', combien: 30 };
@@ -47,11 +48,12 @@ export function ecranJournal({ rafraichir }) {
 }
 
 function carteObjectif(rafraichir) {
-  const but = objectifSemaine(), { faits, serie } = objectifAtteint(etat.activites, jourLocal(), but);
+  const but = objectifSemaine(), { faits, serie } = objectifAtteint(etat.activites, jourLocal(), but, pauses());
   return h('section', { class: 'carte' }, h('h2', {}, 'Mon objectif'),
-    h('p', {}, faits >= but ? 'Objectif de la semaine atteint. Pense à te reposer.' : `${faits} ${faits > 1 ? 'jours actifs' : 'jour actif'} sur ${but} cette semaine`),
+    h('p', {}, enPause(jourLocal()) ? 'Semaine de pause : ta série et ta régularité ne bougent pas.' : faits >= but ? 'Objectif de la semaine atteint. Pense à te reposer.' : `${faits} ${faits > 1 ? 'jours actifs' : 'jour actif'} sur ${but} cette semaine`),
     barre(Math.min(1, faits / but), 'Objectif de la semaine'),
     serie > 0 && h('p', { class: 'discret' }, serie > 1 ? `${serie} semaines d’affilée` : '1 semaine réussie'),
+    boutonPause(jourLocal(), 'Pause cette semaine'),
     h('details', {}, h('summary', { class: 'lien' }, 'Changer mon objectif'),
       segments('Jours actifs par semaine', [['2', '2'], ['3', '3'], ['4', '4'], ['5', '5']], String(but), (v) => { choisirObjectif(v); rafraichir(); }),
       h('p', { class: 'discret' }, 'Jours actifs par semaine. 5 au maximum : le repos fait partie de l’entraînement.')));

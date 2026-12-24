@@ -6,8 +6,15 @@ export const RANGS = ['E', 'D', 'C', 'B', 'A', 'S'];
 // Nombre de stats à remplir avant d'afficher un rang global.
 export const STATS_MIN_POUR_RANG_GLOBAL = 3;
 
+// Le poids de chaque stat dans le rang global. Chacun choisit ; la régularité est fixe, car elle donne déjà de l'XP.
+export const COEFS = [[2, 'À bosser'], [1, 'Normal'], [0, 'Pas pour moi']]; // 0 : la stat disparaît du profil
+export const COEF_REGULARITE = 0.5;
+export const PRIORITES_MAX = 2; // sinon il suffirait de tout miser sur ses points forts
+export const LAISSEES_MAX = 2; // il en reste au moins 3, plus la régularité
+
 // seuils : valeur à atteindre pour chaque rang (en dessous de D, c'est E).
 // sens   : 'haut' = plus c'est grand, mieux c'est ; 'bas' = plus c'est petit, mieux c'est.
+// recentes : la valeur vient de plusieurs mesures (moyenne ou meilleure). Sans cette ligne, c'est la dernière mesure.
 // min/max : garde-fous contre les fautes de frappe, sans effet sur les rangs.
 export const STATS = [
   {
@@ -20,12 +27,14 @@ export const STATS = [
     id: 'shoot', nom: 'Adresse au shoot', unite: '%', decimales: 1, sens: 'haut',
     seuils: { D: 25, C: 33, B: 41, A: 49, S: 57 },
     min: 0, max: 100, methodes: ['tirs'],
+    recentes: { nombre: 5, calcul: 'moyenne' }, // une mauvaise séance ne fait plus tomber le rang
     aide: 'Tirs dans le jeu, sans les lancers francs. Se remplit tout seul après une séance de shoot d’au moins 20 tirs.',
   },
   {
     id: 'force', nom: 'Force', unite: '× poids', decimales: 2, sens: 'haut',
     seuils: { D: 0.5, C: 0.7, B: 0.9, A: 1.15, S: 1.4 },
     min: 0.1, max: 3, methodes: ['serie'],
+    recentes: { nombre: 3, calcul: 'meilleure' }, // une semaine légère ne fait pas perdre de force
     aide: 'Développé couché, estimé à partir d’une série normale de 3 à 12 répétitions. Garde 1 ou 2 répétitions de réserve : pas besoin de tester ton max. Se remplit tout seul avec tes séances de muscu.',
   },
   {
@@ -44,7 +53,7 @@ export const STATS = [
     id: 'regularite', nom: 'Régularité', unite: 'j/sem', decimales: 1, sens: 'haut',
     seuils: { D: 1, C: 2, B: 3, A: 4, S: 5 },
     min: 0, max: 7, methodes: [], // calculée toute seule à partir du journal
-    aide: 'Jours actifs par semaine, en moyenne sur les 4 dernières semaines. Le rang S est à 5 jours : le repos fait partie de l’entraînement.',
+    aide: 'Jours actifs par semaine, sur tes 4 dernières semaines. La moins bonne ne compte pas, et les semaines de pause non plus. Le rang S est à 5 jours : le repos fait partie de l’entraînement.',
   },
 ];
 

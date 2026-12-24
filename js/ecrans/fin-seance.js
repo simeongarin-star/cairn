@@ -33,11 +33,11 @@ export function formulaireFin(b, { details, retour, aller }) {
     if (contenu.erreur) { message(contenu.erreur); return; }
     await essayer(async () => {
       const avant = calculerProfil(etat, jourLocal());
-      const faite = await terminerBrouillon(b.id, { id: b.cle, ...b.original, ...contenu, debut: b.debut, duree, notes: v['fin-notes'].trim() });
+      const faite = await terminerBrouillon(b.id, { id: b.cle, ...b.original, ...contenu, ...(b.prevue && { prevue: b.prevue }), debut: b.debut, duree, notes: v['fin-notes'].trim() });
       const apres = calculerProfil(etat, jourLocal());
       arreterRepos();
       aller(retour);
-      const montees = apres.stats.filter((s, i) => s.stat.id !== 'regularite' && s.rang && s.rang !== avant.stats[i].rang).map((s) => `${s.stat.nom} : rang ${s.rang}`);
+      const montees = apres.stats.filter((s, i) => s.stat.id !== 'regularite' && s.coef > 0 && s.rang && s.rang !== avant.stats[i].rang).map((s) => `${s.stat.nom} : rang ${s.rang}`);
       message(['Séance enregistrée', apres.xp > avant.xp && `+${apres.xp - avant.xp} XP`, ...montees, apres.niveau > avant.niveau && `niveau ${apres.niveau}`].filter(Boolean).join(' · '), ...(reseau.moi && !b.original ? ['Publier', () => aller(`#/publier/${encodeURIComponent(faite.id)}`)] : []));
     });
   } },

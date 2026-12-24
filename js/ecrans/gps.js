@@ -18,9 +18,10 @@ import { itineraire } from '../plateforme/reseau.js';
 import { dire, seTaire } from '../plateforme/voix.js';
 import { voixActive, activerVoix } from '../plateforme/preferences.js';
 import { formulaireFin } from './fin-seance.js';
+import { consignes } from './consignes.js';
 
-const projet = { sport: 'velo', trajet: null };
-export function preparerSortie(sport, trajet = null) { Object.assign(projet, { sport, trajet }); }
+const projet = { sport: 'velo', trajet: null, prevue: null };
+export function preparerSortie(sport, trajet = null, prevue = null) { Object.assign(projet, { sport, trajet, prevue }); }
 
 let ecran = null; // les morceaux de l'écran à mettre à jour, ou null si l'écran est fermé
 let suivre = true, nav = null, situation = null;
@@ -129,9 +130,10 @@ export function ecranGps({ aller, rafraichir }) {
     if (t) { poserTrajet(t); carte.cadrer(t.points, `sortie|${t.nom}|${t.points.length}`); }
     return { titre: 'Sortie', plein: true, sansOnglets: true, contenu: [zone, h('section', { class: 'panneau' },
       h('div', { class: 'panneau-titre' }, h('a', { class: 'rond', href: t ? '#/carte/resultat' : '#/carte', 'aria-label': 'Retour' }, icone('gauche')), h('h2', {}, t ? t.nom : 'Nouvelle sortie')),
-      segments('Sport', SPORTS_TRAJET.map((s) => [s.id, s.nom]), projet.sport, (sport) => { projet.sport = sport; rafraichir(); }),
+      segments('Sport', SPORTS_TRAJET.map((s) => [s.id, s.nom]), projet.sport, (sport) => { projet.sport = sport; projet.prevue = null; rafraichir(); }), // autre sport : ce n'est plus la séance prévue
+      consignes(projet.prevue, { classe: 'encadre' }),
       h('p', { class: 'avertissement' }, 'Garde l’appli ouverte et l’écran allumé pendant la sortie. Si tu verrouilles le téléphone, le GPS s’arrête.'),
-      h('button', { type: 'button', class: 'bouton haut', id: 'demarrer', onclick: () => essayer(async () => { suivre = true; nav = null; situation = null; await gps.demarrer(projet.sport, t); if (t) dire('J’attends ta position.'); }) }, 'Démarrer'),
+      h('button', { type: 'button', class: 'bouton haut', id: 'demarrer', onclick: () => essayer(async () => { suivre = true; nav = null; situation = null; await gps.demarrer(projet.sport, t, projet.prevue); projet.prevue = null; if (t) dire('J’attends ta position.'); }) }, 'Démarrer'),
       t && h('button', { type: 'button', class: 'lien', onclick: () => { projet.trajet = null; rafraichir(); } }, 'Partir sans trajet'))] };
   }
   const chiffres = Object.fromEntries(['temps', 'distance', 'vitesse', 'moyenne', 'max', 'montee'].map((c) => [c, h('dd', {}, '–')]));
@@ -146,6 +148,7 @@ export function ecranGps({ aller, rafraichir }) {
       b.trajet && h('button', { type: 'button', class: 'rond', id: 'voix', 'aria-pressed': String(voixActive()), 'aria-label': voixActive() ? 'Couper la voix' : 'Activer la voix', onclick: () => { activerVoix(!voixActive()); seTaire(); rafraichir(); } }, icone(voixActive() ? 'son' : 'muet'))),
     h('dl', { class: 'chiffres direct' }, ligne('Temps', 'temps'), ligne('Distance', 'distance'), ligne('Vitesse', 'vitesse'), ligne('Moyenne', 'moyenne'), ligne('Max', 'max'), ligne('Montée', 'montee')),
     signal,
+    consignes(b.prevue, { ouvert: false, classe: 'encadre' }),
     h('div', { class: 'deux-boutons' },
       b.repriseLe ? h('button', { type: 'button', id: 'pause', class: 'bouton secondaire haut', onclick: () => essayer(gps.mettreEnPause) }, 'Pause')
         : h('button', { type: 'button', id: 'pause', class: 'bouton haut', onclick: () => essayer(gps.reprendre) }, 'Reprendre'),

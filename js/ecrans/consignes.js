@@ -1,0 +1,34 @@
+// Les consignes d'une séance du planning, visibles pendant qu'on la fait.
+import { h } from '../interface/dom.js';
+import { etat } from '../donnees/magasin.js';
+import { nouvelleSeance, formulaireFin } from './fin-seance.js';
+
+export const seancePrevue = (id) => etat.seances.find((s) => s.id === id);
+const bascules = new Map(); // ce que tu as ouvert ou fermé toi-même
+
+export const listeEtapes = (s) => h('ol', { class: 'etapes' }, s.etapes.map((t) => h('li', {}, t)));
+export function consignes(id, { ouvert = true, classe = 'carte' } = {}) {
+  const s = id && seancePrevue(id);
+  if (!s?.etapes?.length) return null;
+  const bloc = h('details', { class: `consignes ${classe}`, open: bascules.get(id) ?? ouvert },
+    h('summary', { onclick: () => bascules.set(id, !bloc.open) }, s.titre),
+    s.allegee && h('p', { class: 'discret' }, 'Semaine légère : fais-en moins, c’est voulu.'),
+    listeEtapes(s));
+  return bloc;
+}
+
+// Séance sans suivi en direct (sauts avec élan…) : les consignes, puis la durée à enregistrer.
+export async function commencerGuidee(s) {
+  const b = etat.brouillons.guidee;
+  if (!b) await nouvelleSeance('guidee', { sport: s.sport, prevue: s.id });
+  return !b || b.prevue === s.id; // false : une autre séance était déjà en cours
+}
+export function ecranGuidee({ aller }) {
+  const b = etat.brouillons.guidee;
+  if (!b) return null;
+  const s = seancePrevue(b.prevue);
+  return { titre: s?.titre ?? 'Séance en cours', retour: '#/planning', contenu: [
+    consignes(b.prevue),
+    // Aucun appui pendant la séance, donc pas de vrai chrono : on propose la durée prévue.
+    formulaireFin({ ...b, duree: b.duree ?? (s && String(s.duree)) }, { retour: '#/planning', aller, details: () => ({ sport: b.sport }) })] };
+}

@@ -34,10 +34,10 @@ function surveiller() {
 }
 export function arreterGps() { arreterSuivi?.(); arreterSuivi = null; garderAllume(false); }
 
-export async function demarrer(sport, trajet = null) {
+export async function demarrer(sport, trajet = null, prevue = null) { // prevue : la séance du planning
   await viderPoints();
   Object.assign(direct, { points: [], erreur: null, reprise: false });
-  await garder({ cle: nouvelId(), sport, trajet, debut: dateHeureLocale(), actif: 0, repriseLe: Date.now(), seg: 0, fini: false });
+  await garder({ cle: nouvelId(), sport, trajet, debut: dateHeureLocale(), actif: 0, repriseLe: Date.now(), seg: 0, fini: false, ...(prevue && { prevue }) });
   surveiller();
 }
 export const mettreEnPause = () => garder({ actif: tempsActif(), repriseLe: null });

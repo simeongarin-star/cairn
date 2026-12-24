@@ -11,11 +11,14 @@ import { exerciceParId, historiqueExercice, bilanExercice, meilleureSerie, valeu
 import { trierRecentes } from '../logique/journal.js';
 import { lireNombre, nombre } from '../logique/nombres.js';
 import { dureeRepos, choisirDureeRepos } from '../plateforme/preferences.js';
+import { consigneExercice } from '../logique/programme.js';
 import { nouvelleSeance, formulaireFin } from './fin-seance.js';
+import { consignes, seancePrevue } from './consignes.js';
 
 const perso = () => etat.profil?.exercices ?? [];
 const exercice = (id) => exerciceParId(id, perso());
-const uniteDe = (exo) => (exo.type === 'corps' ? 'rép.' : 'kg');
+const uniteDe = (exo) => ({ corps: 'rép.', temps: 's' }[exo.type] ?? 'kg');
+const prevu = (b, exo) => { const c = consigneExercice(seancePrevue(b.prevue)?.etapes, exo.nom); return c && `Prévu : ${c}`; };
 let creation = false;
 
 export function ecranMuscu({ aller }) {
@@ -52,7 +55,7 @@ export function ecranExercice({ id }) {
       h('p', { class: 'fort' }, texteSerie(exo, b.record.mieux.serie)),
       h('p', { class: 'discret' }, [dateCourte(b.record.date), force && `max estimé ${nombre(b.record.mieux.valeur, 1)} kg`].filter(Boolean).join(' · ')),
       force && h('p', { class: 'discret' }, 'Le max est calculé à partir de tes séries normales. Tu n’as pas besoin de le tester.')),
-    b.progression.length > 0 && h('section', { class: 'carte' }, h('h2', {}, force ? 'Max estimé (kg)' : 'Meilleure série (répétitions)'),
+    b.progression.length > 0 && h('section', { class: 'carte' }, h('h2', {}, force ? 'Max estimé (kg)' : `Meilleure série (${exo.type === 'temps' ? 'secondes' : 'répétitions'})`),
       b.progression.length > 1 ? courbe(b.progression, uniteDe(exo)) : h('p', { class: 'discret' }, 'La courbe apparaît à partir de 2 séances.')),
     h('section', { class: 'carte' }, h('h2', {}, 'Historique'),
       h('ul', { class: 'liste' }, historique.map((s) => h('li', {}, h('a', { class: 'ligne', href: `#/activite/${encodeURIComponent(s.id)}` },
@@ -65,10 +68,11 @@ export function ecranSeance({ aller, rafraichir }) {
   if (!b) return null;
   const changer = (x) => essayer(() => modifierBrouillon('muscu', x));
   return { titre: b.original ? 'Modifier la séance' : 'Séance de muscu', retour: '#/muscu', contenu: [
+    consignes(b.prevue, { ouvert: !b.exercices.some((e) => e.series.length) }),
     b.exercices.map((e, i) => (i === b.actif ? carteActive(e, i) : h('section', { class: 'carte' },
       h('button', { type: 'button', class: 'ligne exercice-ferme', onclick: () => changer({ actif: i }) },
         h('span', { class: 'pousse' }, h('span', { class: 'fort bloc' }, exercice(e.exo).nom),
-          h('span', { class: 'discret' }, e.series.length ? texteSeries(exercice(e.exo), e.series) : 'Aucune série')), icone('droite'))))),
+          h('span', { class: 'discret' }, e.series.length ? texteSeries(exercice(e.exo), e.series) : prevu(b, exercice(e.exo)) ?? 'Aucune série')), icone('droite'))))),
     h('section', { class: 'carte' }, h('h2', {}, b.exercices.length ? 'Exercice suivant' : 'Premier exercice'),
       creation ? formulaireCreation(rafraichir) : listeExercices((exo) => {
         const actuel = etat.brouillons.muscu;
@@ -110,7 +114,7 @@ function formulaireCreation(rafraichir) {
   } },
     h('div', {},
       champ('Nom', h('input', { type: 'text', maxlength: 40, autocomplete: 'off' }), { id: 'exo-nom' }),
-      champ('Type', choix([['charge', 'Avec un poids'], ['corps', 'Au poids du corps']], 'charge'), { id: 'exo-type' }),
+      champ('Type', choix([['charge', 'Avec un poids'], ['corps', 'Au poids du corps'], ['temps', 'À tenir (secondes)']], 'charge'), { id: 'exo-type' }),
       h('button', { class: 'bouton' }, 'Ajouter'),
       h('button', { type: 'button', class: 'lien', onclick: () => { creation = false; rafraichir(); } }, 'Annuler')));
   return formulaire;
@@ -127,23 +131,24 @@ function carteActive(e, i) {
   const formulaire = h('form', { novalidate: true, onsubmit: async (ev) => {
     ev.preventDefault();
     const v = Object.fromEntries(new FormData(formulaire));
-    const serie = { poids: lireNombre(v.poids) ?? (exo.type === 'corps' ? 0 : null), reps: lireNombre(v.reps) };
+    const serie = exo.type === 'temps' ? { poids: 0, secondes: lireNombre(v.secondes) } : { poids: lireNombre(v.poids) ?? (exo.type === 'corps' ? 0 : null), reps: lireNombre(v.reps) };
     if (montrerErreurs(formulaire, erreursSerie(exo, serie))) return;
     const series = etat.brouillons.muscu.exercices[i].series;
     const valeur = valeurSerie(exo, serie);
     const avant = Math.max(bilan.record?.mieux.valeur ?? Infinity, meilleureSerie(exo, series)?.valeur ?? 0);
     if (!b.original) lancerRepos(dureeRepos());
     await essayer(() => ecrire([...series, serie]));
-    if (valeur > avant && serie.reps >= 3) message(`Nouveau record : ${texteSerie(exo, serie)}`);
+    if (valeur > avant && (exo.type === 'temps' || serie.reps >= 3)) message(`Nouveau record : ${texteSerie(exo, serie)}`);
   } },
     h('div', {},
-      h('div', { class: 'deux' },
+      exo.type === 'temps' ? champ('Durée (secondes)', saisieNombre(modele?.secondes, { inputmode: 'numeric', placeholder: '30' }), { id: 'secondes' }) : h('div', { class: 'deux' },
         champ(exo.type === 'corps' ? 'Lest (kg)' : 'Poids (kg)', saisieNombre(exo.type === 'corps' && !modele?.poids ? null : modele?.poids, exo.type === 'corps' ? { placeholder: '0' } : {}), { id: 'poids' }),
         champ('Répétitions', saisieNombre(modele?.reps, { inputmode: 'numeric' }), { id: 'reps' })),
       h('button', { class: 'bouton', id: 'valider-serie' }, 'Valider la série')));
 
   return h('section', { class: 'carte' }, h('h2', {}, exo.nom),
     h('div', {},
+      prevu(b, exo) && h('p', { class: 'fort' }, prevu(b, exo)),
       h('p', { class: 'discret' }, bilan.derniere ? `Dernière fois (${dateCourte(bilan.derniere.date)}) : ${texteSeries(exo, bilan.derniere.series)}` : 'Première fois : commence léger et soigne le geste.'),
       bilan.record && h('p', { class: 'discret' }, `Record : ${texteSerie(exo, bilan.record.mieux.serie)}${exo.type === 'charge' ? ` (max estimé ${nombre(bilan.record.mieux.valeur, 1)} kg)` : ''}`)),
     e.series.length > 0 && h('ol', { class: 'liste series' }, e.series.map((s, n) => h('li', {},

@@ -3,7 +3,9 @@ import { champ, saisieNombre, montrerErreurs, segments } from '../interface/cham
 import { pastille } from '../interface/rang.js';
 import { essayer, message } from '../interface/message.js';
 import { etat, ajouterMesure, supprimerMesure, nouvelId } from '../donnees/magasin.js';
-import { calculerProfil, phraseManque, afficherValeur } from '../logique/profil.js';
+import { courbe } from '../interface/courbe.js';
+import { cartePauses } from './pauses.js';
+import { calculerProfil, phraseManque, phraseCalcul, afficherValeur } from '../logique/profil.js';
 import { METHODES, mesurer } from '../logique/mesures.js';
 import { rang } from '../logique/rangs.js';
 import { jourLocal, jourValide } from '../logique/dates.js';
@@ -25,9 +27,15 @@ export function ecranStat({ id, rafraichir }) {
       h('div', { class: 'rang-global' }, pastille(s.rang, true),
         h('div', { class: 'pousse' },
           h('p', { class: 'fort' }, s.valeur === null ? 'Pas encore de valeur' : afficherValeur(stat, s.valeur)),
-          h('p', { class: 'discret' }, phraseManque(s, etat.profil?.poids)),
+          h('p', { class: 'discret' }, s.coef > 0 ? phraseManque(s, etat.profil?.poids) : 'Laissée de côté : elle ne compte pas dans ton rang.'),
+          phraseCalcul(s) && h('p', { class: 'discret' }, phraseCalcul(s)),
           s.record !== null && h('p', { class: 'discret' }, `Record : ${afficherValeur(stat, s.record)}`))),
       h('p', { class: 'discret' }, stat.aide)),
+    s.historique.length > 1 && h('section', { class: 'carte' }, h('h2', {}, 'Ma progression'),
+      courbe(s.historique.map(({ date, valeur }) => ({ date, valeur })).reverse(), stat.unite, stat.decimales),
+      stat.sens === 'bas' && h('p', { class: 'discret' }, 'Plus la courbe descend, plus tu es rapide.')),
+    s.historique.length === 1 && h('p', { class: 'discret' }, 'Ta courbe de progression apparaîtra à la 2e mesure.'),
+    stat.id === 'regularite' && cartePauses(),
     stat.methodes.length > 0 && formulaireMesure(stat, rafraichir),
     h('section', { class: 'carte' }, h('h2', {}, `Seuils (${stat.unite})`),
       h('table', {}, h('tbody', {}, [...RANGS].reverse().map((r) => h('tr', { class: r === s.rang ? 'actuel' : null },
