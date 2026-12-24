@@ -1,0 +1,29 @@
+services:
+  cairn:
+    build:
+      context: ..
+      dockerfile: serveur/Dockerfile
+    restart: unless-stopped
+    init: true
+    environment:
+      CAIRN_ORIGINE: ${CAIRN_ORIGINE:?adresse https complète, sans / à la fin}
+      CAIRN_INVITATION: ${CAIRN_INVITATION:-}
+      CAIRN_ENTETE_IP: ${CAIRN_ENTETE_IP:-}
+      CAIRN_COMPTES_MAX: ${CAIRN_COMPTES_MAX:-100}
+    ports:
+      - "127.0.0.1:${CAIRN_PORT:-8080}:8080" # jamais ouvert sur le réseau : seul le proxy ou le tunnel de la machine y accède
+    volumes:
+      - donnees:/donnees
+    read_only: true
+    tmpfs:
+      - /tmp:size=200m,mode=1777
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 384m
+    cpus: 1.5
+    pids_limit: 100
+    logging:
+      driver: json-file
+      options: { max-size: "5m", max-file: "3" }
+volumes:
+  donnees:

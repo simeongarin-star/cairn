@@ -14,6 +14,7 @@ import { tableauZones } from './basket.js';
 import { rouvrir } from './fin-seance.js';
 import { carteTrace } from './sports.js';
 import { cartePeche } from './peche.js';
+import { boutonPublier } from './publier.js';
 
 export function ecranActivite({ id, aller }) {
   const nouvelle = id.startsWith('nouvelle') || id === 'match';
@@ -70,6 +71,7 @@ export function ecranActivite({ id, aller }) {
 
   const titre = a.match ? (nouvelle ? 'Nouveau match' : 'Modifier le match') : nouvelle ? 'Nouvelle activité' : fige ? 'Séance' : 'Modifier l’activité';
   return { titre, retour, contenu: [
+    !nouvelle && boutonPublier(a),
     a.trace && carteTrace(a),
     a.peche && cartePeche(a, aller),
     a.tirs && h('section', { class: 'carte' }, terrain(a.tirs), legendeTirs(), tableauZones(a.tirs),

@@ -1,0 +1,112 @@
+// Tout ce qui arrive est vérifié ici. Un champ inconnu, trop long ou impossible est refusé.
+import { SPORTS } from '../app/js/config/sports.js';
+import { STATS } from '../app/js/config/seuils.js';
+import { rangGlobal } from '../app/js/logique/rangs.js';
+import { jourValide, jourVersNombre } from '../app/js/logique/dates.js';
+import { STATS_MIN_POUR_RANG_GLOBAL } from '../app/js/config/seuils.js';
+import { nettoyerJpeg } from './jpeg.mjs';
+
+export class Refus extends Error {
+  constructor(code, message, plus = {}) { super(message); this.code = code; Object.assign(this, plus); }
+}
+const refuser = (message, code = 400) => { throw new Refus(code, message); };
+export const PHOTOS_MAX = 4, PHOTO_OCTETS = 700000;
+
+// Limites humaines larges, par sport : distance (km), vitesse moyenne et vitesse max (km/h).
+const HUMAIN = { course: [120, 25, 45], velo: [500, 60, 130], rando: [100, 12, 30], marche: [100, 12, 25] };
+
+export function champs(corps, permis) {
+  if (!corps || typeof corps !== 'object' || Array.isArray(corps)) refuser('Demande incorrecte.');
+  for (const cle of Object.keys(corps)) if (!permis.includes(cle)) refuser('Demande incorrecte.');
+  return corps;
+}
+export function texte(v, max, { min = 0, lignes = false, nom = 'Ce texte' } = {}) {
+  if (v === undefined || v === null) v = '';
+  if (typeof v !== 'string' || v.length > max * 4) refuser(`${nom} est trop long.`);
+  // On enlève les caractères invisibles qui servent à piéger l'affichage.
+  let t = v.normalize('NFC').replace(/[\u202a-\u202e\u2066-\u2069\ufeff]/g, '').replaceAll('\r\n', '\n').replace(lignes ? /[^\P{Cc}\n]/gu : /\p{Cc}/gu, ' ').trim();
+  if (lignes) t = t.replace(/\n{3,}/g, '\n\n');
+  if (!t.isWellFormed()) refuser('Demande incorrecte.');
+  const n = [...t].length;
+  if (n < min) refuser(`${nom} est vide.`);
+  if (n > max) refuser(`${nom} est trop long (${max} caractères au maximum).`);
+  return t;
+}
+const entre = (v, min, max, nom) => (typeof v === 'number' && Number.isFinite(v) && v >= min && v <= max ? v : refuser(`${nom} : ce chiffre n’est pas possible.`));
+const entier = (v, min, max, nom) => (Number.isInteger(v) ? entre(v, min, max, nom) : refuser(`${nom} : ce chiffre n’est pas possible.`));
+const facultatif = (v, f) => (v === undefined || v === null ? undefined : f(v));
+const liste = (v, max, f) => (Array.isArray(v) && v.length <= max ? v.map(f) : refuser('Demande incorrecte.'));
+const propre = (o) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined));
+const dixieme = (n, d = 1) => Math.round(n * 10 ** d) / 10 ** d;
+
+const RESERVES = new Set(['admin', 'administrateur', 'administrator', 'root', 'cairn', 'support', 'aide', 'moderateur', 'moderation', 'api', 'www', 'systeme', 'system', 'officiel', 'null', 'undefined', 'moi']);
+export function pseudo(v) {
+  if (typeof v !== 'string' || v.length > 80) refuser('Choisis un pseudo de 3 à 20 caractères.');
+  const p = v.normalize('NFKC').trim();
+  // Lettres latines seulement : un « а » russe ne peut pas imiter un « a ».
+  if (!/^[\p{Script=Latin}0-9][\p{Script=Latin}0-9_.-]{2,19}$/u.test(p)) refuser('Ton pseudo doit faire 3 à 20 caractères : des lettres, des chiffres, point, tiret ou _.');
+  if (RESERVES.has(clePseudo(p))) refuser('Ce pseudo est réservé.');
+  return p;
+}
+// « Zoé », « zoe » et « ZOE » sont le même pseudo.
+export const clePseudo = (v) => String(v).slice(0, 80).normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().trim();
+export const motDePasse = (v) => (typeof v === 'string' && v.length > 0 && v.length <= 512 && v.isWellFormed() ? v : refuser('Demande incorrecte.'));
+export const identifiant = (v) => (typeof v === 'string' && /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(v) ? v : refuser('Introuvable.', 404));
+
+function statsPropres(s, sport) {
+  champs(s, ['duree', 'secondes', 'distance', 'denivele', 'vitesseMax', 'match', 'tirs', 'muscu', 'prises']);
+  const sortie = { duree: entier(s.duree, 1, 1440, 'Durée'), secondes: facultatif(s.secondes, (v) => entier(v, 1, 86400, 'Durée')) };
+  const h = HUMAIN[sport];
+  const interdit = (cle, ok) => { if (!ok && s[cle] !== undefined && s[cle] !== null) refuser('Ces chiffres ne vont pas avec ce sport.'); };
+  for (const c of ['distance', 'denivele', 'vitesseMax']) interdit(c, h);
+  interdit('match', sport === 'basket'); interdit('tirs', sport === 'basket'); interdit('muscu', sport === 'muscu'); interdit('prises', sport === 'peche');
+  if (h) {
+    const [km, moyenne, max] = h, heures = (sortie.secondes ?? sortie.duree * 60) / 3600;
+    sortie.distance = facultatif(s.distance, (v) => dixieme(entre(v, 0, km, 'Distance'), 2));
+    if (sortie.distance > 0.2 && sortie.distance / heures > moyenne) refuser('Cette vitesse n’est pas possible pour ce sport. Vérifie la distance et la durée.');
+    sortie.denivele = facultatif(s.denivele, (v) => Math.round(entre(v, 0, Math.max(300, heures * 3000), 'Dénivelé')));
+    sortie.vitesseMax = facultatif(s.vitesseMax, (v) => dixieme(entre(v, 0, max, 'Vitesse max')));
+  }
+  sortie.match = facultatif(s.match, (m) => { champs(m, ['points', 'rebonds', 'passes']); return propre({ points: facultatif(m.points, (v) => entier(v, 0, 100, 'Points')), rebonds: facultatif(m.rebonds, (v) => entier(v, 0, 60, 'Rebonds')), passes: facultatif(m.passes, (v) => entier(v, 0, 50, 'Passes')) }); });
+  sortie.tirs = facultatif(s.tirs, (t) => { champs(t, ['marques', 'tentes']); const tentes = entier(t.tentes, 1, 2000, 'Tirs'); return { marques: entier(t.marques, 0, tentes, 'Tirs'), tentes }; });
+  sortie.muscu = facultatif(s.muscu, (m) => { champs(m, ['exercices']); return { exercices: liste(m.exercices, 20, (e) => {
+    champs(e, ['nom', 'series', 'poids', 'reps', 'secondes']);
+    return propre({ nom: texte(e.nom, 40, { min: 1, nom: 'Le nom de l’exercice' }), series: entier(e.series, 1, 50, 'Séries'), poids: facultatif(e.poids, (v) => dixieme(entre(v, 0, 500, 'Poids'), 2)), reps: facultatif(e.reps, (v) => entier(v, 1, 500, 'Répétitions')), secondes: facultatif(e.secondes, (v) => entier(v, 1, 7200, 'Temps')) });
+  }) }; });
+  sortie.prises = facultatif(s.prises, (p) => liste(p, 40, (x) => {
+    champs(x, ['espece', 'taille', 'poids', 'leurre']);
+    return propre({ espece: texte(x.espece, 40, { min: 1, nom: 'L’espèce' }), taille: facultatif(x.taille, (v) => dixieme(entre(v, 0.1, 300, 'Taille'))), poids: facultatif(x.poids, (v) => dixieme(entre(v, 0.001, 200, 'Poids'), 3)), leurre: texte(x.leurre, 60, { nom: 'Le leurre' }) || undefined });
+  }));
+  return propre(sortie);
+}
+// Le tracé : seulement des positions. Ni heure, ni altitude.
+const tracePropre = (t) => {
+  let total = 0;
+  const segments = liste(t, 60, (seg) => liste(seg, 2000, (p) => {
+    if (!Array.isArray(p) || p.length !== 2 || ++total > 2000) refuser('Demande incorrecte.');
+    return [dixieme(entre(p[0], -90, 90, 'Trajet'), 5), dixieme(entre(p[1], -180, 180, 'Trajet'), 5)];
+  })).filter((s) => s.length > 1);
+  return segments.length ? segments : null;
+};
+export function publication(corps, aujourdhui) {
+  champs(corps, ['cle', 'sport', 'titre', 'texte', 'jour', 'stats', 'trace', 'photos']);
+  if (typeof corps.cle !== 'string' || !/^[\w.:-]{1,80}$/.test(corps.cle)) refuser('Demande incorrecte.');
+  const sport = SPORTS.find((s) => s.id === corps.sport)?.id ?? refuser('Demande incorrecte.');
+  if (!jourValide(corps.jour) || jourVersNombre(corps.jour) > jourVersNombre(aujourdhui) + 1 || corps.jour < '2000-01-01') refuser('Cette date n’est pas possible.');
+  const trace = facultatif(corps.trace, tracePropre) ?? null;
+  if (trace && !HUMAIN[sport]) refuser('Un trajet ne va pas avec ce sport.'); // jamais de position pour une sortie pêche
+  const photos = liste(corps.photos ?? [], PHOTOS_MAX, (x) => {
+    if (typeof x !== 'string' || x.length > PHOTO_OCTETS * 4 / 3 + 4 || !/^[A-Za-z0-9+/]+={0,2}$/.test(x)) refuser('Cette photo est trop lourde ou abîmée.');
+    return nettoyerJpeg(Buffer.from(x, 'base64')) ?? refuser('Cette photo ne peut pas être lue. Essaie une autre image.');
+  });
+  return { p: { cle: corps.cle, sport, titre: texte(corps.titre, 60, { min: 1, nom: 'Le titre' }), texte: texte(corps.texte, 500, { lignes: true }), jour: corps.jour, stats: statsPropres(corps.stats, sport), trace }, photos };
+}
+// Les stats partagées avec les amis. Le rang est recalculé ici, jamais cru sur parole.
+export function fiche(corps) {
+  champs(corps, ['scores', 'niveau', 'semaine']);
+  const ids = STATS.map((s) => s.id);
+  champs(corps.scores, ids);
+  const scores = Object.fromEntries(ids.map((id) => [id, corps.scores[id] === undefined || corps.scores[id] === null ? null : dixieme(entre(corps.scores[id], 0, 6, 'Stats'), 2)]));
+  const remplis = Object.values(scores).filter((x) => x !== null);
+  return { scores, rang: remplis.length >= STATS_MIN_POUR_RANG_GLOBAL ? rangGlobal(remplis)?.rang ?? null : null, niveau: entier(corps.niveau, 1, 200, 'Niveau'), semaine: entier(corps.semaine, 0, 50, 'Séances') };
+}

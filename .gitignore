@@ -6,9 +6,13 @@
 !/package.json
 !/app/
 !/outils/
+!/serveur/
 !/tests/
 # Données personnelles et secrets : jamais dans le dépôt, même dans ces dossiers
 *sauvegarde*.json
+*.db
+*.db-wal
+*.db-shm
 *.gpx
 *.fit
 *.tcx

@@ -17,9 +17,12 @@ const TRACES = {
   position: 'M12 5a7 7 0 1 0 0 14 7 7 0 0 0 0-14ZM12 2v5M12 17v5M2 12h5M17 12h5',
   calques: 'm12 4 9 5-9 5-9-5ZM3 14l9 5 9-5',
   loupe: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14ZM16 16l5 5',
-  son: 'M4 9v6h4l5 4V5L8 9ZM16.5 9a4 4 0 0 1 0 6M19 6.500a8 8 0 0 1 0 11',
-  muet: 'M4 9v6h4l5 4V5L8 9ZM17 9.500l5 5M22 9.500l-5 5',
+  son: 'M4 9v6h4l5 4V5L8 9ZM16.5 9a4 4 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11',
+  muet: 'M4 9v6h4l5 4V5L8 9ZM17 9.5l5 5M22 9.5l-5 5',
   fleche: 'M12 20V5M6 11l6-6 6 6',
+  amis: 'M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7Zm-6.5 8.5a6.5 6.5 0 0 1 13 0M16 4.300a3.5 3.5 0 0 1 0 6.400M18 14a6.5 6.5 0 0 1 3.5 5.5',
+  photo: 'M4 7h3.5L9 4.500h6L16.5 7H20v12H4ZM12 9.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Z',
+  coeur: 'M12 20C6 15.5 3 12.500 3 8.800A4.6 4.6 0 0 1 12 7a4.6 4.6 0 0 1 9 1.800c0 3.700-3 6.700-9 11.200Z',
   gauche: 'm15 5-7 7 7 7', droite: 'm9 5 7 7-7 7',
 };
 export const icone = (nom) => h('svg', { viewBox: '0 0 24 24', class: 'icone', 'aria-hidden': 'true' }, h('path', { d: TRACES[nom] }));

@@ -1,0 +1,6 @@
+*
+!package.json
+!app
+!serveur
+serveur/.env
+**/*.db*

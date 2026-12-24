@@ -36,6 +36,24 @@ export async function reduirePhoto(fichier, cote = 320) {
   } finally { URL.revokeObjectURL(url); }
 }
 
+// Photo à publier : entière, 1 280 pixels au plus, assez légère pour le réseau du téléphone. Redessinée, donc sans lieu ni date cachés.
+export async function photoAPublier(source, { cote = 1280, octets = 600000 } = {}) {
+  const url = typeof source === 'string' ? source : URL.createObjectURL(source);
+  try {
+    const img = new Image();
+    img.src = url;
+    await img.decode();
+    for (let part = Math.min(1, cote / Math.max(img.naturalWidth, img.naturalHeight)); ; part *= 0.8) {
+      const toile = Object.assign(document.createElement('canvas'), { width: Math.max(8, Math.round(img.naturalWidth * part)), height: Math.max(8, Math.round(img.naturalHeight * part)) });
+      toile.getContext('2d').drawImage(img, 0, 0, toile.width, toile.height);
+      for (const qualite of [0.85, 0.7, 0.55]) {
+        const photo = toile.toDataURL('image/jpeg', qualite);
+        if (photo.length * 0.75 <= octets) return photo;
+      }
+    }
+  } finally { if (typeof source !== 'string') URL.revokeObjectURL(url); }
+}
+
 // Demande au navigateur de ne pas effacer les données quand la mémoire est pleine.
 export const demanderStockageDurable = async () => {
   try { return await navigator.storage?.persist?.() ?? false; } catch { return false; }

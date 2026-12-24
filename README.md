@@ -1,6 +1,6 @@
 # Cairn
 
-Appli de sport personnelle et gratuite, avec des rangs de E à S. Sans compte, sans serveur, sans publicité.
+Appli de sport personnelle et gratuite, avec des rangs de E à S. Sans publicité. Le compte est facultatif : il sert seulement à partager avec ses amis.
 
 ## Lancer l'appli sur le PC
 
@@ -15,7 +15,8 @@ Puis ouvrir http://localhost:8123.
 | Commande | À quoi ça sert |
 |---|---|
 | `npm start` | lance l'appli sur le PC |
-| `npm test` | vérifie les calculs, les couleurs et le mode hors ligne |
+| `npm run essai` | lance l'appli avec les comptes, une base vide et une amie fictive, sur http://localhost:8124 |
+| `npm test` | vérifie les calculs, les couleurs, le mode hors ligne et la sécurité des comptes |
 | `npm run preparer` | à lancer après chaque modification : met à jour la version hors ligne |
 
 ## Où changer quoi
@@ -53,7 +54,7 @@ Puis ouvrir http://localhost:8123.
 
 ## Vie privée
 
-Aucune donnée personnelle n'est écrite dans le code. Le profil, le journal et les spots de pêche ne quittent jamais le téléphone. Le `.gitignore` bloque les sauvegardes et les fichiers GPX. Ne mets jamais une sauvegarde dans le dépôt : elle contient ton profil, tes activités, tes tracés GPS et tes spots.
+Aucune donnée personnelle n'est écrite dans le code. Sans compte, le profil et le journal ne quittent jamais le téléphone. Avec un compte, seul ce que tu publies part, pour tes amis acceptés. Les spots de pêche, les notes et le poids ne partent jamais. Le `.gitignore` bloque les sauvegardes et les fichiers GPX. Ne mets jamais une sauvegarde dans le dépôt : elle contient ton profil, tes activités, tes tracés GPS et tes spots.
 
 ## Carte, GPS et trajets
 
@@ -78,6 +79,16 @@ Tous gratuits et sans clé. Ils sont dans `app/js/config/cartes.js` et `app/js/p
 
 BRouter et Waymarked Trails sont tenus par des bénévoles, sans limite d'usage publiée : l'appli envoie une demande à la fois et garde les réponses en mémoire. Les cartes ne sont pas téléchargées pour le hors-ligne : OpenStreetMap l'interdit.
 
+## Comptes et amis
+
+- **L'onglet Amis n'apparaît que si l'appli est servie par `serveur/`.** Sur un simple hébergement de fichiers, l'appli reste sans compte.
+- **Publier** : séance, sortie ou prise de pêche, avec 4 photos au plus. Les amis peuvent aimer.
+- **Trajet** : caché, sauf si on choisit de le montrer. Le début et la fin sont alors coupés d'environ 600 m (`app/js/logique/partage.js`).
+- **Stats** : les amis voient les rangs et le graphique, jamais les mesures exactes. Désactivé au départ.
+- **Le serveur** : Node seul, avec sa base SQLite intégrée, sans aucune dépendance. Installation dans `serveur/INSTALLER.md`.
+
+Essai sur le PC : `npm run essai`, code d'invitation `ESSAI-CAIRN`, code de l'amie fictive `AAAAA BBBBB`. La base repart de zéro à chaque lancement.
+
 ## L'assistant de programme
 
 Des règles écrites dans `app/js/config/programme.js`, sans intelligence artificielle ni service payant : 48 h entre deux séances de sauts, un jour de repos au moins, une semaine légère sur 4, pas de sauts en contrebas avant la semaine 7, aucun saut en cas de douleur.
@@ -92,3 +103,4 @@ Audit du 24 décembre 2026, avant la mise en ligne.
 - `.gitignore` refuse tout, sauf une courte liste : rien de personnel ne part dans le dépôt par erreur.
 - Tous les sites `github.io` d'un même compte partagent leur mémoire. N'y publie pas le code de quelqu'un d'autre.
 - Chaque faille corrigée a son test dans `tests/securite.test.js`.
+- Comptes : les attaques testées sont dans `tests/comptes.test.js`, les protections et les limites connues dans `serveur/INSTALLER.md`.

@@ -159,3 +159,37 @@ body:has(#repos:not(:empty)) #ecran { padding-bottom: calc(var(--touche) * 2 + v
 .comparaison p:first-child { display: flex; justify-content: space-between; gap: var(--e2); }
 
 .encadree body { display: none; }
+
+/* Bienvenue et visite */
+.logo { width: 72px; height: 72px; border-radius: var(--arrondi-carte); }
+.visite h2:focus { outline: none; }
+.visite-image { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: var(--e2); min-height: 112px; padding: var(--e4); border-radius: var(--arrondi); background: var(--fond); }
+.visite-image .icone { width: 36px; height: 36px; color: var(--accent); }
+
+/* Amis */
+.comparees :is(th, td):not(:first-child) { width: 25%; text-align: center; }
+#onglets a { position: relative; }
+.point { position: absolute; top: 6px; left: calc(50% + 10px); width: 10px; height: 10px; border-radius: 50%; background: var(--danger); }
+.radar-autre { fill: var(--ami); fill-opacity: 0.1; stroke: var(--ami); stroke-width: 2; stroke-dasharray: 6 4; stroke-linejoin: round; }
+.radar-point-autre { fill: var(--ami); stroke: var(--surface); stroke-width: 1.5; }
+.legende .moi { color: var(--graphique); }
+.legende .lui { color: var(--ami); }
+.legende svg rect, .legende svg circle { fill: currentColor; }
+.avatar { width: 40px; height: 40px; flex: none; display: grid; place-items: center; border-radius: var(--arrondi-photo); background: var(--surface-2); font-weight: var(--gras); }
+.code { font-size: var(--texte-grand); font-weight: var(--gras); font-variant-numeric: tabular-nums; letter-spacing: 0.06em; user-select: all; }
+.texte-libre { white-space: pre-wrap; }
+.photos { display: flex; gap: var(--e2); overflow-x: auto; scroll-snap-type: x mandatory; border-radius: var(--arrondi); }
+.photos img { flex: 0 0 100%; width: 100%; height: auto; max-height: 420px; object-fit: contain; background: var(--surface-2); border-radius: var(--arrondi); scroll-snap-align: center; }
+.photos:has(img + img) img { flex-basis: 90%; width: 90%; height: 300px; object-fit: cover; }
+.dessin-trace { display: block; width: 100%; height: 150px; border-radius: var(--arrondi); background: var(--fond); }
+.dessin-trace polyline { fill: none; stroke: var(--trace, var(--graphique)); stroke-width: 3; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.pied { display: flex; align-items: center; gap: var(--e2); margin: 0 0 calc(var(--e2) * -1) calc(var(--e3) * -1); }
+.jaime { display: inline-flex; align-items: center; gap: var(--e2); min-height: var(--touche); padding: 0 var(--e3); border: 0; background: none; color: var(--encre-2); font-weight: var(--gras); }
+.jaime[aria-pressed="true"] { color: var(--accent); }
+.jaime[aria-pressed="true"] path { fill: currentColor; }
+.vignettes { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--e2); }
+.vignettes button { position: relative; padding: 0; aspect-ratio: 1; border: 2px solid transparent; border-radius: var(--arrondi); background: var(--surface-2); overflow: hidden; }
+.vignettes img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.vignettes [aria-pressed="true"] { border-color: var(--accent); }
+.vignettes [aria-pressed="false"] img { opacity: 0.55; }
+@media (max-width: 420px) { #onglets a { font-size: var(--texte-mini); } }

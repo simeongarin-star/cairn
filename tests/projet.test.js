@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { runInNewContext } from 'node:vm';
 import { readdirSync, readFileSync } from 'node:fs';
 import { calculer } from '../outils/preparer.mjs';
 
@@ -10,6 +11,12 @@ const lire = (f) => readFileSync(new URL(f, APP), 'utf8');
 test('sw.js est à jour (sinon : npm run preparer)', () => {
   const { actuel, nouveau } = calculer();
   assert.equal(actuel.replaceAll('\r\n', '\n'), nouveau.replaceAll('\r\n', '\n'));
+});
+test('le mode hors ligne ne garde jamais les données des amis', () => {
+  const ecoutes = {}, scope = 'https://exemple.test/cairn/';
+  runInNewContext(lire('sw.js'), { self: { addEventListener: (n, f) => { ecoutes[n] = f; }, registration: { scope } }, location: { origin: 'https://exemple.test' }, URL, caches: { open: async () => ({ match: async () => 'copie' }) } });
+  const pris = (url) => { let oui = false; ecoutes.fetch({ request: { method: 'GET', url: scope + url }, respondWith: () => { oui = true; } }); return oui; };
+  assert.deepEqual(['js/app.js', 'api/fil', 'api/photos/x'].map(pris), [true, false, false]);
 });
 test('le look reste dans variables.css', () => {
   for (const f of fichiers.filter((x) => /\.(css|js)$/.test(x) && !x.endsWith('variables.css') && !x.startsWith('vendor/'))) {

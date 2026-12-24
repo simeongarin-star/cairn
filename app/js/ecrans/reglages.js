@@ -5,6 +5,7 @@ import { dateCourte } from '../interface/textes.js';
 import { etat, importer } from '../donnees/magasin.js';
 import { creerSauvegarde, lireSauvegarde } from '../logique/sauvegarde.js';
 import { jourLocal } from '../logique/dates.js';
+import { commencerVisite } from './accueil.js';
 import { exporterFichier, stockageDurable, tropGros } from '../plateforme/fichiers.js';
 import { themeChoisi, choisirTheme, derniereSauvegarde, noterSauvegarde } from '../plateforme/preferences.js';
 
@@ -51,6 +52,8 @@ export function ecranReglages({ rafraichir }) {
         h('button', { type: 'button', class: 'bouton danger', onclick: () => lancer('remplacer') }, 'Remplacer toutes mes données'),
         h('button', { type: 'button', class: 'lien', onclick: () => { enAttente = null; rafraichir(); } }, 'Annuler')),
       etatStockage),
+    etat.profil && h('section', { class: 'carte' }, h('h2', {}, 'Découvrir l’appli'),
+      h('a', { class: 'bouton secondaire', href: '#/visite', onclick: commencerVisite }, 'Revoir la visite')),
     h('section', { class: 'carte' }, h('h2', {}, 'Installer l’appli'),
       h('p', {}, 'Android : menu ⋮ de Chrome, puis « Installer l’application ». iPhone : dans Safari, bouton Partager, puis « Sur l’écran d’accueil ».')),
   ] };

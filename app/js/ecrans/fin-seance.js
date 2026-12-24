@@ -7,6 +7,7 @@ import { etat, modifierBrouillon, abandonnerBrouillon, terminerBrouillon, nouvel
 import { calculerProfil } from '../logique/profil.js';
 import { dateHeureLocale, jourLocal } from '../logique/dates.js';
 import { lireNombre } from '../logique/nombres.js';
+import { reseau } from '../donnees/amis.js';
 
 // cle : futur identifiant de l'activité, fixé dès le début. Un double appui n'enregistre qu'une fois.
 export const nouvelleSeance = (id, plus) => modifierBrouillon(id, { cle: nouvelId(), debut: dateHeureLocale(), depart: Date.now(), dernier: Date.now(), ...plus });
@@ -32,12 +33,12 @@ export function formulaireFin(b, { details, retour, aller }) {
     if (contenu.erreur) { message(contenu.erreur); return; }
     await essayer(async () => {
       const avant = calculerProfil(etat, jourLocal());
-      await terminerBrouillon(b.id, { id: b.cle, ...b.original, ...contenu, debut: b.debut, duree, notes: v['fin-notes'].trim() });
+      const faite = await terminerBrouillon(b.id, { id: b.cle, ...b.original, ...contenu, debut: b.debut, duree, notes: v['fin-notes'].trim() });
       const apres = calculerProfil(etat, jourLocal());
       arreterRepos();
       aller(retour);
       const montees = apres.stats.filter((s, i) => s.stat.id !== 'regularite' && s.rang && s.rang !== avant.stats[i].rang).map((s) => `${s.stat.nom} : rang ${s.rang}`);
-      message(['Séance enregistrée', apres.xp > avant.xp && `+${apres.xp - avant.xp} XP`, ...montees, apres.niveau > avant.niveau && `niveau ${apres.niveau}`].filter(Boolean).join(' · '));
+      message(['Séance enregistrée', apres.xp > avant.xp && `+${apres.xp - avant.xp} XP`, ...montees, apres.niveau > avant.niveau && `niveau ${apres.niveau}`].filter(Boolean).join(' · '), ...(reseau.moi && !b.original ? ['Publier', () => aller(`#/publier/${encodeURIComponent(faite.id)}`)] : []));
     });
   } },
     h('h2', {}, 'Terminer'),

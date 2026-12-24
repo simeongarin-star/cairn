@@ -5,9 +5,11 @@ import { etat, enregistrerProfil } from '../donnees/magasin.js';
 import { reduirePhoto, demanderStockageDurable } from '../plateforme/fichiers.js';
 import { lireNombre } from '../logique/nombres.js';
 import { POSTES } from '../config/sports.js';
+import { visiteFaite } from '../plateforme/preferences.js';
+import { commencerVisite } from './accueil.js';
 
 export function ecranProfilModifier({ aller }) {
-  const p = etat.profil ?? {};
+  const p = etat.profil ?? {}, nouveau = !etat.profil;
   let photo = p.photo ?? null;
   const apercu = h('div', { class: 'identite' });
   const fichier = h('input', { type: 'file', accept: 'image/*', id: 'photo', class: 'invisible', onchange: async () => {
@@ -38,14 +40,15 @@ export function ecranProfilModifier({ aller }) {
     await essayer(async () => {
       await enregistrerProfil({ pseudo, taille: cm, poids, poste: v.poste, photo });
       demanderStockageDurable();
+      if (nouveau && !visiteFaite()) { commencerVisite(); aller('#/visite'); return; }
       aller('#/profil');
       message('Profil enregistré.');
     });
   } },
     apercu,
     champ('Pseudo', h('input', { type: 'text', value: p.pseudo ?? '', maxlength: 24, autocomplete: 'off' }), { id: 'pseudo' }),
-    champ('Taille (cm)', saisieNombre(p.taille), { id: 'taille' }),
-    champ('Poids (kg)', saisieNombre(p.poids), { id: 'poids', aide: 'Sert à calculer ton rang de force.' }),
+    champ('Taille (cm)', saisieNombre(p.taille), { id: 'taille', aide: 'Facultatif' }),
+    champ('Poids (kg)', saisieNombre(p.poids), { id: 'poids', aide: 'Facultatif. Sert à calculer ton rang de force.' }),
     champ('Poste au basket', choix([['', 'Non précisé'], ...POSTES.map((x) => [x, x])], p.poste), { id: 'poste' }),
     h('button', { class: 'bouton' }, 'Enregistrer'));
   return { titre: etat.profil ? 'Modifier mon profil' : 'Créer mon profil', retour: '#/profil', contenu: formulaire };

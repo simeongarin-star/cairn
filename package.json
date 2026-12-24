@@ -5,6 +5,8 @@
   "type": "module",
   "scripts": {
     "start": "node outils/serveur.mjs",
+    "essai": "node outils/essai-amis.mjs",
+    "serveur": "node serveur/serveur.mjs",
     "preparer": "node outils/preparer.mjs",
     "test": "node --test"
   }

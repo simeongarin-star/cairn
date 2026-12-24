@@ -1,0 +1,149 @@
+// La base de données : un seul fichier SQLite. Toutes les demandes sont préparées, jamais de texte collé dans une requête.
+import { DatabaseSync } from 'node:sqlite';
+import { randomUUID } from 'node:crypto';
+
+const SCHEMA = `
+CREATE TABLE IF NOT EXISTS comptes (
+  id TEXT PRIMARY KEY, pseudo TEXT NOT NULL, pseudo_cle TEXT NOT NULL UNIQUE, mot_de_passe TEXT NOT NULL, secours TEXT NOT NULL,
+  code_ami TEXT NOT NULL UNIQUE, fiche TEXT, cree_le INTEGER NOT NULL) STRICT;
+CREATE TABLE IF NOT EXISTS sessions (
+  jeton TEXT PRIMARY KEY, compte TEXT NOT NULL REFERENCES comptes(id) ON DELETE CASCADE, cree_le INTEGER NOT NULL, vu_le INTEGER NOT NULL) STRICT;
+CREATE INDEX IF NOT EXISTS sessions_compte ON sessions(compte);
+CREATE TABLE IF NOT EXISTS amities (
+  a TEXT NOT NULL REFERENCES comptes(id) ON DELETE CASCADE, b TEXT NOT NULL REFERENCES comptes(id) ON DELETE CASCADE,
+  demandeur TEXT NOT NULL, accepte INTEGER NOT NULL DEFAULT 0 CHECK (accepte IN (0, 1)), cree_le INTEGER NOT NULL,
+  PRIMARY KEY (a, b), CHECK (a < b), CHECK (demandeur IN (a, b))) STRICT;
+CREATE INDEX IF NOT EXISTS amities_b ON amities(b);
+CREATE TABLE IF NOT EXISTS blocages (
+  compte TEXT NOT NULL REFERENCES comptes(id) ON DELETE CASCADE, bloque TEXT NOT NULL REFERENCES comptes(id) ON DELETE CASCADE, PRIMARY KEY (compte, bloque)) STRICT;
+CREATE TABLE IF NOT EXISTS publications (
+  id TEXT PRIMARY KEY, compte TEXT NOT NULL REFERENCES comptes(id) ON DELETE CASCADE, cle TEXT NOT NULL, sport TEXT NOT NULL, titre TEXT NOT NULL, texte TEXT NOT NULL,
+  jour TEXT NOT NULL, stats TEXT NOT NULL, trace TEXT, cree_le INTEGER NOT NULL, UNIQUE (compte, cle)) STRICT;
+CREATE INDEX IF NOT EXISTS publications_date ON publications(compte, cree_le DESC);
+CREATE TABLE IF NOT EXISTS photos (
+  id TEXT PRIMARY KEY, publication TEXT NOT NULL REFERENCES publications(id) ON DELETE CASCADE, ordre INTEGER NOT NULL, largeur INTEGER NOT NULL, hauteur INTEGER NOT NULL, image BLOB NOT NULL) STRICT;
+CREATE INDEX IF NOT EXISTS photos_publication ON photos(publication, ordre);
+CREATE TABLE IF NOT EXISTS jaimes (
+  publication TEXT NOT NULL REFERENCES publications(id) ON DELETE CASCADE, compte TEXT NOT NULL REFERENCES comptes(id) ON DELETE CASCADE, cree_le INTEGER NOT NULL, PRIMARY KEY (publication, compte)) STRICT;
+`;
+const JOUR = 86400000;
+export const SESSION = { inactif: 30 * JOUR, total: 180 * JOUR };
+export const PHOTOS_MAX_PAR_COMPTE = 150e6; // octets
+
+export function ouvrirBase(chemin, maintenant = () => Date.now()) {
+  const db = new DatabaseSync(chemin, { enableForeignKeyConstraints: true, timeout: 5000 });
+  db.exec('PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL; PRAGMA secure_delete = ON; PRAGMA trusted_schema = OFF;');
+  db.exec(SCHEMA);
+  const pretes = new Map();
+  const q = (sql) => { if (!pretes.has(sql)) pretes.set(sql, db.prepare(sql)); return pretes.get(sql); };
+  const un = (sql, ...x) => q(sql).get(...x) ?? null, tous = (sql, ...x) => q(sql).all(...x), faire = (sql, ...x) => q(sql).run(...x).changes;
+  const ensemble = (action) => { db.exec('BEGIN IMMEDIATE'); try { const r = action(); db.exec('COMMIT'); return r; } catch (e) { db.exec('ROLLBACK'); throw e; } };
+  const paire = (x, y) => (x < y ? [x, y] : [y, x]);
+  const AMI = `(SELECT CASE WHEN a = :moi THEN b ELSE a END FROM amities WHERE accepte = 1 AND (a = :moi OR b = :moi))`;
+
+  const base = {
+    fermer: () => db.close(),
+    // Comptes
+    creerCompte({ pseudo, cle, motDePasse, secours, codeAmi }) {
+      const id = randomUUID();
+      const n = faire('INSERT INTO comptes (id, pseudo, pseudo_cle, mot_de_passe, secours, code_ami, cree_le) VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT (pseudo_cle) DO NOTHING', id, pseudo, cle, motDePasse, secours, codeAmi, maintenant());
+      return n ? id : null;
+    },
+    nombreComptes: () => un('SELECT count(*) AS n FROM comptes').n,
+    compteParPseudo: (cle) => un('SELECT * FROM comptes WHERE pseudo_cle = ?', cle),
+    compte: (id) => un('SELECT * FROM comptes WHERE id = ?', id),
+    // Le mot de passe change et toutes les connexions se ferment, en une seule fois.
+    changerMotDePasse: (id, motDePasse, secours) => ensemble(() => {
+      faire('UPDATE comptes SET mot_de_passe = ?, secours = coalesce(?, secours) WHERE id = ?', motDePasse, secours, id);
+      faire('DELETE FROM sessions WHERE compte = ?', id);
+    }),
+    changerSecours: (id, secours) => faire('UPDATE comptes SET secours = ? WHERE id = ?', secours, id),
+    changerCodeAmi: (id, code) => faire('UPDATE comptes SET code_ami = ? WHERE id = ?', code, id),
+    noterFiche: (id, fiche) => faire('UPDATE comptes SET fiche = ? WHERE id = ?', fiche, id),
+    supprimerCompte: (id) => faire('DELETE FROM comptes WHERE id = ?', id),
+    // Connexions
+    ouvrirSession(jeton, compte) {
+      const t = maintenant();
+      faire('DELETE FROM sessions WHERE vu_le < ? OR cree_le < ?', t - SESSION.inactif, t - SESSION.total);
+      faire('INSERT INTO sessions (jeton, compte, cree_le, vu_le) VALUES (?, ?, ?, ?)', jeton, compte, t, t);
+      faire('DELETE FROM sessions WHERE compte = ? AND jeton NOT IN (SELECT jeton FROM sessions WHERE compte = ? ORDER BY vu_le DESC, rowid DESC LIMIT 10)', compte, compte);
+    },
+    compteDeSession(jeton) {
+      const t = maintenant();
+      const s = un('SELECT s.vu_le, c.id, c.pseudo, c.code_ami, c.fiche FROM sessions s JOIN comptes c ON c.id = s.compte WHERE s.jeton = ? AND s.vu_le >= ? AND s.cree_le >= ?', jeton, t - SESSION.inactif, t - SESSION.total);
+      if (s && t - s.vu_le > 3600000) faire('UPDATE sessions SET vu_le = ? WHERE jeton = ?', t, jeton);
+      return s;
+    },
+    fermerSession: (jeton) => faire('DELETE FROM sessions WHERE jeton = ?', jeton),
+    // Amis
+    sontAmis: (x, y) => un('SELECT 1 FROM amities WHERE a = ? AND b = ? AND accepte = 1', ...paire(x, y)) !== null,
+    demanderAmi: (moi, code) => ensemble(() => {
+      const lui = un('SELECT id FROM comptes WHERE code_ami = ?', code)?.id;
+      if (!lui) return 'inconnu';
+      if (lui === moi) return 'moi';
+      if (un('SELECT 1 FROM blocages WHERE (compte = ? AND bloque = ?) OR (compte = ? AND bloque = ?)', moi, lui, lui, moi)) return 'inconnu'; // ne dit pas qu'on est bloqué
+      const [a, b] = paire(moi, lui), lien = un('SELECT demandeur, accepte FROM amities WHERE a = ? AND b = ?', a, b);
+      if (lien?.accepte) return 'deja';
+      if (lien) return lien.demandeur === moi ? 'envoyee' : (faire('UPDATE amities SET accepte = 1 WHERE a = ? AND b = ?', a, b), 'amis');
+      if (un('SELECT count(*) AS n FROM amities WHERE a = ? OR b = ?', moi, moi).n >= 200) return 'plein';
+      faire('INSERT INTO amities (a, b, demandeur, cree_le) VALUES (?, ?, ?, ?)', a, b, moi, maintenant());
+      return 'envoyee';
+    }),
+    accepterAmi: (moi, lui) => faire('UPDATE amities SET accepte = 1 WHERE a = ? AND b = ? AND accepte = 0 AND demandeur = ?', ...paire(moi, lui), lui),
+    // Fin d'amitié : les likes de chacun chez l'autre partent aussi.
+    retirerAmi: (moi, lui) => ensemble(() => {
+      const n = faire('DELETE FROM amities WHERE a = ? AND b = ?', ...paire(moi, lui));
+      for (const [x, y] of [[moi, lui], [lui, moi]]) faire('DELETE FROM jaimes WHERE compte = ? AND publication IN (SELECT id FROM publications WHERE compte = ?)', x, y);
+      return n;
+    }),
+    // On ne peut bloquer que quelqu'un avec qui il y a un lien : impossible de tester des identifiants au hasard.
+    bloquer(moi, lui) {
+      if (!un('SELECT 1 FROM amities WHERE a = ? AND b = ?', ...paire(moi, lui))) return 0;
+      base.retirerAmi(moi, lui);
+      return faire('INSERT OR IGNORE INTO blocages (compte, bloque) VALUES (?, ?)', moi, lui);
+    },
+    debloquer: (moi, lui) => faire('DELETE FROM blocages WHERE compte = ? AND bloque = ?', moi, lui),
+    listeAmis: (moi) => ({
+      amis: tous(`SELECT id, pseudo, fiche FROM comptes WHERE id IN ${AMI} ORDER BY pseudo_cle`, { moi }),
+      recues: tous('SELECT c.id, c.pseudo FROM amities l JOIN comptes c ON c.id = l.demandeur WHERE l.accepte = 0 AND l.demandeur <> :moi AND (l.a = :moi OR l.b = :moi) ORDER BY l.cree_le DESC', { moi }),
+      envoyees: tous('SELECT c.id, c.pseudo FROM amities l JOIN comptes c ON c.id = CASE WHEN l.a = :moi THEN l.b ELSE l.a END WHERE l.accepte = 0 AND l.demandeur = :moi ORDER BY l.cree_le DESC', { moi }),
+      bloques: tous('SELECT c.id, c.pseudo FROM blocages x JOIN comptes c ON c.id = x.bloque WHERE x.compte = :moi ORDER BY c.pseudo_cle', { moi }),
+    }),
+    // Publications
+    publier: (moi, p, photos) => ensemble(() => {
+      const deja = un('SELECT id FROM publications WHERE compte = ? AND cle = ?', moi, p.cle);
+      if (deja) return { id: deja.id, deja: true };
+      const place = un('SELECT coalesce(sum(length(f.image)), 0) AS n FROM photos f JOIN publications p ON p.id = f.publication WHERE p.compte = ?', moi).n;
+      if (place + photos.reduce((t, x) => t + x.image.length, 0) > PHOTOS_MAX_PAR_COMPTE) return { plein: true };
+      const id = randomUUID();
+      faire('INSERT INTO publications (id, compte, cle, sport, titre, texte, jour, stats, trace, cree_le) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', id, moi, p.cle, p.sport, p.titre, p.texte, p.jour, JSON.stringify(p.stats), p.trace ? JSON.stringify(p.trace) : null, maintenant());
+      photos.forEach((x, i) => faire('INSERT INTO photos (id, publication, ordre, largeur, hauteur, image) VALUES (?, ?, ?, ?, ?, ?)', randomUUID(), id, i, x.largeur, x.hauteur, x.image));
+      return { id };
+    }),
+    supprimerPublication: (moi, id) => faire('DELETE FROM publications WHERE id = ? AND compte = ?', id, moi),
+    // Une publication n'existe que pour son auteur et ses amis.
+    publicationVisible: (moi, id) => un(`SELECT id, compte FROM publications WHERE id = :id AND (compte = :moi OR compte IN ${AMI})`, { moi, id }),
+    photoVisible: (moi, id) => un(`SELECT f.image FROM photos f JOIN publications p ON p.id = f.publication WHERE f.id = :id AND (p.compte = :moi OR p.compte IN ${AMI})`, { moi, id })?.image ?? null,
+    fil(moi, { avant = Number.MAX_SAFE_INTEGER, auteur = null, id = null, limite = 15 } = {}) {
+      const lignes = tous(`SELECT p.*, c.pseudo FROM publications p JOIN comptes c ON c.id = p.compte WHERE (p.compte = :moi OR p.compte IN ${AMI})
+        AND p.cree_le < :avant AND (:auteur IS NULL OR p.compte = :auteur) AND (:id IS NULL OR p.id = :id) ORDER BY p.cree_le DESC, p.id LIMIT :limite`, { moi, avant, auteur, id, limite });
+      return lignes.map((p) => {
+        const likes = tous(`SELECT c.id, c.pseudo, (c.id = :moi OR :auteur = :moi OR c.id IN ${AMI}) AS connu FROM jaimes j JOIN comptes c ON c.id = j.compte WHERE j.publication = :id ORDER BY j.cree_le`, { moi, auteur: p.compte, id: p.id });
+        return {
+          id: p.id, auteur: { id: p.compte, pseudo: p.pseudo }, aMoi: p.compte === moi, ...(p.compte === moi && { cle: p.cle }), sport: p.sport, titre: p.titre, texte: p.texte, jour: p.jour, date: p.cree_le,
+          stats: JSON.parse(p.stats), trace: p.trace ? JSON.parse(p.trace) : null,
+          photos: tous('SELECT id, largeur, hauteur FROM photos WHERE publication = ? ORDER BY ordre', p.id),
+          // Le nom d'un ami d'ami n'est pas montré, il est seulement compté.
+          jaimes: { nombre: likes.length, moi: likes.some((x) => x.id === moi), noms: likes.filter((x) => x.connu && x.id !== moi).slice(0, 3).map((x) => x.pseudo) },
+        };
+      });
+    },
+    aimer: (moi, id) => faire('INSERT OR IGNORE INTO jaimes (publication, compte, cree_le) VALUES (?, ?, ?)', id, moi, maintenant()),
+    nePlusAimer: (moi, id) => faire('DELETE FROM jaimes WHERE publication = ? AND compte = ?', id, moi),
+    // Pour la personne qui héberge (gerer.mjs)
+    retirerPublication: (id) => faire('DELETE FROM publications WHERE id = ?', id),
+    listeComptes: () => tous('SELECT c.pseudo, c.cree_le, (SELECT count(*) FROM publications p WHERE p.compte = c.id) AS publications FROM comptes c ORDER BY c.cree_le'),
+    sauvegarder: (fichier) => q('VACUUM INTO ?').run(fichier),
+  };
+  return base;
+}

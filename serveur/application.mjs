@@ -1,0 +1,255 @@
+// Le serveur de Cairn : l'appli et les comptes, à la même adresse. Aucune dépendance à installer.
+import { createServer } from 'node:http';
+import { readdirSync, readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { gzipSync } from 'node:zlib';
+import { extname, join } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { isIPv6 } from 'node:net';
+import { ouvrirBase } from './base.mjs';
+import { Limites } from './limites.mjs';
+import { cacherMotDePasse, verifierMotDePasse, defautMotDePasse, nouveauJeton, empreinte, memeTexte, codeAuHasard, nettoyerCode, Surcharge } from './secrets.mjs';
+import { Refus, champs, texte, pseudo as lirePseudo, clePseudo, motDePasse as lireMotDePasse, identifiant, publication, fiche } from './validation.mjs';
+
+const APP = new URL('../app/', import.meta.url);
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.png': 'image/png', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json', '.txt': 'text/plain; charset=utf-8' };
+const COOKIE = '__Host-cairn';
+const CORPS = 20000, CORPS_PUBLICATION = 4200000, ENVOIS_EN_MEME_TEMPS = 4;
+const MIN = 60, HEURE = 3600, JOUR = 86400;
+
+// Tous les fichiers de l'appli sont lus au démarrage : une adresse inventée ne peut pas sortir du dossier.
+function lireAppli() {
+  const fichiers = new Map();
+  for (const f of readdirSync(APP, { recursive: true, withFileTypes: true })) {
+    if (!f.isFile() || !TYPES[extname(f.name)]) continue;
+    const chemin = pathToFileURL(join(f.parentPath, f.name)).href.slice(APP.href.length);
+    let contenu = readFileSync(new URL(chemin, APP));
+    if (chemin === 'index.html') contenu = Buffer.from(contenu.toString('utf8').replace('<html lang="fr">', '<html lang="fr" data-comptes="oui">'));
+    fichiers.set(`/${chemin}`, { contenu, type: TYPES[extname(f.name)], etag: `"${createHash('sha256').update(contenu).digest('base64url').slice(0, 22)}"`, gzip: f.name.endsWith('.png') ? null : gzipSync(contenu) });
+  }
+  const page = fichiers.get('/index.html');
+  fichiers.set('/', page);
+  const csp = page.contenu.toString('utf8').match(/Content-Security-Policy" content="([^"]+)"/)[1];
+  return { fichiers, csp: `${csp}; frame-ancestors 'none'` };
+}
+
+export function creerApplication({ donnees, origine, invitation = '', enteteIp = '', comptesMax = 100, verifierFuites = false, maintenant = () => Date.now(), journal = (x) => console.log(JSON.stringify(x)) }) {
+  const adresse = new URL(origine);
+  if (adresse.origin !== origine || (adresse.protocol !== 'https:' && !['localhost', '127.0.0.1'].includes(adresse.hostname))) throw new Error('CAIRN_ORIGINE doit être une adresse https complète, sans / à la fin.');
+  if (invitation && nettoyerCode(invitation).length < 8) throw new Error('CAIRN_INVITATION doit faire au moins 8 lettres ou chiffres.');
+  const base = ouvrirBase(donnees, maintenant), limites = new Limites(maintenant), { fichiers, csp } = lireAppli();
+  let envois = 0;
+
+  const COMMUNS = {
+    'Content-Security-Policy': csp, 'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'DENY', 'Referrer-Policy': 'strict-origin-when-cross-origin',
+    'Permissions-Policy': 'geolocation=(self), screen-wake-lock=(self), camera=(), microphone=(), payment=(), usb=(), bluetooth=()', 'Cross-Origin-Opener-Policy': 'same-origin', 'Cross-Origin-Resource-Policy': 'same-origin',
+    ...(adresse.protocol === 'https:' && { 'Strict-Transport-Security': 'max-age=31536000' }),
+  };
+  const API = { ...COMMUNS, 'Content-Security-Policy': "default-src 'none'; sandbox; frame-ancestors 'none'", 'Cache-Control': 'no-store' };
+  const freiner = (cle, max, secondes, poids) => { if (!limites.permettre(cle, max, secondes, poids)) throw new Refus(429, 'Trop d’essais. Attends un peu avant de recommencer.'); };
+  const noter = (evenement, plus = {}) => journal({ date: new Date(maintenant()).toISOString(), evenement, ...plus });
+
+  const biscuit = (jeton, duree) => `${COOKIE}=${jeton}; Path=/; Max-Age=${duree}; HttpOnly; Secure; SameSite=Strict`;
+  const connecter = (c, id) => {
+    if (c.jeton) base.fermerSession(empreinte(c.jeton)); // l'ancienne connexion ne survit pas : le jeton change à chaque fois
+    const jeton = nouveauJeton();
+    base.ouvrirSession(empreinte(jeton), id);
+    c.entetes['Set-Cookie'] = biscuit(jeton, 180 * JOUR);
+  };
+  const moiPublic = (m) => ({ id: m.id, pseudo: m.pseudo, codeAmi: m.code_ami, fiche: m.fiche ? JSON.parse(m.fiche) : null });
+  const exigerMotDePasse = async (c, v) => {
+    freiner(`mdp:${c.moi.id}`, 10, 15 * MIN);
+    if (!await verifierMotDePasse(lireMotDePasse(v), base.compte(c.moi.id)?.mot_de_passe)) throw new Refus(403, 'Ce n’est pas ton mot de passe actuel.');
+  };
+  const bonMotDePasse = async (v, nom) => { const defaut = await defautMotDePasse(lireMotDePasse(v), nom, { verifierFuites }); if (defaut) throw new Refus(400, defaut, { champ: 'motDePasse' }); return v; };
+  const existe = (x) => { if (!x) throw new Refus(404, 'Introuvable.'); return x; };
+
+  // Liste complète des actions. Sans « libre », il faut être connecté : c'est la règle par défaut.
+  const ROUTES = [
+    ['GET', /^\/api\/etat$/, (c) => ({ inscriptions: Boolean(invitation) && base.nombreComptes() < comptesMax, moi: c.moi && moiPublic(c.moi) }), { libre: true }],
+    ['POST', /^\/api\/inscription$/, async (c) => {
+      freiner(`inscription:${c.ip}`, 15, HEURE);
+      champs(c.corps, ['invitation', 'pseudo', 'motDePasse']);
+      if (!invitation) throw new Refus(403, 'Les inscriptions sont fermées.');
+      if (!memeTexte(nettoyerCode(texte(c.corps.invitation, 60)), nettoyerCode(invitation))) throw new Refus(403, 'Ce code d’invitation n’est pas le bon.', { champ: 'invitation' });
+      const nom = lirePseudo(c.corps.pseudo);
+      if (base.compteParPseudo(clePseudo(nom))) throw new Refus(409, 'Ce pseudo est déjà pris.', { champ: 'pseudo' });
+      const mdp = await bonMotDePasse(c.corps.motDePasse, nom), secours = codeAuHasard(16);
+      const cache = await cacherMotDePasse(mdp);
+      if (base.nombreComptes() >= comptesMax) throw new Refus(403, 'Il n’y a plus de place pour un nouveau compte.');
+      const id = base.creerCompte({ pseudo: nom, cle: clePseudo(nom), motDePasse: cache, secours: empreinte(secours), codeAmi: codeAuHasard(10) });
+      if (!id) throw new Refus(409, 'Ce pseudo est déjà pris.', { champ: 'pseudo' });
+      connecter(c, id);
+      noter('inscription', { compte: id });
+      return { moi: moiPublic(base.compte(id)), secours };
+    }, { libre: true }],
+    ['POST', /^\/api\/connexion$/, async (c) => {
+      champs(c.corps, ['pseudo', 'motDePasse']);
+      const cle = clePseudo(texte(c.corps.pseudo, 80)), mdp = lireMotDePasse(c.corps.motDePasse);
+      freiner(`connexion:${c.ip}`, 40, 15 * MIN);
+      freiner(`connexion:${c.ip}:${cle}`, 10, 15 * MIN);
+      freiner(`connexion::${cle}`, 60, HEURE); // une attaque depuis beaucoup d'adresses
+      const compte = base.compteParPseudo(cle);
+      if (!await verifierMotDePasse(mdp, compte?.mot_de_passe)) { noter('connexion refusée', { ip: c.ip }); throw new Refus(401, 'Pseudo ou mot de passe incorrect.'); }
+      limites.oublier(`connexion:${c.ip}:${cle}`);
+      connecter(c, compte.id);
+      noter('connexion', { compte: compte.id });
+      return { moi: moiPublic(compte) };
+    }, { libre: true }],
+    ['POST', /^\/api\/secours$/, async (c) => {
+      champs(c.corps, ['pseudo', 'code', 'motDePasse']);
+      const cle = clePseudo(texte(c.corps.pseudo, 80));
+      freiner(`secours:${c.ip}`, 10, HEURE);
+      freiner(`secours::${cle}`, 20, HEURE);
+      const mdp = await bonMotDePasse(c.corps.motDePasse, cle), cache = await cacherMotDePasse(mdp), compte = base.compteParPseudo(cle);
+      if (!memeTexte(empreinte(nettoyerCode(texte(c.corps.code, 60))), compte?.secours ?? '') || !compte) { noter('secours refusé', { ip: c.ip }); throw new Refus(401, 'Pseudo ou code de secours incorrect.'); }
+      const secours = codeAuHasard(16);
+      base.changerMotDePasse(compte.id, cache, empreinte(secours));
+      connecter(c, compte.id);
+      noter('mot de passe changé avec le code de secours', { compte: compte.id });
+      return { moi: moiPublic(compte), secours };
+    }, { libre: true }],
+    ['POST', /^\/api\/deconnexion$/, (c) => {
+      if (c.jeton) base.fermerSession(empreinte(c.jeton));
+      c.entetes['Set-Cookie'] = biscuit('', 0);
+      c.entetes['Clear-Site-Data'] = '"cache"';
+      return {};
+    }, { libre: true }],
+    ['POST', /^\/api\/moi\/mot-de-passe$/, async (c) => {
+      champs(c.corps, ['ancien', 'motDePasse']);
+      await exigerMotDePasse(c, c.corps.ancien);
+      const cache = await cacherMotDePasse(await bonMotDePasse(c.corps.motDePasse, c.moi.pseudo));
+      base.changerMotDePasse(c.moi.id, cache, null);
+      connecter(c, c.moi.id);
+      noter('mot de passe changé', { compte: c.moi.id });
+      return {};
+    }],
+    ['POST', /^\/api\/moi\/supprimer$/, async (c) => {
+      champs(c.corps, ['motDePasse']);
+      await exigerMotDePasse(c, c.corps.motDePasse);
+      base.supprimerCompte(c.moi.id);
+      c.entetes['Set-Cookie'] = biscuit('', 0);
+      c.entetes['Clear-Site-Data'] = '"cache"';
+      noter('compte supprimé', { compte: c.moi.id });
+      return {};
+    }],
+    ['POST', /^\/api\/moi\/code$/, (c) => { freiner(`code:${c.moi.id}`, 10, HEURE); const codeAmi = codeAuHasard(10); base.changerCodeAmi(c.moi.id, codeAmi); return { codeAmi }; }],
+    ['PUT', /^\/api\/moi\/fiche$/, (c) => { const f = fiche(c.corps); base.noterFiche(c.moi.id, JSON.stringify(f)); return { fiche: f }; }],
+    ['DELETE', /^\/api\/moi\/fiche$/, (c) => { base.noterFiche(c.moi.id, null); return {}; }],
+    ['GET', /^\/api\/amis$/, (c) => { const l = base.listeAmis(c.moi.id); return { ...l, amis: l.amis.map((a) => ({ ...a, fiche: a.fiche ? JSON.parse(a.fiche) : null })) }; }],
+    ['POST', /^\/api\/amis$/, (c) => {
+      champs(c.corps, ['code']);
+      freiner(`demande:${c.moi.id}`, 20, HEURE);
+      const r = base.demanderAmi(c.moi.id, nettoyerCode(texte(c.corps.code, 40)));
+      if (r === 'inconnu') throw new Refus(404, 'Ce code ami n’existe pas. Vérifie-le avec ton ami.');
+      if (r === 'moi') throw new Refus(400, 'C’est ton propre code. Donne-le à tes amis.');
+      if (r === 'plein') throw new Refus(400, 'Tu as déjà 200 amis ou demandes.');
+      return { resultat: r };
+    }],
+    ['POST', /^\/api\/amis\/([^/]+)\/accepter$/, (c) => { existe(base.accepterAmi(c.moi.id, identifiant(c.id))); return {}; }],
+    ['POST', /^\/api\/amis\/([^/]+)\/bloquer$/, (c) => { existe(base.bloquer(c.moi.id, identifiant(c.id))); return {}; }],
+    ['DELETE', /^\/api\/amis\/([^/]+)\/bloquer$/, (c) => { existe(base.debloquer(c.moi.id, identifiant(c.id))); return {}; }],
+    ['DELETE', /^\/api\/amis\/([^/]+)$/, (c) => { existe(base.retirerAmi(c.moi.id, identifiant(c.id))); return {}; }],
+    ['GET', /^\/api\/fil$/, (c) => {
+      const avant = c.recherche.get('avant'), auteur = c.recherche.get('auteur');
+      if (avant !== null && !/^\d{1,15}$/.test(avant)) throw new Refus(400, 'Demande incorrecte.');
+      if (auteur !== null && auteur !== c.moi.id) existe(base.sontAmis(c.moi.id, identifiant(auteur)));
+      const l = base.fil(c.moi.id, { ...(avant && { avant: Number(avant) }), auteur });
+      return { publications: l, suite: l.length === 15 ? l.at(-1).date : null };
+    }],
+    ['POST', /^\/api\/publications$/, (c) => {
+      freiner(`publier:${c.moi.id}`, 40, JOUR);
+      const { p, photos } = publication(c.corps, new Date(maintenant()).toISOString().slice(0, 10));
+      const r = base.publier(c.moi.id, p, photos);
+      if (r.plein) throw new Refus(413, 'Tu as rempli ta place pour les photos (150 Mo). Supprime d’anciennes publications.');
+      return { publication: base.fil(c.moi.id, { id: r.id, limite: 1 })[0], deja: Boolean(r.deja) };
+    }, { corps: CORPS_PUBLICATION }],
+    ['GET', /^\/api\/publications\/([^/]+)$/, (c) => ({ publication: existe(base.fil(c.moi.id, { id: identifiant(c.id), limite: 1 })[0]) })],
+    ['DELETE', /^\/api\/publications\/([^/]+)$/, (c) => { existe(base.supprimerPublication(c.moi.id, identifiant(c.id))); return {}; }],
+    ['PUT', /^\/api\/publications\/([^/]+)\/jaime$/, (c) => { existe(base.publicationVisible(c.moi.id, identifiant(c.id))); base.aimer(c.moi.id, c.id); return { jaimes: base.fil(c.moi.id, { id: c.id, limite: 1 })[0].jaimes }; }],
+    ['DELETE', /^\/api\/publications\/([^/]+)\/jaime$/, (c) => { existe(base.publicationVisible(c.moi.id, identifiant(c.id))); base.nePlusAimer(c.moi.id, c.id); return { jaimes: base.fil(c.moi.id, { id: c.id, limite: 1 })[0].jaimes }; }],
+    ['GET', /^\/api\/photos\/([^/]+)$/, (c) => {
+      const image = existe(base.photoVisible(c.moi.id, identifiant(c.id)));
+      Object.assign(c.entetes, { 'Content-Type': 'image/jpeg', 'Cache-Control': 'private, max-age=3600', 'Content-Disposition': 'inline; filename="photo.jpg"' });
+      return Buffer.from(image);
+    }],
+  ];
+
+  function adresseDe(req) {
+    const brute = (enteteIp && req.headers[enteteIp.toLowerCase()]) || req.socket.remoteAddress || '';
+    const ip = String(brute).split(',')[0].trim().replace(/^::ffff:/, '').slice(0, 45);
+    if (!isIPv6(ip)) return ip;
+    const [debut, fin] = new URL(`http://[${ip.split('%')[0]}]`).hostname.slice(1, -1).split('::').map((x) => (x ? x.split(':') : []));
+    return [...debut, ...(fin ? Array(8 - debut.length - fin.length).fill('0') : []), ...(fin ?? [])].slice(0, 4).join(':'); // une box a tout un bloc IPv6 : on compte le bloc
+  }
+  async function lireCorps(req, max) {
+    if (req.headers['content-encoding']) throw new Refus(415, 'Demande incorrecte.');
+    if (Number(req.headers['content-length']) > max) throw new Refus(413, 'C’est trop lourd.', { fermer: true });
+    const morceaux = [];
+    let n = 0;
+    for await (const m of req) { n += m.length; if (n > max) throw new Refus(413, 'C’est trop lourd.', { fermer: true }); morceaux.push(m); }
+    try { return n ? JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(Buffer.concat(morceaux))) : {}; } catch { throw new Refus(400, 'Demande incorrecte.'); }
+  }
+  // Une action ne peut venir que de l'appli elle-même, jamais d'un autre site ouvert dans le navigateur.
+  function verifierProvenance(req) {
+    const site = req.headers['sec-fetch-site'];
+    if (site && site !== 'same-origin' && !(req.method === 'GET' && site === 'none')) throw new Refus(403, 'Demande refusée.');
+    if (req.method === 'GET') return;
+    if (req.headers.origin !== origine) throw new Refus(403, 'Demande refusée.');
+    if (!/^application\/json(;\s*charset=utf-8)?$/i.test(req.headers['content-type'] ?? '')) throw new Refus(415, 'Demande incorrecte.');
+  }
+  async function repondreApi(req, res, url) {
+    const c = { ip: adresseDe(req), entetes: {}, recherche: url.searchParams, jeton: null, moi: null, corps: null, id: null };
+    freiner(`tout:${c.ip}`, 1500, 5 * MIN);
+    verifierProvenance(req);
+    const possibles = ROUTES.map((r) => [r, url.pathname.match(r[1])]).filter(([, m]) => m);
+    if (!possibles.length) throw new Refus(404, 'Introuvable.');
+    const [route, m] = possibles.find(([r]) => r[0] === req.method) ?? [];
+    if (!route) throw new Refus(405, 'Demande refusée.', { fermer: true });
+    const [, , action, { libre = false, corps = CORPS } = {}] = route;
+    const cookies = (req.headers.cookie ?? '').split(';').map((x) => x.trim()).filter((x) => x.startsWith(`${COOKIE}=`)).map((x) => x.slice(COOKIE.length + 1));
+    if (cookies.length === 1 && /^[\w-]{43}$/.test(cookies[0])) { c.jeton = cookies[0]; c.moi = base.compteDeSession(empreinte(c.jeton)); }
+    if (!libre && !c.moi) throw new Refus(401, 'Connecte-toi pour continuer.');
+    if (c.moi) freiner(`compte:${c.moi.id}:${req.method === 'GET'}`, req.method === 'GET' ? 900 : 200, 5 * MIN);
+    c.id = m[1] ?? null;
+    if (req.method !== 'GET') {
+      const gros = corps > CORPS;
+      if (gros && envois >= ENVOIS_EN_MEME_TEMPS) throw new Refus(503, 'Le serveur est occupé. Réessaie dans un instant.', { fermer: true });
+      if (gros) envois += 1;
+      try { c.corps = await lireCorps(req, corps); } finally { if (gros) envois -= 1; }
+    }
+    const r = await action(c);
+    const brut = Buffer.isBuffer(r);
+    const contenu = brut ? r : Buffer.from(JSON.stringify(r));
+    res.writeHead(200, { ...API, 'Content-Type': 'application/json; charset=utf-8', ...c.entetes, 'Content-Length': contenu.length }).end(contenu);
+  }
+  function servirFichier(req, res, url) {
+    const f = fichiers.get(url.pathname);
+    if (!['GET', 'HEAD'].includes(req.method)) throw new Refus(405, 'Demande refusée.', { fermer: true });
+    if (!f) throw new Refus(404, 'Introuvable.');
+    const e = { ...COMMUNS, 'Content-Type': f.type, 'Cache-Control': 'no-cache', ETag: f.etag, Vary: 'Accept-Encoding' };
+    if (req.headers['if-none-match'] === f.etag) { res.writeHead(304, e).end(); return; }
+    const compresse = f.gzip && /\bgzip\b/.test(req.headers['accept-encoding'] ?? '');
+    const contenu = compresse ? f.gzip : f.contenu;
+    res.writeHead(200, { ...e, 'Content-Length': contenu.length, ...(compresse && { 'Content-Encoding': 'gzip' }) }).end(req.method === 'HEAD' ? undefined : contenu);
+  }
+  const serveur = createServer({ maxHeaderSize: 8192, headersTimeout: 10000, requestTimeout: 60000, keepAliveTimeout: 5000, connectionsCheckingInterval: 5000 }, async (req, res) => {
+    try {
+      if (req.headers.host !== adresse.host || req.headersDistinct.host.length !== 1) throw new Refus(421, 'Adresse inconnue.', { fermer: true });
+      const brut = req.url ?? '/';
+      if (!brut.startsWith('/') || brut.startsWith('//') || brut.length > 500) throw new Refus(400, 'Demande incorrecte.');
+      const url = new URL(origine + brut);
+      if (url.pathname === '/api' || url.pathname.startsWith('/api/')) await repondreApi(req, res, url);
+      else servirFichier(req, res, url);
+    } catch (e) {
+      const refus = e instanceof Refus ? e : e instanceof Surcharge ? new Refus(503, 'Le serveur est occupé. Réessaie dans un instant.') : null;
+      if (!refus && !req.destroyed) noter('erreur', { methode: req.method, message: e?.message, ou: e?.stack?.split('\n')[1]?.trim() });
+      if (res.headersSent || res.destroyed) { res.destroy(); return; }
+      const contenu = Buffer.from(JSON.stringify({ erreur: refus?.message ?? 'Le serveur a eu un problème. Réessaie.', ...(refus?.champ && { champ: refus.champ }) }));
+      res.writeHead(refus?.code ?? 500, { ...API, 'Content-Type': 'application/json; charset=utf-8', 'Content-Length': contenu.length, ...(refus?.code === 429 && { 'Retry-After': '60' }), ...((refus?.fermer || !req.complete) && { Connection: 'close' }) }).end(contenu);
+    }
+  });
+  serveur.maxConnections = 300;
+  serveur.on('clientError', (e, s) => { if (s.writable) s.end('HTTP/1.1 400 Bad Request\r\nConnection: close\r\n\r\n'); else s.destroy(); });
+  return { serveur, base, limites };
+}
