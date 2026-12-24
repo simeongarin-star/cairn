@@ -3,7 +3,7 @@ import { toutLire, ecrire, reprendreAncienne, MAGASINS } from './base.js';
 import { ancienneBaseReprise, noterReprise } from '../plateforme/preferences.js';
 import { fusionner } from '../logique/sauvegarde.js';
 
-export const etat = { profil: null, mesures: [], activites: [], trajets: [], spots: [], seances: [], brouillons: {} };
+export const etat = { profil: null, mesures: [], activites: [], trajets: [], spots: [], seances: [], terrains: [], brouillons: {} };
 const LISTES = MAGASINS.filter((m) => m !== 'profil');
 const abonnes = new Set();
 export const abonner = (f) => abonnes.add(f);
@@ -50,6 +50,8 @@ export const enregistrerTrajet = (t) => poser('trajets', { ...t, id: t.id ?? nou
 export const supprimerTrajet = (id) => retirer('trajets', id);
 export const enregistrerSpot = (s) => poser('spots', { ...s, id: s.id ?? nouvelId(), modifieLe: Date.now() });
 export const supprimerSpot = (id) => retirer('spots', id);
+export const enregistrerTerrain = (t) => poser('terrains', { ...t, id: t.id ?? nouvelId(), modifieLe: Date.now() });
+export const supprimerTerrain = (id) => retirer('terrains', id);
 export const enregistrerSeance = (s) => poser('seances', { ...s, id: s.id ?? nouvelId(), modifieLe: Date.now() });
 export const supprimerSeance = (id) => retirer('seances', id);
 // Remplace plusieurs séances du planning en une fois. Renvoie l'annulation.

@@ -15,6 +15,7 @@ import { rouvrir } from './fin-seance.js';
 import { carteTrace } from './sports.js';
 import { cartePeche } from './peche.js';
 import { boutonPublier } from './publier.js';
+import { champsBasket, detailsBasket } from './terrains.js';
 
 export function ecranActivite({ id, aller }) {
   const nouvelle = id.startsWith('nouvelle') || id === 'match';
@@ -26,8 +27,9 @@ export function ecranActivite({ id, aller }) {
   const sorties = h('div', {},
     champ('Distance (km)', saisieNombre(a.distance), { id: 'distance', aide: 'Facultatif' }),
     champ('Dénivelé positif (m)', saisieNombre(a.denivele), { id: 'denivele', aide: 'Facultatif' }));
-  const sport = choix(SPORTS.map((s) => [s.id, s.nom]), a.sport, { onchange: () => { sorties.hidden = !sportParId(sport.value).distance; } });
-  sorties.hidden = !sportParId(a.sport).distance;
+  const sport = choix(SPORTS.map((s) => [s.id, s.nom]), a.sport, { onchange: () => { sorties.hidden = !sportParId(sport.value).distance; basket.hidden = sport.value !== 'basket'; } });
+  const basket = champsBasket({ terrain: a.terrain, avec: a.avec?.join(', ') });
+  sorties.hidden = !sportParId(a.sport).distance; basket.hidden = a.sport !== 'basket';
 
   const formulaire = h('form', { class: 'carte', novalidate: true, onsubmit: async (e) => {
     e.preventDefault();
@@ -39,6 +41,7 @@ export function ecranActivite({ id, aller }) {
       denivele: fige ? a.denivele ?? null : avecDistance ? lireNombre(v.denivele) : null,
       notes: v.notes.trim() };
     if (nouveau.duree !== a.duree) delete nouveau.secondes; // la durée a été corrigée à la main
+    Object.assign(nouveau, nouveau.sport === 'basket' ? detailsBasket(v['terrain-basket'], v['avec-qui']) : { terrain: undefined, avec: undefined });
     if (a.match) nouveau.match = { points: lireNombre(v.points), rebonds: lireNombre(v.rebonds), passes: lireNombre(v.passes) };
     if (montrerErreurs(formulaire, { ...erreursActivite(nouveau), ...(a.match && erreursMatch(nouveau.match)) })) return;
     await essayer(async () => {
@@ -60,7 +63,7 @@ export function ecranActivite({ id, aller }) {
       h('div', { class: 'deux' },
         champ('Rebonds', saisieNombre(a.match.rebonds, { inputmode: 'numeric' }), { id: 'rebonds' }),
         champ('Passes', saisieNombre(a.match.passes, { inputmode: 'numeric' }), { id: 'passes' }))],
-    !fige && sorties,
+    !fige && sorties, basket,
     champ('Notes', h('textarea', { rows: 3, maxlength: 1000, value: a.notes ?? '' }), { id: 'notes', aide: 'Facultatif' }),
     h('button', { class: 'bouton' }, 'Enregistrer'),
     !nouvelle && h('button', { type: 'button', class: 'bouton danger', onclick: () => essayer(async () => {
@@ -75,7 +78,7 @@ export function ecranActivite({ id, aller }) {
     a.trace && carteTrace(a),
     a.peche && cartePeche(a, aller),
     a.tirs && h('section', { class: 'carte' }, terrain(a.tirs), legendeTirs(), tableauZones(a.tirs),
-      h('button', { type: 'button', class: 'bouton secondaire', onclick: () => essayer(() => rouvrir('shoot', a, { tirs: a.tirs, position: null }, aller, '#/shoot')) }, 'Modifier les tirs')),
+      h('button', { type: 'button', class: 'bouton secondaire', onclick: () => essayer(() => rouvrir('shoot', a, { tirs: a.tirs, position: null, terrain: a.terrain, avec: a.avec?.join(', ') }, aller, '#/shoot')) }, 'Modifier les tirs')),
     a.muscu && h('section', { class: 'carte' },
       h('ul', { class: 'liste' }, a.muscu.exercices.map((e) => { const exo = exerciceParId(e.exo, etat.profil?.exercices);
         return h('li', { class: 'ligne' }, h('span', { class: 'pousse' }, h('span', { class: 'fort' }, exo.nom), h('span', { class: 'discret bloc' }, texteSeries(exo, e.series)))); })),

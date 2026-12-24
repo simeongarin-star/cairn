@@ -28,7 +28,8 @@ export function ecranPlanning({ rafraichir }) {
   const libre = vacances().includes(p.debut);
   const semaine = etat.seances.filter((s) => s.date >= p.debut && s.date <= p.fin), faites = semaine.filter((s) => estFaite(s, etat.activites)).length;
   return { titre: 'Planning', contenu: [
-    h('div', { class: 'deux-boutons' }, h('a', { class: 'bouton', href: '#/planning/programme' }, 'Créer un programme'), h('a', { class: 'bouton secondaire', href: '#/prevue/nouvelle' }, 'Ajouter')),
+    vue.decalage === 0 && etat.profil && h('a', { class: 'bouton', href: '#/coach' }, 'Je m’entraîne aujourd’hui ?'),
+    h('div', { class: 'deux-boutons' }, h('a', { class: 'bouton secondaire', href: '#/planning/programme' }, 'Créer un programme'), h('a', { class: 'bouton secondaire', href: '#/prevue/nouvelle' }, 'Ajouter')),
     etat.brouillons.guidee && h('a', { class: 'bouton', href: '#/guidee' }, 'Reprendre ma séance en cours'),
     vue.decalage === 0 && carteRatees(aujourdhui),
     h('section', { class: 'carte' },
@@ -172,7 +173,7 @@ export function ecranSeancePrevue({ id, aller }) {
       s.allegee && h('p', { class: 'discret' }, 'Semaine légère : fais-en moins, c’est voulu.'),
       s.etapes?.length > 0 && listeEtapes(s),
       s.etapes?.includes(ECHAUFFEMENT) && h('p', { class: 'discret' }, 'Exemple d’échauffement en vidéo : ', h('a', { class: 'lien-texte', href: 'https://ucalgary.ca/shred-injuries/all-sports/basketball', target: '_blank', rel: 'noopener' }, 'SHRED Basketball'), ' (université de Calgary, en anglais).'),
-      faite ? h('p', { class: 'fait' }, 'Séance faite') : [h('button', { type: 'button', class: 'bouton', onclick: commencer }, s.sport === 'muscu' && etat.brouillons.muscu ? 'Reprendre ma séance en cours' : 'Commencer'),
+      faite ? h('p', { class: 'fait' }, 'Séance faite') : [s.date === jourLocal() && s.programme && !etat.profil?.forme?.some((f) => f.jour === s.date) && h('a', { class: 'bouton secondaire', href: '#/coach' }, 'Vérifier ma forme d’abord'),h('button', { type: 'button', class: 'bouton', onclick: commencer }, s.sport === 'muscu' && etat.brouillons.muscu ? 'Reprendre ma séance en cours' : 'Commencer'),
         h('button', { type: 'button', class: 'bouton secondaire', onclick: () => essayer(() => enregistrerSeance({ ...s, fait: true })) }, 'Marquer comme faite')],
       s.fait && h('button', { type: 'button', class: 'lien', onclick: () => essayer(() => enregistrerSeance({ ...s, fait: false })) }, 'Pas faite finalement')),
     formulaire] };

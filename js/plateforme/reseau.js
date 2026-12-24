@@ -1,14 +1,18 @@
-// Les seuls échanges avec l'extérieur, toujours à ta demande : un trajet, une recherche, un sentier ou la météo.
-// Ton profil, ton journal et tes spots ne partent jamais.
+// Les seuls échanges avec l'extérieur, toujours à ta demande : un trajet, une recherche, un sentier, la météo,
+// l'eau que tu touches sur la carte ou les terrains de basket d'une zone. Ton profil, ton journal et la liste de tes spots ne partent jamais.
 import { urlTrajet, urlBoucle, lireBrouter, sansCulDeSac, rayonDepart, rayonCorrige } from '../logique/trajets.js';
 import { depuisMercator, versMercator } from '../logique/geo.js';
+import { lireEau, lireCategorie } from '../logique/peche.js';
+import { lireMeteo } from '../logique/meteo-peche.js';
+import { regrouperTerrains } from '../logique/terrains.js';
+import { DEPARTEMENTS, adresseCategorie } from '../config/peche.js';
 
 export class ErreurReseau extends Error {}
 const memoire = new Map(); // évite de redemander deux fois la même chose
 let file = Promise.resolve();
 const attendre = (ms) => new Promise((ok) => { setTimeout(ok, ms); });
 
-async function demander(url, secondes = 25) {
+async function demander(url, secondes = 25, enTexte = false) {
   if (memoire.has(url)) return memoire.get(url);
   if (navigator.onLine === false) throw new ErreurReseau('Pas de réseau. Réessaie quand tu auras de la connexion.');
   let r;
@@ -21,8 +25,8 @@ async function demander(url, secondes = 25) {
     e.retenter = r.status !== 429 && !/not mapped|not found|no track/i.test(texte); // BRouter surchargé : souvent, le deuxième essai passe
     throw e;
   }
-  let json;
-  try { json = JSON.parse(texte); } catch { throw new ErreurReseau('Aucun chemin trouvé ici. Rapproche le départ d’une route ou d’un sentier.'); }
+  let json = texte;
+  if (!enTexte) try { json = JSON.parse(texte); } catch { throw new ErreurReseau('Aucun chemin trouvé ici. Rapproche le départ d’une route ou d’un sentier.'); }
   if (memoire.size > 60) memoire.delete(memoire.keys().next().value);
   memoire.set(url, json);
   return json;
@@ -95,4 +99,48 @@ export async function meteoIci([lat, lon]) {
   const c = (await demander(`https://api.open-meteo.com/v1/forecast?latitude=${lat.toFixed(1)}&longitude=${lon.toFixed(1)}&current=temperature_2m,weather_code,wind_speed_10m,surface_pressure`, 10)).current;
   memoire.clear();
   return `${TEMPS.find(([n]) => c.weather_code <= n)?.[1] ?? 'Variable'}, ${Math.round(c.temperature_2m)} °C, vent ${Math.round(c.wind_speed_10m)} km/h, ${Math.round(c.surface_pressure)} hPa`;
+}
+
+// Prévisions pour la pêche : 60 jours passés (pour estimer l'eau) et 3 jours à venir. Gardées 30 minutes.
+const previsions = new Map();
+export async function meteoPeche([lat, lon]) {
+  const ici = `${lat.toFixed(1)}/${lon.toFixed(1)}`, gardee = previsions.get(ici); // arrondi à 10 km, comme au-dessus
+  if (gardee && Date.now() - gardee.lue < 1_800_000) return gardee.meteo;
+  const [a, b] = ici.split('/'), url = `https://api.open-meteo.com/v1/forecast?latitude=${a}&longitude=${b}&hourly=temperature_2m,precipitation,precipitation_probability,weather_code,wind_speed_10m,wind_gusts_10m,surface_pressure,cloud_cover&daily=sunrise,sunset,temperature_2m_mean&past_days=60&forecast_days=3&timezone=auto`;
+  const meteo = lireMeteo(await demander(url, 15));
+  memoire.delete(url);
+  previsions.set(ici, { meteo, lue: Date.now() });
+  return meteo;
+}
+
+// L'eau à l'endroit touché : son nom vient de l'IGN, sa catégorie des services de l'État quand ils la publient.
+const ign = async (couche, champs, [lat, lon], metres) => (await demander(`https://data.geopf.fr/wfs/ows?SERVICE=WFS&VERSION=2.0.0&REQUEST=GetFeature&TYPENAMES=BDTOPO_V3:${couche}&OUTPUTFORMAT=application/json&COUNT=8&PROPERTYNAME=${champs}&CQL_FILTER=${encodeURIComponent(`DWITHIN(geometrie,POINT(${lat} ${lon}),${metres},meters)`)}`, 12)).features.map((f) => f.properties);
+export async function eauIci([lat, lon], autour = 80) {
+  const p = [+lat.toFixed(4), +lon.toFixed(4)];
+  let eau = null;
+  for (const marge of [15, Math.round(autour)]) { // mètres : d'abord sous le doigt, puis juste à côté
+    const [surfaces, troncons, noms] = await Promise.all([ign('surface_hydrographique', 'nature,persistance,salinite,cpx_toponyme_de_plan_d_eau,cpx_toponyme_de_cours_d_eau', p, marge), ign('troncon_hydrographique', 'nature,persistance,salinite,cpx_toponyme_de_cours_d_eau', p, marge), ign('cours_d_eau', 'toponyme', p, marge)]);
+    eau = lireEau(surfaces, troncons, noms.map((n) => n.toponyme));
+    if (eau) break;
+  }
+  if (!eau) return null;
+  const dep = DEPARTEMENTS.filter((d) => p[0] >= d.boite[0] && p[0] <= d.boite[2] && p[1] >= d.boite[1] && p[1] <= d.boite[3]);
+  const [x, y] = versMercator(p), m = 800, boite = [x - m, y - m, x + m, y + m].map(Math.round).join(',');
+  const lues = await Promise.all(dep.flatMap((d) => d.couches.map(async (c) => {
+    const url = `${adresseCategorie(c)}&SERVICE=WMS&VERSION=1.3.0&REQUEST=GetFeatureInfo&LAYERS=${c[2]}&QUERY_LAYERS=${c[2]}&STYLES=&CRS=EPSG:3857&FORMAT=image/png&INFO_FORMAT=text/plain&FEATURE_COUNT=5&WIDTH=101&HEIGHT=101&I=50&J=50&BBOX=${boite}`;
+    try {
+      const texte = await demander(url, 8, true) || await demander(`${url}&essai=2`, 8, true); // ce service répond parfois vide
+      const categorie = lireCategorie(texte);
+      return categorie && { categorie, source: d };
+    } catch { return null; }
+  })));
+  const trouvee = lues.find(Boolean);
+  return { ...eau, categorie: trouvee?.categorie ?? null, source: trouvee?.source ?? null };
+}
+
+// Terrains de basket de la zone affichée (recensement du ministère des Sports, Licence Ouverte 2.0).
+export async function terrainsAutour([s, o], [n, e]) {
+  const q = new URLSearchParams({ limit: '100', select: 'inst_nom,equip_nom,equip_coordonnees,equip_nature,equip_sol,equip_eclair,equip_acc_libre,new_name',
+    where: `in_bbox(equip_coordonnees,${[Math.floor(s * 100), Math.floor(o * 100), Math.ceil(n * 100), Math.ceil(e * 100)].map((x) => x / 100).join(',')}) and equip_type_name like 'basket'` });
+  return regrouperTerrains((await demander(`https://equipements.sports.gouv.fr/api/explore/v2.1/catalog/datasets/data-es/records?${q}`, 15)).results ?? []);
 }

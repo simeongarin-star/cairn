@@ -15,17 +15,20 @@ export const REGLES = {
   semaines: [8, 10, 12],
 };
 export const ECHAUFFEMENT = 'Échauffement 10 min : footing léger, talons-fesses, montées de genoux, fentes, petits sauts';
+// Pour ne pas se lasser : l'exercice de sauts change toutes les 2 semaines, le nombre de sauts non.
+const SAUTS = ['Sauts sur place, bras libres', 'Sauts en longueur, réception tenue 2 s', 'Sauts départ arrêté, 2 s en bas', 'Sauts sur une caisse basse, descente en marchant'];
+const APPUIS = ['Bonds latéraux et cloche-pied', 'Patineurs, réception tenue 2 s', 'Pas chassés puis saut vertical'];
 const RESERVE = 'garde 2 répétitions de réserve';
 
-// c : { series (2 ou 3), contrebas, allegee }
+// c : { series (2 ou 3), contrebas, allegee, variante }. nombre : le total de sauts, affiché par le coach.
 export const SEANCES = {
-  force: { titre: 'Sauts et force', sport: 'muscu', duree: 60, sauts: true,
-    salle: (c) => ({ exercices: ['squat', 'trap-bar', 'mollets', 'gainage'], etapes: [ECHAUFFEMENT, `Sauts variés sur place : ${c.series} × 5, 2 min de repos`, `Squat : ${c.series} × 6, ${RESERVE}`,
+  force: { titre: 'Sauts et force', sport: 'muscu', duree: 60, sauts: true, nombre: (c) => c.series * 5,
+    salle: (c) => ({ exercices: ['squat', 'trap-bar', 'mollets', 'gainage'], etapes: [ECHAUFFEMENT, `${SAUTS[(c.variante ?? 0) % SAUTS.length]} : ${c.series} × 5, 2 min de repos`, `Squat : ${c.series} × 6, ${RESERVE}`,
       `Soulevé barre hexagonale léger et rapide : ${c.series} × 4`, `Mollets : ${c.series} × 12`, 'Gainage : 3 × 30 s'] }),
-    maison: (c) => ({ exercices: ['squat-bulgare', 'fentes', 'gainage'], etapes: [ECHAUFFEMENT, `Sauts variés sur place : ${c.series} × 5, 2 min de repos`, `Squat bulgare : ${c.series} × 8 par jambe, ${RESERVE}`,
+    maison: (c) => ({ exercices: ['squat-bulgare', 'fentes', 'gainage'], etapes: [ECHAUFFEMENT, `${SAUTS[(c.variante ?? 0) % SAUTS.length]} : ${c.series} × 5, 2 min de repos`, `Squat bulgare : ${c.series} × 8 par jambe, ${RESERVE}`,
       `Fentes : ${c.series} × 8 par jambe`, `Montées sur pointes, une jambe : ${c.series} × 12`, 'Gainage : 3 × 30 s'] }) },
-  dunk: { titre: 'Sauts avec élan', sport: 'basket', duree: 50, sauts: true,
-    toujours: (c) => ({ etapes: [ECHAUFFEMENT, c.contrebas ? 'Sauts en contrebas, caisse de 30 cm maximum : 3 × 4, réception souple' : `Bonds latéraux et cloche-pied : ${c.series} × 5`,
+  dunk: { titre: 'Sauts avec élan', sport: 'basket', duree: 50, sauts: true, nombre: (c) => c.series * 5 + (c.allegee ? 5 : 8),
+    toujours: (c) => ({ etapes: [ECHAUFFEMENT, c.contrebas ? 'Sauts en contrebas, caisse de 30 cm maximum : 3 × 4, réception souple' : `${APPUIS[(c.variante ?? 0) % APPUIS.length]} : ${c.series} × 5`,
       `Dunks ou touches de planche avec élan : ${c.allegee ? 5 : 8} essais, 2 min de repos entre chaque`, 'Tirs tranquilles : 15 min', 'Arrête dès que tu sautes moins haut'] }) },
   haut: { titre: 'Haut du corps', sport: 'muscu', duree: 50,
     salle: (c) => ({ exercices: ['developpe-couche', 'rowing', 'tractions', 'gainage'], etapes: ['Échauffement 5 min', `Développé couché : ${c.series} × 8, ${RESERVE}`, `Rowing : ${c.series} × 10`, `Tractions ou tirage : ${c.series} × 8`, 'Gainage : 3 × 30 s'] }),

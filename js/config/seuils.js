@@ -20,7 +20,7 @@ export const STATS = [
   {
     id: 'detente', nom: 'Détente', unite: 'cm', decimales: 1, sens: 'haut',
     seuils: { D: 35, C: 45, B: 55, A: 65, S: 75 },
-    min: 5, max: 130, methodes: ['directe', 'tempsDeVol', 'ralenti'],
+    min: 5, max: 130, methodes: ['directe', 'toucher', 'tempsDeVol'], filme: true,
     aide: 'Hauteur de saut : différence entre ta main levée debout et le point touché en sautant.',
   },
   {
@@ -40,7 +40,7 @@ export const STATS = [
   {
     id: 'vitesse', nom: 'Vitesse', unite: 's', decimales: 2, sens: 'bas',
     seuils: { D: 5.5, C: 5, B: 4.6, A: 4.25, S: 3.95 },
-    min: 3, max: 15, methodes: ['directe'],
+    min: 3, max: 15, methodes: ['directe'], filme: true,
     aide: 'Sprint sur 28 m, départ arrêté : la longueur d’un terrain de basket officiel.',
   },
   {

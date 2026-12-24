@@ -31,6 +31,7 @@ export function ecranStat({ id, rafraichir }) {
           phraseCalcul(s) && h('p', { class: 'discret' }, phraseCalcul(s)),
           s.record !== null && h('p', { class: 'discret' }, `Record : ${afficherValeur(stat, s.record)}`))),
       h('p', { class: 'discret' }, stat.aide)),
+    stat.filme && h('a', { class: 'bouton', href: `#/test/${stat.id}` }, 'Faire le test avec la caméra'),
     s.historique.length > 1 && h('section', { class: 'carte' }, h('h2', {}, 'Ma progression'),
       courbe(s.historique.map(({ date, valeur }) => ({ date, valeur })).reverse(), stat.unite, stat.decimales),
       stat.sens === 'bas' && h('p', { class: 'discret' }, 'Plus la courbe descend, plus tu es rapide.')),
