@@ -9,7 +9,9 @@ import { cartePublication, avatar } from '../interface/publication.js';
 import { pluriel } from '../interface/textes.js';
 import * as carte from '../interface/carte.js';
 import { partagerTexte } from '../plateforme/fichiers.js';
+import { comptePartage, adresseConnexion } from '../plateforme/serveur.js';
 import { etat } from '../donnees/magasin.js';
+import { confidentialite } from './compte.js';
 import { reseau, amisPossibles, chercherServeur, rafraichirFil, suiteDuFil, amiParId, demanderAmi, accepterAmi, retirerAmi, bloquerAmi, debloquerAmi, publicationParId, lirePublication, modifierPublication } from '../donnees/amis.js';
 import { STATS, RANGS } from '../config/seuils.js';
 import { calculerProfil } from '../logique/profil.js';
@@ -22,8 +24,9 @@ function accueilCompte() {
   return [h('section', { class: 'carte vide' }, h('h2', {}, 'Partage avec tes amis'),
     h('p', {}, 'Publie tes sorties, tes séances et tes prises de pêche, avec des photos. Tes amis peuvent les aimer.'),
     h('p', { class: 'discret' }, 'Le compte est facultatif. Seuls les amis que tu acceptes voient ce que tu publies. Tes spots, tes notes et ton poids ne partent jamais.'),
-    reseau.inscriptions && h('a', { class: 'bouton', href: '#/compte/creer' }, 'Créer un compte'),
-    h('a', { class: `bouton${reseau.inscriptions ? ' secondaire' : ''}`, href: '#/compte/connexion' }, 'J’ai déjà un compte'))];
+    comptePartage() ? [h('a', { class: 'bouton', href: adresseConnexion() }, 'Se connecter'),
+      h('p', { class: 'discret' }, `Tu passes par ${new URL(reseau.adresseCompte).host} : un seul compte pour plusieurs sites. Cairn ne voit jamais ton mot de passe.`), confidentialite()] : [reseau.inscriptions && h('a', { class: 'bouton', href: '#/compte/creer' }, 'Créer un compte'),
+    h('a', { class: `bouton${reseau.inscriptions ? ' secondaire' : ''}`, href: '#/compte/connexion' }, 'J’ai déjà un compte')])];
 }
 function ajouterAmi() {
   const bouton = h('button', { class: 'bouton secondaire' }, 'Envoyer la demande');

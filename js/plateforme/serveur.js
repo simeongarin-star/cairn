@@ -1,5 +1,8 @@
 // Parle au serveur des comptes, s'il y en a un. Il est toujours à la même adresse que l'appli.
-export const comptesPossibles = () => document.documentElement.dataset.comptes === 'oui'; // écrit dans la page par serveur/
+// La page dit quels comptes existent (écrit par serveur/) : « oui » = pseudo et mot de passe, « partage » = un compte qui marche sur plusieurs sites.
+export const comptesPossibles = () => ['oui', 'partage'].includes(document.documentElement.dataset.comptes);
+export const comptePartage = () => document.documentElement.dataset.comptes === 'partage';
+export const adresseConnexion = () => `api/auth/login?retour=${encodeURIComponent(`${location.pathname}${location.search}#/amis`)}`; // on revient sur l'onglet Amis
 
 export class ErreurServeur extends Error {
   constructor(message, code = 0, champ = null) { super(message); this.name = 'ErreurServeur'; this.code = code; this.champ = champ; }
