@@ -1,5 +1,8 @@
 import { h } from './dom.js';
 const TRACES = {
+  partager: 'M12 15V3M8 6.5 12 3l4 3.5M8 10H5.5v11h13V10H16',
+  ajouter: 'M4 4h16v16H4zM12 8v8M8 12h8',
+  points: 'M12 5v.1M12 12v.1M12 19v.1',
   profil: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm-8 8a8 8 0 0 1 16 0',
   basket: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Zm0 0v18M3 12h18M5.6 5.6c3.6 3.6 3.6 9.2 0 12.8M18.4 5.6c-3.6 3.6-3.6 9.2 0 12.8',
   muscu: 'M7 6v12M17 6v12M4 9v6M20 9v6M7 12h10',

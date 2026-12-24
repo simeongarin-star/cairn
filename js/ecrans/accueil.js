@@ -7,16 +7,18 @@ import { etat } from '../donnees/magasin.js';
 import { RANGS, STATS_MIN_POUR_RANG_GLOBAL } from '../config/seuils.js';
 import { SPORTS } from '../config/sports.js';
 import { noterVisite } from '../plateforme/preferences.js';
+import { installee, surIphone } from '../plateforme/installation.js';
 import { amisPossibles } from '../donnees/amis.js';
 
 export function ecranBienvenue() {
+  const installerAvant = surIphone && !installee(); // sur iPhone, l'appli installée ne voit pas ce qui est noté dans Safari
   const scene = h('section', { class: 'scene' },
     h('div', { class: 'scene-horizon' }), decor(),
     h('div', { class: 'scene-texte' }, h('h2', {}, 'Pose ta première pierre'), h('p', {}, 'Suis tes séances, monte du rang\u00a0E au rang\u00a0S et trouve des trajets.')),
     h('div', { class: 'scene-actions' },
-      h('a', { class: 'bouton', href: '#/profil/modifier' }, 'Créer mon profil'),
+      installerAvant ? h('a', { class: 'bouton', href: '#/installer' }, 'Installer Cairn') : h('a', { class: 'bouton', href: '#/profil/modifier' }, 'Créer mon profil'),
       h('a', { class: 'lien', href: '#/reglages' }, 'J’ai déjà une sauvegarde'),
-      h('p', {}, 'Ton profil sert à calculer tes rangs. Il reste sur ton téléphone.')));
+      h('p', {}, installerAvant ? 'Installe l’appli avant de créer ton profil : elle ne voit pas ce que tu notes dans Safari.' : 'Ton profil sert à calculer tes rangs. Il reste sur ton téléphone.')));
   requestAnimationFrame(() => scene.isConnected && animerDecor(scene)); // une fois l'écran affiché
   return { titre: 'Cairn', sansOnglets: true, scene: true, contenu: scene };
 }

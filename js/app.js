@@ -18,6 +18,7 @@ import { ecranMuscu, ecranSeance, ecranExercice } from './ecrans/muscu.js';
 import { ecranModeles } from './ecrans/modeles.js';
 import { reprendreRepos } from './interface/repos.js';
 import { ecranReglages } from './ecrans/reglages.js';
+import { ecranInstaller } from './ecrans/installer.js';
 import { ecranSports, ecranSport } from './ecrans/sports.js';
 import { ecranCarte } from './ecrans/carte.js';
 import { ecranGps, fermerGps } from './ecrans/gps.js';
@@ -70,6 +71,7 @@ const ROUTES = [
   [/^#\/prevue\/([^/]+)$/, ecranSeancePrevue, 'planning'],
   [/^#\/guidee$/, ecranGuidee, 'planning'],
   [/^#\/reglages$/, ecranReglages, 'profil'],
+  [/^#\/installer$/, ecranInstaller, 'profil'],
   [/^#\/visite$/, ecranVisite, 'profil'],
   [/^#\/amis$/, ecranAmis, 'amis'],
   [/^#\/publication\/([^/]+)$/, ecranPublication, 'amis'],
@@ -79,7 +81,7 @@ const ROUTES = [
 ];
 const ONGLETS = [['profil', 'Profil'], ['sports', 'Sports'], ['carte', 'Carte'], ['planning', 'Planning'], ['journal', 'Journal']];
 const AMIS = ['amis', 'Amis']; // seulement si l'appli est sur un serveur avec des comptes
-const SANS_PROFIL = /^#\/(profil\/modifier|reglages)$/; // tout le reste attend que le profil existe
+const SANS_PROFIL = /^#\/(profil\/modifier|reglages|installer)$/; // tout le reste attend que le profil existe
 
 const lireId = (x) => { try { return x && decodeURIComponent(x); } catch { return ''; } }; // adresse abîmée : on revient au profil
 const aller = (adresse) => { location.hash = adresse; };
@@ -100,8 +102,8 @@ function afficher() {
 function montrer(vue, onglet) {
   document.body.classList.toggle('plein', Boolean(vue.plein));
   document.body.classList.toggle('en-scene', Boolean(vue.scene));
-  window.appliquerTheme?.(); // la barre du téléphone prend la couleur du haut de l'écran
   document.getElementById('onglets').hidden = Boolean(vue.sansOnglets) || !etat.profil;
+  window.appliquerTheme?.(); // la barre du téléphone prend la couleur du haut de l'écran
   document.title = vue.titre === 'Cairn' ? vue.titre : `${vue.titre} · Cairn`;
   document.getElementById('entete').replaceChildren(...[
     vue.retour && h('a', { class: 'rond', href: vue.retour, 'aria-label': 'Retour' }, icone('gauche')), h('h1', { tabindex: -1 }, vue.titre),
