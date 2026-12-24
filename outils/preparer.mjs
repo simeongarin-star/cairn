@@ -1,0 +1,29 @@
+// Met à jour la liste des fichiers hors ligne et la version dans app/sw.js.
+// La version est une empreinte du contenu : elle change dès qu'un fichier change.
+import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { pathToFileURL } from 'node:url';
+
+const APP = new URL('../app/', import.meta.url);
+export function calculer() {
+  const fichiers = readdirSync(APP, { recursive: true, withFileTypes: true })
+    .filter((f) => f.isFile())
+    .map((f) => pathToFileURL(`${f.parentPath}/${f.name}`).href.slice(APP.href.length))
+    .filter((f) => f !== 'sw.js').sort();
+  const empreinte = createHash('sha256');
+  for (const f of fichiers) {
+    const contenu = readFileSync(new URL(f, APP));
+    // Windows et Linux ne terminent pas les lignes pareil : on ignore cette différence.
+    empreinte.update(f).update(f.endsWith('.png') ? contenu : contenu.toString('utf8').replaceAll('\r\n', '\n'));
+  }
+  const actuel = readFileSync(new URL('sw.js', APP), 'utf8');
+  const nouveau = actuel
+    .replace(/^const VERSION = .*$/m, `const VERSION = '${empreinte.digest('hex').slice(0, 12)}';`)
+    .replace(/^const FICHIERS = .*$/m, `const FICHIERS = ${JSON.stringify(['./', ...fichiers])};`);
+  return { actuel, nouveau };
+}
+if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
+  const { actuel, nouveau } = calculer();
+  if (actuel !== nouveau) writeFileSync(new URL('sw.js', APP), nouveau);
+  console.log(actuel === nouveau ? 'sw.js était déjà à jour.' : 'sw.js mis à jour.');
+}

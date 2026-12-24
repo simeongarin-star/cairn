@@ -1,0 +1,76 @@
+import { h } from '../interface/dom.js';
+import { champ, saisieNombre, montrerErreurs, segments } from '../interface/champs.js';
+import { pastille } from '../interface/rang.js';
+import { essayer, message } from '../interface/message.js';
+import { etat, ajouterMesure, supprimerMesure, nouvelId } from '../donnees/magasin.js';
+import { calculerProfil, phraseManque, afficherValeur } from '../logique/profil.js';
+import { METHODES, mesurer } from '../logique/mesures.js';
+import { rang } from '../logique/rangs.js';
+import { jourLocal, jourValide } from '../logique/dates.js';
+import { lireNombre, nombre } from '../logique/nombres.js';
+import { dateCourte } from '../interface/textes.js';
+import { RANGS } from '../config/seuils.js';
+
+const methodeChoisie = {};
+
+export function ecranStat({ id, rafraichir }) {
+  const calcul = calculerProfil(etat, jourLocal());
+  const s = calcul.stats.find((x) => x.stat.id === id);
+  if (!s) return null;
+  const { stat } = s;
+  const limite = (r) => stat.sens === 'bas' ? `${nombre(stat.seuils[r], 2)} ou moins` : `${nombre(stat.seuils[r], 2)} et plus`;
+
+  return { titre: stat.nom, retour: '#/profil', contenu: [
+    h('section', { class: 'carte' },
+      h('div', { class: 'rang-global' }, pastille(s.rang, true),
+        h('div', { class: 'pousse' },
+          h('p', { class: 'fort' }, s.valeur === null ? 'Pas encore de valeur' : afficherValeur(stat, s.valeur)),
+          h('p', { class: 'discret' }, phraseManque(s, etat.profil?.poids)),
+          s.record !== null && h('p', { class: 'discret' }, `Record : ${afficherValeur(stat, s.record)}`))),
+      h('p', { class: 'discret' }, stat.aide)),
+    stat.methodes.length > 0 && formulaireMesure(stat, rafraichir),
+    h('section', { class: 'carte' }, h('h2', {}, `Seuils (${stat.unite})`),
+      h('table', {}, h('tbody', {}, [...RANGS].reverse().map((r) => h('tr', { class: r === s.rang ? 'actuel' : null },
+        h('th', { scope: 'row' }, r), h('td', {}, r === 'E' ? 'en dessous du rang D' : limite(r)), h('td', {}, r === s.rang ? 'ton rang' : '')))))),
+    s.historique.length > 0 && h('section', { class: 'carte' }, h('h2', {}, 'Mes mesures'),
+      h('ul', { class: 'liste' }, s.historique.map((m) => h('li', { class: 'ligne' },
+        pastille(rang(stat, m.valeur)),
+        h('span', { class: 'pousse' }, h('span', { class: 'fort' }, afficherValeur(stat, m.valeur)),
+          h('span', { class: 'discret bloc' }, [dateCourte(m.date), m.details && METHODES[m.methode]?.resume?.(m.details)].filter(Boolean).join(' · '))),
+        m.activite ? h('a', { class: 'lien', href: `#/activite/${encodeURIComponent(m.activite)}` }, 'Voir la séance') : h('button', { type: 'button', class: 'lien', 'aria-label': `Supprimer la mesure du ${dateCourte(m.date)}`, onclick: () => essayer(async () => {
+          const annuler = await supprimerMesure(m.id);
+          message('Mesure supprimée.', 'Annuler', annuler);
+        }) }, 'Supprimer'))))),
+  ] };
+}
+
+function formulaireMesure(stat, rafraichir) {
+  const methode = methodeChoisie[stat.id] ?? stat.methodes[0];
+  const champs = METHODES[methode].champs(stat);
+  const idMesure = nouvelId(); // préparé d'avance : un double appui n'enregistre pas deux fois
+  const formulaire = h('form', { class: 'carte', novalidate: true, onsubmit: async (e) => {
+    e.preventDefault();
+    const v = Object.fromEntries(new FormData(formulaire));
+    const details = Object.fromEntries(champs.map((c) => [c.id, lireNombre(v[c.id])]));
+    const resultat = mesurer(stat, methode, details, etat.profil ?? {});
+    const erreurs = {};
+    if (resultat.erreur) erreurs[champs.at(-1).id] = resultat.erreur;
+    if (!jourValide(v.date) || v.date > jourLocal()) erreurs.date = 'Choisis une date, au plus tard aujourd’hui.';
+    if (montrerErreurs(formulaire, erreurs)) return;
+    await essayer(async () => {
+      const avant = calculerProfil(etat, jourLocal());
+      await ajouterMesure({ id: idMesure, stat: stat.id, date: v.date, valeur: resultat.valeur, methode, details });
+      const apres = calculerProfil(etat, jourLocal());
+      const rangDe = (c) => c.stats.find((x) => x.stat.id === stat.id).rang;
+      message([rangDe(apres) !== rangDe(avant) ? `${stat.nom} : rang ${rangDe(apres)}` : 'Mesure enregistrée',
+        apres.xp > avant.xp && `+${apres.xp - avant.xp} XP`, apres.niveau > avant.niveau && `niveau ${apres.niveau}`].filter(Boolean).join(' · '));
+    });
+  } },
+    h('h2', {}, 'Ajouter une mesure'),
+    stat.methodes.length > 1 && segments('Méthode', stat.methodes.map((m) => [m, METHODES[m].nom]), methode, (m) => { methodeChoisie[stat.id] = m; rafraichir(); }),
+    METHODES[methode].aide && h('p', { class: 'discret' }, METHODES[methode].aide),
+    champs.map((c) => champ(c.nom, saisieNombre(null), { id: c.id })),
+    champ('Date', h('input', { type: 'date', value: jourLocal(), max: jourLocal() }), { id: 'date' }),
+    h('button', { class: 'bouton' }, 'Enregistrer'));
+  return formulaire;
+}

@@ -1,0 +1,148 @@
+import { h } from '../interface/dom.js';
+import { champ, choix, saisieNombre, montrerErreurs, segments } from '../interface/champs.js';
+import { icone } from '../interface/icones.js';
+import { essayer, message } from '../interface/message.js';
+import { dateLongue, jourCourt, nomPeriode, pluriel } from '../interface/textes.js';
+import { etat, enregistrerSeance, supprimerSeance, changerSeances, enregistrerProfil, nouvelId } from '../donnees/magasin.js';
+import { OBJECTIFS, REGLES, ECHAUFFEMENT } from '../config/programme.js';
+import { SPORTS } from '../config/sports.js';
+import { creerProgramme, erreurProgramme, erreurCreneau, estFaite, numeroJour } from '../logique/programme.js';
+import { periode, debutSemaine, jourLocal, ajouterJours, jourValide } from '../logique/dates.js';
+import { lireNombre, duree } from '../logique/nombres.js';
+import { nouvelleSeance } from './fin-seance.js';
+import { preparerSortie } from './gps.js';
+
+const JOURS = ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi', 'Dimanche'];
+const vue = { decalage: 0 };
+const assistant = { objectif: 'detente', jours: [], semaines: 8, lieu: 'salle', douleur: false, debut: null };
+const emploi = () => etat.profil?.emploi ?? [];
+const vacances = () => etat.profil?.vacances ?? []; // lundis des semaines sans cours
+const basculer = (lundi) => essayer(() => enregistrerProfil({ vacances: vacances().includes(lundi) ? vacances().filter((x) => x !== lundi) : [...vacances(), lundi].sort() }));
+const hh = (t) => t.replace(/^0/, '').replace(':', ' h ').replace(/ 00$/, '');
+const parHeure = (a, b) => (a.heure ?? a.debut ?? '99').localeCompare(b.heure ?? b.debut ?? '99');
+
+export function ecranPlanning({ rafraichir }) {
+  const aujourdhui = jourLocal(), p = periode('semaine', aujourdhui, vue.decalage);
+  const changer = (d) => { vue.decalage = d; rafraichir(); };
+  const libre = vacances().includes(p.debut);
+  const semaine = etat.seances.filter((s) => s.date >= p.debut && s.date <= p.fin), faites = semaine.filter((s) => estFaite(s, etat.activites)).length;
+  return { titre: 'Planning', contenu: [
+    h('div', { class: 'deux-boutons' }, h('a', { class: 'bouton', href: '#/planning/programme' }, 'Créer un programme'), h('a', { class: 'bouton secondaire', href: '#/prevue/nouvelle' }, 'Ajouter')),
+    h('section', { class: 'carte' },
+      h('div', { class: 'periode' },
+        h('button', { type: 'button', id: 'semaine-avant', class: 'rond', 'aria-label': 'Semaine précédente', onclick: () => changer(vue.decalage - 1) }, icone('gauche')),
+        h('h2', { 'aria-live': 'polite' }, nomPeriode('semaine', p)),
+        h('button', { type: 'button', id: 'semaine-apres', class: 'rond', 'aria-label': 'Semaine suivante', onclick: () => changer(vue.decalage + 1) }, icone('droite'))),
+      h('p', { class: 'discret' }, semaine.length ? `${pluriel(faites, 'séance')} ${faites > 1 ? 'faites' : 'faite'} sur ${semaine.length}${semaine.some((s) => s.allegee) ? ' · semaine légère, c’est voulu' : ''}` : 'Rien de prévu cette semaine.'),
+      etat.profil && emploi().length > 0 && h('button', { type: 'button', id: 'vacances', class: 'bascule', role: 'switch', 'aria-checked': String(libre), onclick: () => basculer(p.debut) }, h('span', {}, 'Semaine de vacances'), h('span', { class: 'fort' }, libre ? 'Oui' : 'Non')),
+      h('div', {}, JOURS.map((_, i) => {
+        const date = ajouterJours(p.debut, i);
+        const lignes = [...emploi().filter((c) => c.jour === i && !(libre && c.type === 'cours')).map((c) => ({ ...c, cours: true })), ...semaine.filter((s) => s.date === date)].sort(parHeure);
+        return h('div', { class: `jour-prevu${date === aujourdhui ? ' aujourdhui' : ''}` }, h('h3', {}, `${dateLongue(date)}${date === aujourdhui ? ', aujourd’hui' : ''}`),
+          !lignes.length && h('p', { class: 'discret' }, 'Repos'),
+          lignes.map((s) => (s.cours ? h('p', { class: 'discret' }, `${hh(s.debut)} – ${hh(s.fin)} · ${s.nom}`)
+            : h('a', { class: 'seance-prevue', href: `#/prevue/${encodeURIComponent(s.id)}` }, h('span', { class: 'rang sport' }, icone(s.sport)),
+              h('span', { class: 'pousse' }, h('span', { class: 'fort bloc' }, s.titre), h('span', { class: 'discret' }, [s.heure && hh(s.heure), duree(s.duree)].filter(Boolean).join(' · '))),
+              estFaite(s, etat.activites) ? h('span', { class: 'fait' }, 'Fait') : icone('droite')))));
+      }))),
+    h('a', { class: 'bouton secondaire', href: '#/planning/emploi' }, 'Mon emploi du temps')] };
+}
+
+export function ecranProgramme({ aller, rafraichir }) {
+  const a = assistant;
+  a.debut ??= jourLocal();
+  const choisir = (x) => { Object.assign(a, x); rafraichir(); };
+  const erreur = erreurProgramme(a, jourLocal()), p = erreur ? null : creerProgramme({ ...a, vacances: vacances() }, emploi());
+  const futures = etat.seances.filter((s) => s.programme && s.date >= jourLocal() && !estFaite(s, etat.activites));
+  const semaineType = p?.seances.filter((s) => s.semaine === 3) ?? [];
+  return { titre: 'Mon programme', retour: '#/planning', contenu: [
+    h('section', { class: 'carte' },
+      h('h2', {}, 'Ton objectif'), segments('Objectif', OBJECTIFS.map((o) => [o.id, o.nom]), a.objectif, (objectif) => choisir({ objectif })),
+      h('h2', {}, 'Tes jours libres'),
+      h('div', { class: 'jours-choix', role: 'group', 'aria-label': 'Jours libres' }, JOURS.map((nom, i) => h('button', { type: 'button', id: `jour-${i}`, 'aria-label': nom, 'aria-pressed': String(a.jours.includes(i)),
+        onclick: () => choisir({ jours: a.jours.includes(i) ? a.jours.filter((x) => x !== i) : [...a.jours, i] }) }, nom[0]))),
+      h('h2', {}, 'Durée'), segments('Durée', REGLES.semaines.map((n) => [n, `${n} semaines`]), a.semaines, (semaines) => choisir({ semaines })),
+      h('h2', {}, 'Matériel'), segments('Matériel', [['salle', 'Salle de muscu'], ['maison', 'À la maison']], a.lieu, (lieu) => choisir({ lieu })),
+      emploi().length > 0 && [h('h2', {}, 'Tes semaines de vacances'), h('div', { class: 'jours-choix quatre', role: 'group', 'aria-label': 'Semaines de vacances' }, Array.from({ length: a.semaines }, (_, i) => ajouterJours(debutSemaine(a.debut), 7 * i)).map((l) =>
+        h('button', { type: 'button', id: `vac-${l}`, 'aria-pressed': String(vacances().includes(l)), 'aria-label': `Semaine du ${dateLongue(l)}`, onclick: () => basculer(l) }, jourCourt(l)))),
+      h('p', { class: 'discret' }, 'Ces semaines-là, tes séances passent en journée.')],
+      h('h2', {}, 'As-tu mal à un genou, un tendon ou au dos ?'), segments('Douleur', [[false, 'Non'], [true, 'Oui']], a.douleur, (douleur) => choisir({ douleur })),
+      champ('Je commence le', h('input', { type: 'date', value: a.debut, min: jourLocal(), onchange: (e) => { if (jourValide(e.target.value)) choisir({ debut: e.target.value }); } }), { id: 'debut-programme' })),
+    a.douleur && h('section', { class: 'carte avis' }, h('p', { class: 'fort' }, 'Parles-en à un parent et à un médecin ou un kiné.'), h('p', {}, 'En attendant, le programme enlève les sauts, la course et les jambes chargées.')),
+    erreur ? h('p', { class: 'discret', role: 'status' }, erreur) : h('section', { class: 'carte' }, h('h2', {}, 'Ta semaine type'),
+      h('ul', { class: 'liste' }, semaineType.map((s) => h('li', { class: 'ligne' }, h('span', { class: 'rang sport' }, icone(s.sport)),
+        h('span', { class: 'pousse' }, h('span', { class: 'fort bloc' }, `${JOURS[numeroJour(s.date)]} : ${s.titre}`), h('span', { class: 'discret' }, [s.heure ? hh(s.heure) : 'heure à choisir', duree(s.duree)].join(' · ')))))),
+      p.sansPlace.length > 0 && h('p', { class: 'discret' }, `Pas de créneau libre trouvé : ${p.sansPlace.map((j) => JOURS[j].toLowerCase()).join(', ')}. Choisis l’heure toi-même.`),
+      h('p', { class: 'discret' }, 'Les 2 premières semaines sont légères, puis une semaine sur 4.'),
+      a.objectif === 'detente' && !a.douleur && h('p', { class: 'discret' }, 'À quoi t’attendre : dans les études, environ 2 à 5 cm de détente en plus après 8 semaines ou plus. Méfie-toi des promesses de +30 cm.'),
+      !a.douleur && a.lieu === 'salle' && h('p', { class: 'discret' }, 'Fais vérifier tes gestes au squat et au soulevé par un adulte formé. Pas de maximum à tester.'),
+      h('p', { class: 'discret' }, 'Si une douleur apparaît, arrête la séance et relance l’assistant.'),
+      h('button', { type: 'button', class: 'bouton', id: 'poser-programme', onclick: () => essayer(async () => {
+        const annuler = await changerSeances(futures, p.seances);
+        vue.decalage = 0; aller('#/planning');
+        message(`${pluriel(p.seances.length, 'séance')} au planning.`, 'Annuler', annuler, 12);
+      }) }, futures.length ? 'Remplacer mon programme' : 'Mettre au planning')),
+    futures.length > 0 && h('button', { type: 'button', class: 'bouton danger', onclick: () => essayer(async () => {
+      const annuler = await changerSeances(futures, []);
+      aller('#/planning'); message('Programme retiré du planning.', 'Annuler', annuler, 12);
+    }) }, 'Retirer mon programme actuel')] };
+}
+
+export function ecranEmploi() {
+  const formulaire = h('form', { class: 'carte', novalidate: true, onsubmit: async (e) => {
+    e.preventDefault();
+    const v = Object.fromEntries(new FormData(formulaire)), c = { nom: v['c-nom'], debut: v['c-debut'], fin: v['c-fin'] };
+    if (montrerErreurs(formulaire, erreurCreneau(c))) return;
+    await essayer(() => enregistrerProfil({ emploi: [...emploi(), { ...c, nom: c.nom.trim(), id: nouvelId(), jour: Number(v['c-jour']), type: v['c-type'] }] }));
+    message('Créneau ajouté.');
+  } }, h('h2', {}, 'Ajouter un créneau'),
+    champ('Type', choix([['cours', 'Cours'], ['club', 'Entraînement en club'], ['autre', 'Autre']], 'cours'), { id: 'c-type' }),
+    champ('Nom', h('input', { type: 'text', maxlength: 40, autocomplete: 'off', value: 'Cours' }), { id: 'c-nom' }),
+    champ('Jour', choix(JOURS.map((j, i) => [i, j]), 0), { id: 'c-jour' }),
+    h('div', { class: 'deux' }, champ('Début', h('input', { type: 'time', value: '08:00' }), { id: 'c-debut' }), champ('Fin', h('input', { type: 'time', value: '17:00' }), { id: 'c-fin' })),
+    h('button', { class: 'bouton' }, 'Ajouter'));
+  return { titre: 'Emploi du temps', retour: '#/planning', contenu: [
+    !etat.profil && h('p', { class: 'discret' }, 'Crée d’abord ton profil pour enregistrer ton emploi du temps.'),
+    emploi().length > 0 && h('section', { class: 'carte' }, JOURS.map((nom, i) => { const l = emploi().filter((c) => c.jour === i).sort(parHeure); return l.length > 0 && h('div', {}, h('h3', {}, nom),
+      h('ul', { class: 'liste' }, l.map((c) => h('li', { class: 'ligne' }, h('span', { class: 'pousse' }, h('span', { class: 'fort bloc' }, c.nom), h('span', { class: 'discret' }, `${hh(c.debut)} – ${hh(c.fin)}`)),
+        h('button', { type: 'button', class: 'lien', 'aria-label': `Supprimer ${c.nom}, ${nom}`, onclick: () => essayer(async () => { const avant = emploi(); await enregistrerProfil({ emploi: avant.filter((x) => x.id !== c.id) }); message('Créneau supprimé.', 'Annuler', () => enregistrerProfil({ emploi: avant })); }) }, 'Supprimer'))))); })),
+    etat.profil && formulaire,
+    h('p', { class: 'discret' }, 'L’assistant place tes séances autour de ces créneaux et évite les gros sauts les jours de club.')] };
+}
+
+export function ecranSeancePrevue({ id, aller }) {
+  const nouvelle = id === 'nouvelle', s = nouvelle ? { sport: 'basket', date: jourLocal(), duree: 60, titre: '' } : etat.seances.find((x) => x.id === id);
+  if (!s) return null;
+  const idFinal = s.id ?? nouvelId(), faite = !nouvelle && estFaite(s, etat.activites);
+  const commencer = () => essayer(async () => {
+    if (s.sport === 'muscu') {
+      if (!etat.brouillons.muscu) await nouvelleSeance('muscu', { exercices: (s.exercices ?? []).map((exo) => ({ exo, series: [] })), actif: s.exercices?.length ? 0 : -1 });
+      aller('#/seance');
+    } else if (['course', 'velo', 'rando', 'marche'].includes(s.sport)) { preparerSortie(s.sport); aller('#/gps'); } else aller(s.sport === 'basket' ? '#/basket' : s.sport === 'peche' ? '#/peche' : '#/sport/autre');
+  });
+  const formulaire = h('form', { class: 'carte', novalidate: true, onsubmit: async (e) => {
+    e.preventDefault();
+    const v = Object.fromEntries(new FormData(formulaire)), d = lireNombre(v['p-duree']), sport = v['p-sport'];
+    if (montrerErreurs(formulaire, { ...(!jourValide(v['p-date']) && { 'p-date': 'Choisis une date.' }), ...(!(d >= 5 && d <= 600) && { 'p-duree': 'Entre 5 et 600 minutes.' }) })) return;
+    await essayer(async () => {
+      const { heure: _, ...base } = s;
+      await enregistrerSeance({ ...base, id: idFinal, sport, titre: v['p-titre'].trim() || SPORTS.find((x) => x.id === sport).nom, date: v['p-date'], duree: d, ...(v['p-heure'] && { heure: v['p-heure'] }) });
+      aller('#/planning'); message(nouvelle ? 'Séance ajoutée au planning.' : 'Séance modifiée.');
+    });
+  } }, h('h2', {}, nouvelle ? 'Nouvelle séance' : 'Déplacer ou modifier'),
+    champ('Sport', choix(SPORTS.map((x) => [x.id, x.nom]), s.sport), { id: 'p-sport' }),
+    champ('Nom', h('input', { type: 'text', maxlength: 60, autocomplete: 'off', value: s.titre }), { id: 'p-titre', aide: 'Facultatif' }),
+    h('div', { class: 'deux' }, champ('Date', h('input', { type: 'date', value: s.date }), { id: 'p-date' }), champ('Heure', h('input', { type: 'time', value: s.heure ?? '' }), { id: 'p-heure', aide: 'Facultatif' })),
+    champ('Durée (min)', saisieNombre(s.duree, { inputmode: 'numeric' }), { id: 'p-duree' }),
+    h('button', { class: `bouton${nouvelle ? '' : ' secondaire'}` }, nouvelle ? 'Mettre au planning' : 'Enregistrer'),
+    !nouvelle && h('button', { type: 'button', class: 'bouton danger', onclick: () => essayer(async () => { const annuler = await supprimerSeance(s.id); aller('#/planning'); message('Séance supprimée.', 'Annuler', annuler); }) }, 'Supprimer'));
+  return { titre: nouvelle ? 'Ajouter une séance' : s.titre, retour: '#/planning', contenu: [
+    !nouvelle && h('section', { class: 'carte' }, h('p', { class: 'fort' }, [dateLongue(s.date), s.heure && hh(s.heure), duree(s.duree)].filter(Boolean).join(' · ')),
+      s.allegee && h('p', { class: 'discret' }, 'Semaine légère : fais-en moins, c’est voulu.'),
+      s.etapes?.length > 0 && h('ol', { class: 'etapes' }, s.etapes.map((t) => h('li', {}, t))),
+      s.etapes?.includes(ECHAUFFEMENT) && h('p', { class: 'discret' }, 'Exemple d’échauffement en vidéo : ', h('a', { class: 'lien-texte', href: 'https://ucalgary.ca/shred-injuries/all-sports/basketball', target: '_blank', rel: 'noopener' }, 'SHRED Basketball'), ' (université de Calgary, en anglais).'),
+      faite ? h('p', { class: 'fait' }, 'Séance faite') : [h('button', { type: 'button', class: 'bouton', onclick: commencer }, s.sport === 'muscu' && etat.brouillons.muscu ? 'Reprendre ma séance en cours' : 'Commencer'),
+        h('button', { type: 'button', class: 'bouton secondaire', onclick: () => essayer(() => enregistrerSeance({ ...s, fait: true })) }, 'Marquer comme faite')],
+      s.fait && h('button', { type: 'button', class: 'lien', onclick: () => essayer(() => enregistrerSeance({ ...s, fait: false })) }, 'Pas faite finalement')),
+    formulaire] };
+}

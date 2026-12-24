@@ -1,0 +1,94 @@
+# Cairn
+
+Appli de sport personnelle et gratuite, avec des rangs de E à S. Sans compte, sans serveur, sans publicité.
+
+## Lancer l'appli sur le PC
+
+Il faut seulement [Node.js](https://nodejs.org), rien d'autre à installer.
+
+```
+npm start
+```
+
+Puis ouvrir http://localhost:8123.
+
+| Commande | À quoi ça sert |
+|---|---|
+| `npm start` | lance l'appli sur le PC |
+| `npm test` | vérifie les calculs, les couleurs et le mode hors ligne |
+| `npm run preparer` | à lancer après chaque modification : met à jour la version hors ligne |
+
+## Où changer quoi
+
+| Je veux changer… | Fichier |
+|---|---|
+| les seuils des rangs et l'XP | `app/js/config/seuils.js` |
+| la liste des sports | `app/js/config/sports.js` |
+| les exercices de muscu et les temps de repos | `app/js/config/exercices.js` |
+| les athlètes modèles et leurs chiffres | `app/js/config/athletes.js` |
+| les fonds de carte et les sports à trajet | `app/js/config/cartes.js` |
+| les séances de l'assistant de programme | `app/js/config/programme.js` |
+| les espèces de poissons | `app/js/config/peche.js` |
+| les couleurs (dont celles des rangs), polices, espacements, arrondis | `app/style/variables.css` |
+
+## Les choix techniques, simplement
+
+- **PWA** : un site web qui s'installe comme une appli. Pas de magasin d'applis, pas de frais.
+- **JavaScript sans framework** (ni React, ni Vue) : ce qui est écrit est exactement ce qui tourne. Rien à compiler, rien à mettre à jour.
+- **IndexedDB** : une base de données intégrée au navigateur. Tout reste sur le téléphone.
+- **Service worker** (`sw.js`) : garde une copie de l'appli pour l'ouvrir sans réseau.
+- **Logique séparée des écrans** : les calculs de `js/logique/` ne connaissent pas l'affichage. On peut les tester seuls et changer tout le look sans les toucher.
+- **`js/plateforme/`** : regroupe ce qui dépend du téléphone (fichiers, stockage, GPS, voix, réseau). Pour Capacitor, c'est la partie à adapter ; le dossier web à lui donner est `app`.
+
+## Les calculs
+
+- **Force** : max estimé avec la formule d'Epley, `charge × (1 + répétitions ÷ 30)`, divisé par le poids.
+- **Endurance** : la VMA. Avec un demi-Cooper, `distance en 6 min ÷ 100`.
+- **Détente par temps de vol** : `h = 9,81 × t² ÷ 8`, avec `t` en secondes et `h` en mètres.
+- **Shoot et force automatiques** : une séance d'au moins 20 tirs, ou une série de 3 à 12 répétitions au développé couché, met la stat à jour. Supprimer la séance retire aussi la mesure.
+- **Zones de tir** : dimensions officielles FIBA (`app/js/logique/basket.js`).
+- **Régularité** : nombre de jours actifs sur les 28 derniers jours, divisé par 4.
+- **Rang global** : moyenne des positions sur l'échelle E → S, à partir de 3 stats.
+- **Valeur d'une stat** : la mesure la plus récente. Le record est affiché à part.
+
+## Vie privée
+
+Aucune donnée personnelle n'est écrite dans le code. Le profil, le journal et les spots de pêche ne quittent jamais le téléphone. Le `.gitignore` bloque les sauvegardes et les fichiers GPX. Ne mets jamais une sauvegarde dans le dépôt : elle contient ton profil, tes activités, tes tracés GPS et tes spots.
+
+## Carte, GPS et trajets
+
+- **Leaflet** (`app/vendor/leaflet`) dessine la carte. C'est la seule bibliothèque extérieure ; elle est copiée dans l'appli.
+- **Une seule carte** passe d'un écran à l'autre (`js/interface/carte.js`).
+- **GPS** (`js/donnees/enregistreur.js`) : chaque position est enregistrée tout de suite. Si l'appli se ferme, la sortie reprend à la réouverture. Écran verrouillé, le navigateur coupe le GPS : c'est la limite d'une PWA, que Capacitor enlèverait.
+- **Filtres** (`js/logique/gps.js`) : une position à plus de 30 m près, un saut impossible ou un tremblement à l'arrêt sont ignorés.
+- **Boucles** : BRouter demande un rayon, pas une longueur. L'appli essaie, corrige, puis retire les culs-de-sac.
+- **Temps estimé** : la médiane des 10 dernières sorties. 100 m de montée comptent comme 2 km à vélo et 1 km à pied.
+
+## Services extérieurs, vérifiés le 24 décembre 2026
+
+Tous gratuits et sans clé. Ils sont dans `app/js/config/cartes.js` et `app/js/plateforme/reseau.js`.
+
+| Service | Sert à | Ce qu'il reçoit |
+|---|---|---|
+| OpenStreetMap, OpenTopoMap, IGN | fonds de carte et satellite | la zone affichée |
+| Waymarked Trails | circuits balisés | la zone affichée |
+| IGN Géoplateforme | recherche de lieux (France) | le texte cherché |
+| BRouter | trajets et boucles | le départ, l'arrivée |
+| Open-Meteo | météo de pêche | une position arrondie à 10 km |
+
+BRouter et Waymarked Trails sont tenus par des bénévoles, sans limite d'usage publiée : l'appli envoie une demande à la fois et garde les réponses en mémoire. Les cartes ne sont pas téléchargées pour le hors-ligne : OpenStreetMap l'interdit.
+
+## L'assistant de programme
+
+Des règles écrites dans `app/js/config/programme.js`, sans intelligence artificielle ni service payant : 48 h entre deux séances de sauts, un jour de repos au moins, une semaine légère sur 4, pas de sauts en contrebas avant la semaine 7, aucun saut en cas de douleur.
+
+## Sécurité
+
+Audit du 24 décembre 2026, avant la mise en ligne.
+
+- La page n'exécute que ses propres scripts et ne parle qu'aux services du tableau ci-dessus (ligne `Content-Security-Policy` de `app/index.html`).
+- Leaflet 1.9.4 lit le texte des étiquettes comme du HTML (CVE-2025-69993, pas encore de version stable corrigée). L'appli lui donne donc un élément, jamais du texte brut.
+- Les fichiers importés sont limités en taille et vérifiés avant d'être enregistrés.
+- `.gitignore` refuse tout, sauf une courte liste : rien de personnel ne part dans le dépôt par erreur.
+- Tous les sites `github.io` d'un même compte partagent leur mémoire. N'y publie pas le code de quelqu'un d'autre.
+- Chaque faille corrigée a son test dans `tests/securite.test.js`.

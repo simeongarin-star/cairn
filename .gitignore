@@ -1,0 +1,17 @@
+# On refuse tout, puis on choisit ce qui a le droit d'être public.
+/*
+!/.gitignore
+!/.github/
+!/README.md
+!/package.json
+!/app/
+!/outils/
+!/tests/
+# Données personnelles et secrets : jamais dans le dépôt, même dans ces dossiers
+*sauvegarde*.json
+*.gpx
+*.fit
+*.tcx
+.env*
+*.pem
+*.key

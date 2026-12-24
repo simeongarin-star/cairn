@@ -1,0 +1,169 @@
+// Enregistrement d'une sortie et navigation.
+import { h } from '../interface/dom.js';
+import { segments } from '../interface/champs.js';
+import { icone } from '../interface/icones.js';
+import { essayer, message } from '../interface/message.js';
+import { altitude } from '../interface/altitude.js';
+import * as carte from '../interface/carte.js';
+import { etat } from '../donnees/magasin.js';
+import * as gps from '../donnees/enregistreur.js';
+import { SPORTS_TRAJET, PROFILS } from '../config/cartes.js';
+import { sportParId } from '../config/sports.js';
+import { resumer, vitesseActuelle, enSegments } from '../logique/gps.js';
+import { preparer, situer, metresLisibles } from '../logique/navigation.js';
+import { texteIndication, angleIndication, raccorder, vitessePerso } from '../logique/trajets.js';
+import { distance } from '../logique/geo.js';
+import { nombre, duree } from '../logique/nombres.js';
+import { itineraire } from '../plateforme/reseau.js';
+import { dire, seTaire } from '../plateforme/voix.js';
+import { voixActive, activerVoix } from '../plateforme/preferences.js';
+import { formulaireFin } from './fin-seance.js';
+
+const projet = { sport: 'velo', trajet: null };
+export function preparerSortie(sport, trajet = null) { Object.assign(projet, { sport, trajet }); }
+
+let ecran = null; // les morceaux de l'écran à mettre à jour, ou null si l'écran est fermé
+let suivre = true, nav = null, situation = null;
+
+const chrono = (ms) => { const s = Math.floor(ms / 1000), m = Math.floor(s / 60) % 60, hh = Math.floor(s / 3600); return `${hh ? `${hh}:${String(m).padStart(2, '0')}` : m}:${String(s % 60).padStart(2, '0')}`; };
+
+// Appelé à chaque nouvelle position, même si un autre écran est ouvert.
+gps.ecouter(() => {
+  const b = etat.brouillons.gps, p = gps.direct.derniere;
+  if (b?.trajet && b.repriseLe && p) guider(b, p);
+  dessiner();
+});
+setInterval(() => { if (ecran) ecrireChiffres(); }, 1000);
+
+function guider(b, p) {
+  if (nav?.trajet !== b.trajet) nav = { trajet: b.trajet, prep: preparer(b.trajet), i: 0, rejoint: false, dit: new Set(), alerte: 0, fini: false };
+  if (p.precision > 60) return;
+  const s = situation = situer(nav.prep, [p.lat, p.lon], nav.i, p.precision);
+  nav.i = s.i;
+  if (!s.hors && !nav.rejoint) { nav.rejoint = true; dire('C’est parti.'); }
+  if (nav.fini) return;
+  if (s.arrive) { nav.fini = true; dire('Tu es arrivé.'); return; }
+  if (s.hors && nav.rejoint && Date.now() - nav.alerte > 45000) { nav.alerte = Date.now(); dire('Tu t’éloignes du trajet.'); }
+  if (!s.hors && s.prochaine && s.prochaine.code !== 1) {
+    const [loin, pres] = b.sport === 'velo' ? [150, 40] : [60, 15];
+    const cle = `${s.prochaine.i}`;
+    if (s.prochaine.dans <= pres && !nav.dit.has(`${cle}p`)) { nav.dit.add(`${cle}p`).add(cle); dire(texteIndication(s.prochaine)); }
+    else if (s.prochaine.dans <= loin && !nav.dit.has(cle)) { nav.dit.add(cle); dire(`Dans ${metresLisibles(s.prochaine.dans).replace(' m', ' mètres')}, ${texteIndication(s.prochaine).toLowerCase()}`); }
+  }
+}
+
+function ecrireChiffres() {
+  const b = etat.brouillons.gps;
+  if (!ecran || !b) return;
+  const r = resumer(gps.direct.points), ms = gps.tempsActif(b);
+  const v = { temps: chrono(ms), distance: `${nombre(r.distance / 1000, 2)} km`, vitesse: b.repriseLe ? `${nombre(vitesseActuelle(gps.direct.points, Date.now()), 1)} km/h` : '–',
+    moyenne: ms > 10000 ? `${nombre(r.distance / 1000 / (ms / 3600000), 1)} km/h` : '–', max: `${nombre(r.vitesseMax, 1)} km/h`, montee: `${nombre(r.denivele)} m` };
+  for (const [cle, texte] of Object.entries(v)) ecran.chiffres[cle].textContent = texte;
+  const p = gps.direct.derniere;
+  ecran.signal.textContent = gps.direct.erreur ?? (!p ? 'Recherche du GPS… Va dehors pour un meilleur signal.' : p.precision > 30 ? `Signal faible (à ${Math.round(p.precision)} m près) : j’attends une position plus sûre.` : !b.repriseLe ? 'En pause' : `GPS à ${Math.max(1, Math.round(p.precision))} m près`);
+  ecran.signal.classList.toggle('erreur', Boolean(gps.direct.erreur));
+}
+
+function dessiner() {
+  if (!ecran) return;
+  const b = etat.brouillons.gps, p = gps.direct.derniere;
+  ecrireChiffres();
+  if (!b) return;
+  carte.maPosition(p);
+  carte.effacer('direct');
+  const segs = enSegments(gps.direct.points).filter((s) => s.length > 1).map((s) => s.map((x) => [x.lat, x.lon]));
+  if (segs.length) carte.tracer('direct', segs, { classe: 'direct' });
+  if (p && suivre) carte.centrer([p.lat, p.lon], ecran.premier ? 16 : null);
+  if (p) ecran.premier = false;
+  if (b.trajet) ecrireGuide(b, p);
+}
+
+function ecrireGuide(b, p) {
+  const zone = ecran.guide, s = situation;
+  if (!p || !s || nav?.trajet !== b.trajet) { zone.replaceChildren(h('p', {}, 'J’attends ta position pour te guider.')); return; }
+  const kmh = vitessePerso(etat.activites, b.sport).vitesse;
+  const reste = `Reste ${nombre(s.reste / 1000, 1)} km, environ ${duree(Math.max(1, (s.reste / 1000 / kmh) * 60))}`;
+  if (nav.fini) zone.replaceChildren(h('p', { class: 'fort' }, 'Tu es arrivé.'));
+  else if (s.hors) {
+    zone.replaceChildren(h('div', { class: 'pousse' }, h('p', { class: 'fort' }, nav.rejoint ? 'Tu n’es plus sur le trajet' : `Le trajet est à ${metresLisibles(s.ecart)}`), h('p', {}, reste)),
+      h('button', { type: 'button', class: 'bouton', onclick: () => recalculer(b, p) }, nav.rejoint ? 'Recalculer' : 'M’y guider'));
+  } else {
+    const x = s.prochaine, fleche = h('span', { class: 'fleche' }, icone('fleche'));
+    if (x) fleche.style.transform = `rotate(${angleIndication(x)}deg)`;
+    zone.replaceChildren(fleche, h('div', { class: 'pousse' }, h('p', { class: 'fort' }, x ? `${metresLisibles(x.dans)} : ${texteIndication(x).toLowerCase()}` : 'Suis le tracé jusqu’au bout'), h('p', {}, reste)));
+  }
+}
+let calcul = false;
+async function recalculer(b, p) {
+  if (calcul) return;
+  calcul = true;
+  message('Je calcule le chemin pour rejoindre le trajet…');
+  try {
+    const pts = b.trajet.points, ici = [p.lat, p.lon];
+    let i = nav.i;
+    for (let k = nav.i; k < pts.length; k++) if (distance(pts[k], ici) < distance(pts[i], ici)) i = k;
+    const detour = await itineraire([ici, pts[i]], PROFILS[b.sport]?.[0][0] ?? 'trekking');
+    await gps.changerTrajet(raccorder(detour, b.trajet, i));
+    nav = null; situation = null;
+    guider(etat.brouillons.gps, gps.direct.derniere);
+    poserTrajet(etat.brouillons.gps.trajet); dessiner();
+    message('Nouveau chemin prêt.');
+  } catch (e) { message(e.message); }
+  calcul = false;
+}
+function poserTrajet(t) {
+  carte.effacer('trajet');
+  carte.tracer('trajet', [t.points], { classe: 'choisi' });
+  carte.repere('trajet', t.points.at(-1), { classe: 'arrivee', titre: 'Arrivée' });
+}
+
+export function fermerGps() { ecran = null; }
+
+export function ecranGps({ aller, rafraichir }) {
+  ecran = null;
+  const b = etat.brouillons.gps;
+  if (b?.fini) return bilanSortie(b, aller);
+  const zone = carte.plan({ auGlisse: () => { suivre = false; } }, h('div', { class: 'carte-boutons bas' }, h('button', { type: 'button', class: 'rond', id: 'recentrer', 'aria-label': 'Recentrer sur moi', onclick: () => { suivre = true; dessiner(); } }, icone('position'))));
+  if (!b) {
+    const t = projet.trajet;
+    if (t) { poserTrajet(t); carte.cadrer(t.points, `sortie|${t.nom}|${t.points.length}`); }
+    return { titre: 'Sortie', plein: true, sansOnglets: true, contenu: [zone, h('section', { class: 'panneau' },
+      h('div', { class: 'panneau-titre' }, h('a', { class: 'rond', href: t ? '#/carte/resultat' : '#/carte', 'aria-label': 'Retour' }, icone('gauche')), h('h2', {}, t ? t.nom : 'Nouvelle sortie')),
+      segments('Sport', SPORTS_TRAJET.map((s) => [s.id, s.nom]), projet.sport, (sport) => { projet.sport = sport; rafraichir(); }),
+      h('p', { class: 'avertissement' }, 'Garde l’appli ouverte et l’écran allumé pendant la sortie. Si tu verrouilles le téléphone, le GPS s’arrête.'),
+      h('button', { type: 'button', class: 'bouton haut', id: 'demarrer', onclick: () => essayer(async () => { suivre = true; nav = null; situation = null; await gps.demarrer(projet.sport, t); if (t) dire('J’attends ta position.'); }) }, 'Démarrer'),
+      t && h('button', { type: 'button', class: 'lien', onclick: () => { projet.trajet = null; rafraichir(); } }, 'Partir sans trajet'))] };
+  }
+  const chiffres = Object.fromEntries(['temps', 'distance', 'vitesse', 'moyenne', 'max', 'montee'].map((c) => [c, h('dd', {}, '–')]));
+  const guide = h('div', { class: 'guide' }), signal = h('p', { class: 'discret', role: 'status' });
+  ecran = { chiffres, guide, signal, premier: true };
+  if (b.trajet) poserTrajet(b.trajet);
+  if (gps.direct.reprise) { gps.direct.reprise = false; message('L’appli s’était fermée : ta sortie continue, rien n’est perdu.'); }
+  const ligne = (nom, cle) => h('div', {}, h('dt', { class: 'discret' }, nom), chiffres[cle]);
+  setTimeout(dessiner);
+  return { titre: 'Sortie en cours', plein: true, sansOnglets: true, contenu: [b.trajet && guide, zone, h('section', { class: 'panneau' },
+    h('div', { class: 'entre' }, h('h2', {}, `${sportParId(b.sport).nom}${b.repriseLe ? '' : ' en pause'}`),
+      b.trajet && h('button', { type: 'button', class: 'rond', id: 'voix', 'aria-pressed': String(voixActive()), 'aria-label': voixActive() ? 'Couper la voix' : 'Activer la voix', onclick: () => { activerVoix(!voixActive()); seTaire(); rafraichir(); } }, icone(voixActive() ? 'son' : 'muet'))),
+    h('dl', { class: 'chiffres direct' }, ligne('Temps', 'temps'), ligne('Distance', 'distance'), ligne('Vitesse', 'vitesse'), ligne('Moyenne', 'moyenne'), ligne('Max', 'max'), ligne('Montée', 'montee')),
+    signal,
+    h('div', { class: 'deux-boutons' },
+      b.repriseLe ? h('button', { type: 'button', id: 'pause', class: 'bouton secondaire haut', onclick: () => essayer(gps.mettreEnPause) }, 'Pause')
+        : h('button', { type: 'button', id: 'pause', class: 'bouton haut', onclick: () => essayer(gps.reprendre) }, 'Reprendre'),
+      h('button', { type: 'button', id: 'terminer', class: `bouton haut${b.repriseLe ? '' : ' secondaire'}`, onclick: () => essayer(async () => { seTaire(); await gps.terminer(); }) }, 'Terminer')),
+    h('a', { class: 'lien', href: '#/carte' }, 'Voir la carte sans arrêter'))] };
+}
+
+function bilanSortie(b, aller) {
+  const a = gps.versActivite(), points = a.trace.flat();
+  const zone = carte.plan({ classe: 'plan-moyen' });
+  if (points.length > 1) { carte.tracer('sorties', a.trace, { classe: `sport-${a.sport}` }); carte.cadrer(points, `fin|${b.cle}|${points.length}`); }
+  const chiffre = (nom, v) => h('div', {}, h('dt', { class: 'discret' }, nom), h('dd', {}, v));
+  return { titre: 'Sortie terminée', contenu: [
+    h('section', { class: 'carte' }, zone,
+      h('dl', { class: 'chiffres' }, chiffre('Distance', `${nombre(a.distance, 2)} km`), chiffre('Temps', chrono(b.actif)), chiffre('Montée', `${nombre(a.denivele)} m`),
+        chiffre('Moyenne', b.actif > 10000 ? `${nombre(a.distance / (b.actif / 3600000), 1)} km/h` : '–'), chiffre('Max', `${nombre(a.vitesseMax, 1)} km/h`)),
+      altitude(a.trace),
+      h('button', { type: 'button', class: 'bouton secondaire', onclick: () => essayer(gps.reprendre) }, 'Continuer la sortie')),
+    formulaireFin({ ...b, duree: b.duree ?? String(Math.max(1, Math.round(b.actif / 60000))) }, { retour: '#/journal', aller,
+      details: () => (points.length > 1 ? a : { erreur: 'Pas assez de positions GPS pour enregistrer cette sortie. Tu peux l’ajouter à la main dans le journal.' }) })] };
+}
