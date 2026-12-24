@@ -4,8 +4,9 @@ import { etat } from './magasin.js';
 import { calculerProfil } from '../logique/profil.js';
 import { fichePublique } from '../logique/partage.js';
 import { jourLocal } from '../logique/dates.js';
+import { partageDepuisIci, noterPartageIci } from '../plateforme/preferences.js';
 
-const vide = () => ({ amis: [], recues: [], envoyees: [], bloques: [], fils: new Map(), lu: 0 });
+const vide = () => ({ amis: [], recues: [], envoyees: [], bloques: [], fils: new Map(), appareils: null, lu: 0 });
 export const reseau = { pret: false, moi: null, inscriptions: false, erreur: null, ...vide() };
 const abonnes = new Set();
 export const abonnerAmis = (f) => abonnes.add(f);
@@ -18,7 +19,12 @@ const oublier = () => Object.assign(reseau, vide(), { moi: null });
 
 // Toutes les demandes passent ici. Si la connexion a expiré, on revient à l'écran de connexion.
 async function appel(methode, chemin, corps) {
-  try { return await demander(methode, chemin, corps); } catch (e) {
+  const qui = reseau.moi?.id;
+  try {
+    const r = await demander(methode, chemin, corps);
+    if (reseau.moi?.id !== qui) throw new Error('Le compte a changé.'); // réponse en retard d'un compte quitté : on la jette
+    return r;
+  } catch (e) {
     if (e.code === 401 && reseau.moi) { oublier(); prevenir(); }
     throw e;
   }
@@ -83,20 +89,25 @@ export const seConnecter = (corps) => entrer('connexion', corps);
 export const recupererCompte = (corps) => entrer('secours', corps);
 export async function seDeconnecter() { await demander('POST', 'deconnexion'); oublier(); prevenir(); }
 export async function supprimerCompte(motDePasse) { await appel('POST', 'moi/supprimer', { motDePasse }); oublier(); prevenir(); }
-export const changerMotDePasse = (ancien, motDePasse) => appel('POST', 'moi/mot-de-passe', { ancien, motDePasse });
+export async function changerMotDePasse(ancien, motDePasse) { await appel('POST', 'moi/mot-de-passe', { ancien, motDePasse }); reseau.appareils = null; prevenir(); }
+export async function lireAppareils() { reseau.appareils = (await appel('GET', 'moi/appareils')).appareils; prevenir(); }
+export async function fermerAutresAppareils() { await appel('POST', 'moi/appareils/fermer'); await lireAppareils(); }
 export async function changerCodeAmi() { const { codeAmi } = await appel('POST', 'moi/code'); reseau.moi = { ...reseau.moi, codeAmi }; prevenir(); }
 
 // Mes stats : partagées seulement si je l'ai demandé, puis tenues à jour toutes seules.
 const maFiche = () => fichePublique(calculerProfil(etat, jourLocal()), etat.activites, jourLocal());
 export async function partagerFiche(oui) {
   const r = await appel(oui ? 'PUT' : 'DELETE', 'moi/fiche', oui ? maFiche() : undefined);
+  noterPartageIci(oui ? reseau.moi.id : null);
   reseau.moi = { ...reseau.moi, fiche: r.fiche ?? null };
   prevenir();
 }
+// Seulement depuis l'appareil où je l'ai activé : me connecter sur le téléphone d'un ami n'envoie pas ses stats à ma place.
+export const partageIci = () => Boolean(reseau.moi?.fiche) && partageDepuisIci() === reseau.moi.id;
 async function envoyerFiche() {
-  if (!reseau.moi?.fiche || !etat.profil) return;
-  const f = maFiche(), { rang, ...avant } = reseau.moi.fiche;
-  if (JSON.stringify(f) === JSON.stringify({ scores: avant.scores, niveau: avant.niveau, semaine: avant.semaine })) return;
+  if (!partageIci() || !etat.profil) return;
+  const f = maFiche(), texte = (x) => JSON.stringify([x.scores, x.rang, x.niveau, x.semaine]);
+  if (texte(f) === texte(reseau.moi.fiche)) return;
   reseau.moi = { ...reseau.moi, fiche: (await appel('PUT', 'moi/fiche', f)).fiche };
 }
 
@@ -113,6 +124,11 @@ export async function publier(corps) {
   const r = await appel('POST', 'publications', corps);
   reseau.fils.clear();
   return r;
+}
+export async function modifierPublication(id, corps) {
+  const { publication } = await appel('PUT', `publications/${id}`, corps);
+  changerPartout(id, () => [publication]);
+  prevenir();
 }
 export async function supprimerPublication(id) { await appel('DELETE', `publications/${id}`); changerPartout(id, () => null); prevenir(); }
 export async function aimer(id, oui) {

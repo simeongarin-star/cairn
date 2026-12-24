@@ -8,8 +8,9 @@ import { boutonEnvoi, boutonSur, occuper } from '../interface/boutons.js';
 import { cartePublication, avatar } from '../interface/publication.js';
 import { pluriel } from '../interface/textes.js';
 import * as carte from '../interface/carte.js';
+import { partagerTexte } from '../plateforme/fichiers.js';
 import { etat } from '../donnees/magasin.js';
-import { reseau, amisPossibles, chercherServeur, rafraichirFil, suiteDuFil, amiParId, demanderAmi, accepterAmi, retirerAmi, bloquerAmi, debloquerAmi, publicationParId, lirePublication } from '../donnees/amis.js';
+import { reseau, amisPossibles, chercherServeur, rafraichirFil, suiteDuFil, amiParId, demanderAmi, accepterAmi, retirerAmi, bloquerAmi, debloquerAmi, publicationParId, lirePublication, modifierPublication } from '../donnees/amis.js';
 import { STATS, RANGS } from '../config/seuils.js';
 import { calculerProfil } from '../logique/profil.js';
 import { jourLocal } from '../logique/dates.js';
@@ -58,7 +59,7 @@ export function ecranAmis() {
         h('span', { class: 'pousse' }, h('span', { class: 'fort bloc' }, a.pseudo), h('span', { class: 'discret' }, a.fiche ? `Niveau ${a.fiche.niveau}` : 'Ne partage pas ses stats')), icone('droite'))))),
       h('details', { open: !reseau.amis.length }, h('summary', { class: 'lien' }, 'Ajouter un ami'), h('div', { class: 'encadre' },
         h('p', { class: 'discret' }, 'Ton code ami, à donner à tes amis :'), h('p', { class: 'code' }, m.codeAmi.replace(/(.{5})/, '$1 ')),
-        boutonEnvoi('Copier mon code', async () => { try { await navigator.clipboard.writeText(m.codeAmi); message('Code copié.'); } catch { message('Appuie longtemps sur le code pour le copier.'); } }), ajouterAmi())),
+        boutonEnvoi('Partager mon code', async () => { try { if (await partagerTexte(`Ajoute-moi sur Cairn avec mon code ami : ${m.codeAmi}\n${location.origin}`) === 'copie') message('Message copié. Colle-le où tu veux.'); } catch { message('Appuie longtemps sur le code pour le copier.'); } }), ajouterAmi())),
       reseau.envoyees.length > 0 && h('div', {}, h('p', { class: 'discret' }, 'En attente de réponse'), h('ul', { class: 'liste' }, reseau.envoyees.map((a) => h('li', { class: 'ligne' }, h('span', { class: 'pousse' }, a.pseudo), boutonEnvoi('Annuler', () => retirerAmi(a.id), 'lien'))))),
       reseau.bloques.length > 0 && h('details', {}, h('summary', { class: 'lien' }, `Personnes bloquées (${reseau.bloques.length})`), h('ul', { class: 'liste' }, reseau.bloques.map((a) => h('li', { class: 'ligne' }, h('span', { class: 'pousse' }, a.pseudo), boutonEnvoi('Débloquer', () => debloquerAmi(a.id), 'lien')))))),
     listePublications('', f, h('section', { class: 'carte vide' }, h('p', {}, 'Rien de publié pour l’instant. Commence : publie ta dernière sortie.'))),
@@ -86,6 +87,18 @@ export function ecranAmi({ id, aller }) {
   ] };
 }
 
+function modifier(p) {
+  const bouton = h('button', { class: 'bouton' }, 'Enregistrer');
+  const f = h('form', { novalidate: true, onsubmit: (e) => {
+    e.preventDefault();
+    const v = Object.fromEntries(new FormData(f)), titre = v['modifier-titre'].trim();
+    if (montrerErreurs(f, titre ? {} : { 'modifier-titre': 'Donne un titre.' })) return;
+    occuper(bouton, async () => { await modifierPublication(p.id, { titre, texte: v['modifier-texte'].trim() }); message('Publication modifiée.'); });
+  } }, h('div', {}, champ('Titre', h('input', { type: 'text', maxlength: 60, value: p.titre }), { id: 'modifier-titre' }),
+    champ('Texte', h('textarea', { rows: 3, maxlength: 500, value: p.texte }), { id: 'modifier-texte', aide: 'Facultatif' }), bouton,
+    p.trace && boutonSur('Retirer le trajet', 'Tu ne pourras pas le remettre : appuie encore', async () => { await modifierPublication(p.id, { titre: p.titre, texte: p.texte, sansTrajet: true }); message('Trajet retiré.'); }, 'bouton secondaire')));
+  return h('section', { class: 'carte' }, h('details', {}, h('summary', { class: 'lien' }, 'Modifier la publication'), h('div', { class: 'encadre' }, f)));
+}
 let demandee = null;
 export function ecranPublication({ id, aller }) {
   if (!amisPossibles() || !reseau.moi) return reseau.pret || !amisPossibles() ? null : { titre: 'Publication', retour: '#/amis', contenu: h('p', { class: 'discret' }, 'Chargement…') };
@@ -100,5 +113,5 @@ export function ecranPublication({ id, aller }) {
     carte.tracer('sorties', p.trace, { classe: `sport-${p.sport}` });
     carte.cadrer(p.trace.flat());
   }
-  return { titre: 'Publication', retour: '#/amis', contenu: [cartePublication(p, { carte: zone, detail: true, aller }), p.trace && h('p', { class: 'discret' }, 'Le début et la fin du trajet sont cachés.')] };
+  return { titre: 'Publication', retour: '#/amis', contenu: [cartePublication(p, { carte: zone, detail: true, aller }), p.trace && h('p', { class: 'discret' }, 'Le début et la fin du trajet sont cachés.'), p.aMoi && modifier(p)] };
 }

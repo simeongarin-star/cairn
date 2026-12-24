@@ -19,6 +19,15 @@ export async function exporterFichier(nom, texte, type = 'application/json') {
   return true;
 }
 
+// Ouvre le menu de partage du téléphone. S'il n'y en a pas, copie le texte. Renvoie ce qui a été fait.
+export async function partagerTexte(texte) {
+  if (navigator.share && matchMedia('(pointer: coarse)').matches) {
+    try { await navigator.share({ text: texte }); return 'partage'; } catch (e) { if (e.name === 'AbortError') return 'annule'; }
+  }
+  await navigator.clipboard.writeText(texte);
+  return 'copie';
+}
+
 // Au-delà, ce n'est ni une sortie ni une sauvegarde normale : on refuse avant de lire.
 export const tropGros = (fichier, mo) => fichier.size > mo * 1e6;
 
