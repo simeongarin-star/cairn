@@ -39,6 +39,6 @@ export function ecranPrise({ id }) {
     p.photo && h('img', { class: 'photo-entiere', src: p.photo, alt: `Photo : ${p.espece}` }),
     h('section', { class: 'carte' }, h('table', {}, h('tbody', {},
       ligne('Taille', p.taille && `${nombre(p.taille, 1)} cm`), ligne('Poids', p.poids && `${nombre(p.poids, 2)} kg`), ligne('Leurre ou appât', p.leurre),
-      ligne('Date', dateLongue(p.jour)), ligne('Heure', p.heure && p.heure.replace(':', ' h ')), ligne('Spot', spot ? h('a', { class: 'lien-texte', href: `#/spot/${encodeURIComponent(spot.id)}` }, spot.nom) : p.lieu)))),
+      ligne('Date', dateLongue(p.jour)), ligne('Heure', p.heure && p.heure.replace(/^0/, '').replace(':', ' h ')), ligne('Spot', spot ? h('a', { class: 'lien-texte', href: `#/spot/${encodeURIComponent(spot.id)}` }, spot.nom) : p.lieu)))),
     h('a', { class: 'bouton secondaire', href: `#/activite/${encodeURIComponent(p.sortie)}` }, 'Voir la sortie')] };
 }

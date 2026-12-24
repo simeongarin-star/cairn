@@ -18,7 +18,7 @@ import { galerie } from './carnet.js';
 import { poserSpots } from './spots.js';
 
 const nomSpot = (id) => etat.spots.find((s) => s.id === id)?.nom;
-const textePrise = (p) => [p.heure?.replace(':', ' h '), p.taille && `${nombre(p.taille, 1)} cm`, p.poids && `${nombre(p.poids, 2)} kg`, p.leurre].filter(Boolean).join(' · ');
+const textePrise = (p) => [p.heure?.replace(/^0/, '').replace(':', ' h '), p.taille && `${nombre(p.taille, 1)} cm`, p.poids && `${nombre(p.poids, 2)} kg`, p.leurre].filter(Boolean).join(' · ');
 const listePrises = (prises, surRetrait) => h('ul', { class: 'liste' }, prises.map((p, i) => h('li', { class: 'ligne' },
   p.photo && h('img', { class: 'photo-prise', src: p.photo, alt: `Photo : ${p.espece}` }),
   h('span', { class: 'pousse' }, h('span', { class: 'fort bloc' }, p.espece), h('span', { class: 'discret' }, textePrise(p))),

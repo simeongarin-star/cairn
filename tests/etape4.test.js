@@ -14,6 +14,8 @@ test('dates nationales de pêche', () => {
   assert.deepEqual(saisonTruite(2026), { debut: '2026-03-14', fin: '2026-09-20' });
   assert.deepEqual(saisonTruite(2027), { debut: '2027-03-13', fin: '2027-09-19' });
   assert.deepEqual(fermetureBrochet(2026), { debut: '2026-01-26', fin: '2026-04-24' });
+  assert.deepEqual(ouverture('2', '2026-12-24').fermetureBrochet, { debut: '2027-02-01', fin: '2027-04-23' }); // jamais une date déjà passée
+  assert.equal(ouverture('2', '2026-04-24').fermetureBrochet.debut, '2026-01-26'); assert.equal(ouverture('2', '2026-01-05').fermetureBrochet.debut, '2026-01-26');
   assert.equal(ouverture('1', '2026-12-24').ouvert, false); assert.equal(ouverture('1', '2026-12-24').prochaine.debut, '2027-03-13');
   assert.equal(ouverture('1', '2026-03-14').ouvert, true); assert.equal(ouverture('1', '2026-09-21').ouvert, false);
   assert.equal(ouverture('2', '2026-02-10').ouvert, true); assert.equal(ouverture('2', '2026-02-10').brochet, false); assert.equal(ouverture('2', '2026-04-25').brochet, true);
@@ -67,6 +69,8 @@ test('tests filmés : saut, allonge, pas, sprint', () => {
   assert.equal(pasPourSprint(longueurPas(15, 20)), 37); assert.equal(longueurPas(15, 2), null); assert.equal(allongeEstimee(null), null);
   assert.equal(tempsSprint(1000, 5500, { bip: true }), 4.42); assert.equal(tempsSprint(1000, 5500, { bip: false }), 4.5);
   assert.equal(mesurer(STATS.find((x) => x.id === 'detente'), 'toucher', { allonge: 230, touche: 285 }).valeur, 55);
+  assert.equal(Math.round(mesurer(STATS.find((x) => x.id === 'detente'), 'filme', { secondes: 0.6, marge: 1 }, {}).valeur), 44);
+  assert.equal(mesurer(STATS.find((x) => x.id === 'vitesse'), 'sprintFilme', { secondes: 4.41, pas: 0, estime: 0 }, {}).valeur, 4.41);
 });
 test('le chrono ne part pas pour un petit mouvement, mais voit passer quelqu’un', () => {
   const d = creerDetecteur(), a = new Uint8Array(100).fill(100), b = a.slice(); b.fill(200, 0, 40);

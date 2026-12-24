@@ -109,7 +109,7 @@ export function ecranCartePeche({ aller, rafraichir }) {
     try { r = await eauIci(point, Math.min(250, Math.max(60, carte.metresParPixel() * 18))); /* la largeur d'un doigt */ if (!r) texte = 'Pas d’eau connue ici. Touche pile sur l’eau, en zoomant si besoin.'; } catch (e) { texte = e.message; }
     if (vue.point !== point) return; // un autre endroit a été touché entre-temps
     Object.assign(vue, { eau: r, etat: texte });
-    if (location.hash === '#/peche/carte') rafraichir();
+    if (location.hash === '#/peche/carte') { rafraichir(); carte.montrer(point); }
   };
   const zone = carte.plan({ auTap: chercher, categories: true }, h('div', { class: 'carte-boutons bas' }, carte.boutonFond(), boutonPosition())), r = vue.eau;
   poserSpots(aller);

@@ -42,7 +42,7 @@ export function ecranTest({ id, aller, rafraichir }) {
 const avant = h('p', { class: 'avertissement' }, 'Échauffe-toi 10 minutes. Si tu as mal, ne fais pas le test aujourd’hui.');
 
 function testVol(aller) {
-  const zone = h('div', {}), resultat = h('div', { class: 'encadre', role: 'status', hidden: true });
+  const zone = h('div', { class: 'zone-test' }), resultat = h('div', { class: 'encadre', role: 'status', hidden: true });
   let ralenti = 1, e = null, r = null;
   const calculer = () => {
     const { decollage, atterrissage } = e?.temps ?? {};
@@ -61,7 +61,7 @@ function testVol(aller) {
 }
 
 function testToucher(aller) {
-  const p = etat.profil ?? {}, zone = h('div', {}), estimee = !p.allonge, resultat = h('p', { class: 'resultat-test', role: 'status' });
+  const p = etat.profil ?? {}, zone = h('div', { class: 'zone-test' }), estimee = !p.allonge, resultat = h('p', { class: 'resultat-test', role: 'status' });
   const allonge = saisieNombre(p.allonge ?? allongeEstimee(p.taille)), touche = saisieNombre(null);
   let corrigee = false;
   const lire = () => ({ allonge: lireNombre(allonge.value), touche: lireNombre(touche.value) });
@@ -90,7 +90,7 @@ function testToucher(aller) {
 }
 
 function testSprint(aller) {
-  const p = etat.profil ?? {}, estime = !p.pas, zone = h('div', {});
+  const p = etat.profil ?? {}, estime = !p.pas, zone = h('div', { class: 'zone-test' });
   const metres = saisieNombre(15), pas = saisieNombre(p.pas ? Math.round(15 / p.pas) : null), phrase = h('p', { class: 'fort', role: 'status' });
   const longueur = () => longueurPas(lireNombre(metres.value), lireNombre(pas.value)) ?? p.pas ?? pasEstime(p.taille);
   const montrer = () => { const l = longueur(); phrase.textContent = l ? `Marche ${pasPourSprint(l)} pas : ça fait ${SPRINT} m.` : 'Compte tes pas pour savoir où partir.'; };
