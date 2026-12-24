@@ -9,16 +9,11 @@ import { calculerProfil, phraseManque, afficherValeur } from '../logique/profil.
 import { jourLocal } from '../logique/dates.js';
 import { nombre } from '../logique/nombres.js';
 import { STATS_MIN_POUR_RANG_GLOBAL } from '../config/seuils.js';
+import { reseau } from '../donnees/amis.js';
 import { derniereSauvegarde } from '../plateforme/preferences.js';
 
 export function ecranProfil() {
   const p = etat.profil;
-  if (!p) {
-    return { titre: 'Cairn', action: { href: '#/reglages', nom: 'Réglages', icone: 'reglages' }, contenu: h('section', { class: 'carte vide' },
-      h('h2', {}, 'Bienvenue'),
-      h('p', {}, 'Crée ton profil pour commencer. Tout reste sur ton téléphone : pas de compte, et ton profil n’est jamais envoyé.'),
-      h('a', { class: 'bouton', href: '#/profil/modifier' }, 'Créer mon profil')) };
-  }
   const c = calculerProfil(etat, jourLocal());
   const physique = [p.poste, p.taille && `${(p.taille / 100).toFixed(2).replace('.', ',')} m`, p.poids && `${nombre(p.poids, 1)} kg`].filter(Boolean).join(' · ');
   const manquantes = STATS_MIN_POUR_RANG_GLOBAL - c.remplies;
@@ -46,6 +41,7 @@ export function ecranProfil() {
     h('section', { class: 'carte' },
       h('h2', {}, 'Mes stats'),
       radar(c.stats),
+      reseau.moi && h('a', { class: 'lien', href: '#/compte' }, reseau.moi.fiche ? 'Partagé avec tes amis' : 'Partager avec mes amis'),
       h('ul', { class: 'liste' }, c.stats.map((s) => h('li', {}, h('a', { class: 'ligne', href: `#/stat/${s.stat.id}` },
         pastille(s.rang),
         h('span', { class: 'pousse' },

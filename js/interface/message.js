@@ -14,6 +14,7 @@ export function message(texte, bouton, surClic, secondes = bouton ? 8 : 4) {
 // Lance une action et explique l'échec au lieu de le cacher.
 export async function essayer(action) {
   try { return await action(); } catch (e) {
+    if (e?.name === 'ErreurServeur') { message(e.message, null, null, 6); return undefined; }
     console.error(e);
     message(e?.name === 'QuotaExceededError'
       ? 'Mémoire du téléphone pleine : rien n’a été enregistré. Libère de la place et réessaie.'

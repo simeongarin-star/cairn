@@ -1,7 +1,12 @@
 import { h } from './interface/dom.js';
 import { icone } from './interface/icones.js';
 import { message } from './interface/message.js';
-import { charger, abonner } from './donnees/magasin.js';
+import { charger, abonner, etat } from './donnees/magasin.js';
+import { abonnerAmis, chercherServeur, amisPossibles, demandesRecues } from './donnees/amis.js';
+import { ecranBienvenue, ecranVisite } from './ecrans/accueil.js';
+import { ecranAmis, ecranAmi, ecranPublication } from './ecrans/amis.js';
+import { ecranPublier } from './ecrans/publier.js';
+import { ecranCompte } from './ecrans/compte.js';
 import { ecranProfil } from './ecrans/profil.js';
 import { ecranProfilModifier } from './ecrans/profil-modifier.js';
 import { ecranStat } from './ecrans/stat.js';
@@ -44,31 +49,49 @@ const ROUTES = [
   [/^#\/planning\/emploi$/, ecranEmploi, 'planning'],
   [/^#\/prevue\/([^/]+)$/, ecranSeancePrevue, 'planning'],
   [/^#\/reglages$/, ecranReglages, 'profil'],
+  [/^#\/visite$/, ecranVisite, 'profil'],
+  [/^#\/amis$/, ecranAmis, 'amis'],
+  [/^#\/publication\/([^/]+)$/, ecranPublication, 'amis'],
+  [/^#\/compte(?:\/([a-z]+))?$/, ecranCompte, 'amis'],
+  [/^#\/ami\/([^/]+)$/, ecranAmi, 'amis'],
+  [/^#\/publier\/([^/]+)$/, ecranPublier, 'amis'],
 ];
 const ONGLETS = [['profil', 'Profil'], ['sports', 'Sports'], ['carte', 'Carte'], ['planning', 'Planning'], ['journal', 'Journal']];
+const AMIS = ['amis', 'Amis']; // seulement si l'appli est sur un serveur avec des comptes
+const SANS_PROFIL = /^#\/(profil\/modifier|reglages)$/; // tout le reste attend que le profil existe
 
 const lireId = (x) => { try { return x && decodeURIComponent(x); } catch { return ''; } }; // adresse abîmée : on revient au profil
 const aller = (adresse) => { location.hash = adresse; };
 
 function afficher() {
+  if (!etat.profil && !SANS_PROFIL.test(location.hash)) { montrer(ecranBienvenue()); return; }
   for (const [motif, ecran, onglet] of ROUTES) {
     const trouve = location.hash.match(motif);
     if (!trouve) continue;
     if (ecran !== ecranGps) fermerGps();
     const vue = ecran({ id: lireId(trouve[1]), aller, rafraichir });
     if (!vue) break; // élément introuvable
-    document.body.classList.toggle('plein', Boolean(vue.plein));
-    document.getElementById('onglets').hidden = Boolean(vue.sansOnglets);
-    document.title = vue.titre === 'Cairn' ? vue.titre : `${vue.titre} · Cairn`;
-    document.getElementById('entete').replaceChildren(...[
-      vue.retour && h('a', { class: 'rond', href: vue.retour, 'aria-label': 'Retour' }, icone('gauche')), h('h1', { tabindex: -1 }, vue.titre),
-      vue.action && h('a', { class: 'rond droite', href: vue.action.href, 'aria-label': vue.action.nom }, icone(vue.action.icone))].filter(Boolean));
-    document.getElementById('ecran').replaceChildren(...[vue.contenu].flat(Infinity).filter(Boolean));
-    document.getElementById('onglets').replaceChildren(...ONGLETS.map(([id, nom]) =>
-      h('a', { href: `#/${id}`, 'aria-current': id === onglet ? 'page' : null }, icone(id), nom)));
+    montrer(vue, onglet);
     return;
   }
   location.replace('#/profil');
+}
+function montrer(vue, onglet) {
+  document.body.classList.toggle('plein', Boolean(vue.plein));
+  document.getElementById('onglets').hidden = Boolean(vue.sansOnglets) || !etat.profil;
+  document.title = vue.titre === 'Cairn' ? vue.titre : `${vue.titre} · Cairn`;
+  document.getElementById('entete').replaceChildren(...[
+    vue.retour && h('a', { class: 'rond', href: vue.retour, 'aria-label': 'Retour' }, icone('gauche')), h('h1', { tabindex: -1 }, vue.titre),
+    vue.action && h('a', { class: 'rond droite', href: vue.action.href, 'aria-label': vue.action.nom }, icone(vue.action.icone))].filter(Boolean));
+  document.getElementById('ecran').replaceChildren(...[vue.contenu].flat(Infinity).filter(Boolean));
+  ongletActif = onglet;
+  dessinerOnglets();
+}
+let ongletActif = null;
+function dessinerOnglets() {
+  document.getElementById('onglets').replaceChildren(...[...ONGLETS, ...(amisPossibles() ? [AMIS] : [])].map(([id, nom]) =>
+    h('a', { href: `#/${id}`, 'aria-current': id === ongletActif ? 'page' : null }, icone(id),
+      id === 'amis' && demandesRecues() > 0 && h('span', { class: 'point', role: 'img', 'aria-label': 'Nouvelle demande' }), nom)));
 }
 
 // Redessine sans perdre la position ni le bouton actif.
@@ -88,10 +111,12 @@ async function demarrer() {
     return;
   }
   abonner(rafraichir);
+  abonnerAmis(() => { if (/^#\/(amis|ami\/|compte|publication\/|profil$|activite\/)/.test(location.hash) && !document.activeElement?.matches('input, textarea')) rafraichir(); else dessinerOnglets(); });
   addEventListener('hashchange', () => { afficher(); scrollTo(0, 0); document.querySelector('h1')?.focus({ preventScroll: true }); });
   if (await retrouver()) location.replace('#/gps'); // une sortie GPS était en cours
   afficher();
   reprendreRepos();
+  chercherServeur();
   horsLigne();
 }
 

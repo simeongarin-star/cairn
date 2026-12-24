@@ -47,6 +47,7 @@
   --rang-a: #2370cd; --sur-rang-a: #ffffff;
   --rang-s: #12407f; --sur-rang-s: #ffffff;
   /* Tracés sur la carte, une couleur par sport */
+  --ami: #b4530a; /* l'ami, sur le graphique comparé */
   --sport-velo: #1f5fb8;
   --sport-course: #e8710a;
   --sport-rando: #0f9d76;
@@ -71,6 +72,7 @@
   --sur-accent: #101112;
   --graphique: #338ced;
   --danger: #ff9a92;
+  --ami: #f0a35e;
   /* Sur fond sombre, plus le rang est haut, plus il est lumineux */
   --rang-e: #2a2c2e; --sur-rang-e: #efefef;
   --rang-d: #20344c; --sur-rang-d: #efefef;

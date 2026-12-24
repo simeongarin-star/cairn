@@ -18,6 +18,8 @@ export const vueCarte = () => lireJson('vueCarte', { lat: 46.6, lon: 2.4, zoom: 
 export const noterVueCarte = (v) => ecrire('vueCarte', JSON.stringify(v));
 export const choixCarte = () => ({ fond: 'plan', sentiers: '', ...lireJson('choixCarte', {}) });
 export const noterChoixCarte = (c) => ecrire('choixCarte', JSON.stringify(c));
+export const visiteFaite = () => lire('visite') === 'faite';
+export const noterVisite = () => ecrire('visite', 'faite');
 export const voixActive = () => lire('voix') !== 'non';
 export const activerVoix = (oui) => ecrire('voix', oui ? 'oui' : 'non');
 export const ancienneBaseReprise = () => lire('ancienneBase') === 'reprise';

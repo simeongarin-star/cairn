@@ -1,0 +1,67 @@
+// Une publication, comme dans le fil : qui, quoi, les chiffres, le trajet, les photos, les « j'aime ».
+import { h } from './dom.js';
+import { icone } from './icones.js';
+import { occuper, boutonSur } from './boutons.js';
+import { message } from './message.js';
+import { dessinTrace } from './dessin-trace.js';
+import { dateCourte, pluriel } from './textes.js';
+import { sportParId } from '../config/sports.js';
+import { nombre, duree } from '../logique/nombres.js';
+import { adressePhoto } from '../plateforme/serveur.js';
+import { aimer, supprimerPublication } from '../donnees/amis.js';
+
+export const avatar = (pseudo) => h('span', { class: 'avatar', 'aria-hidden': 'true' }, [...pseudo][0].toUpperCase());
+const chiffre = (nom, v) => h('div', {}, h('dt', { class: 'discret' }, nom), h('dd', {}, v));
+
+export function chiffresPublies(s) {
+  const heures = (s.secondes ?? s.duree * 60) / 3600;
+  return h('dl', { class: 'chiffres' },
+    s.distance > 0 && chiffre('Distance', `${nombre(s.distance, 2)} km`), chiffre('Temps', duree(s.duree)),
+    s.denivele > 0 && chiffre('Montée', `${nombre(s.denivele)} m`), s.distance > 0 && chiffre('Moyenne', `${nombre(s.distance / heures, 1)} km/h`), s.vitesseMax > 0 && chiffre('Max', `${nombre(s.vitesseMax, 1)} km/h`),
+    s.match && [['Points', 'points'], ['Rebonds', 'rebonds'], ['Passes', 'passes']].map(([nom, c]) => s.match[c] !== undefined && chiffre(nom, nombre(s.match[c]))),
+    s.tirs && chiffre('Tirs', `${s.tirs.marques} sur ${s.tirs.tentes}`), s.tirs && chiffre('Réussite', `${nombre((100 * s.tirs.marques) / s.tirs.tentes)} %`),
+    s.prises && chiffre('Prises', nombre(s.prises.length)));
+}
+export const detailsPublies = (s) => [
+  s.muscu?.exercices.length > 0 && h('ul', { class: 'liste' }, s.muscu.exercices.map((e) => h('li', { class: 'ligne' }, h('span', { class: 'pousse' }, h('span', { class: 'fort bloc' }, e.nom),
+    h('span', { class: 'discret' }, [pluriel(e.series, 'série'), e.reps && `meilleure : ${e.poids ? `${nombre(e.poids, 1)} kg × ` : ''}${e.reps}${e.poids ? '' : ' répétitions'}`].filter(Boolean).join(' · ')))))),
+  s.prises?.length > 0 && h('ul', { class: 'liste' }, s.prises.map((p) => h('li', { class: 'ligne' }, h('span', { class: 'pousse' }, h('span', { class: 'fort bloc' }, p.espece),
+    h('span', { class: 'discret' }, [p.taille && `${nombre(p.taille, 1)} cm`, p.poids && `${nombre(p.poids, 2)} kg`, p.leurre].filter(Boolean).join(' · ')))))),
+];
+function quiAime({ nombre: n, moi, noms }) {
+  if (!n) return 'Sois la première personne à aimer';
+  const connus = [moi && 'Toi', ...noms].filter(Boolean), reste = n - connus.length;
+  if (!connus.length) return pluriel(n, 'personne');
+  const liste = [...connus, reste > 0 && pluriel(reste, 'autre')].filter(Boolean);
+  return liste.length > 1 ? `${liste.slice(0, -1).join(', ')} et ${liste.at(-1)}` : liste[0];
+}
+function boutonJaime(p) {
+  let j = p.jaimes;
+  const compteur = h('span', { class: 'valeur' }), texte = h('span', { class: 'discret pousse' });
+  const b = h('button', { type: 'button', class: 'jaime', onclick: () => occuper(b, async () => { j = await aimer(p.id, !j.moi); dessiner(); }) }, icone('coeur'), compteur);
+  function dessiner() {
+    b.setAttribute('aria-pressed', String(j.moi));
+    b.setAttribute('aria-label', `J’aime, ${j.nombre}`);
+    compteur.textContent = nombre(j.nombre);
+    texte.textContent = p.aMoi && !j.nombre ? 'Pas encore de j’aime' : quiAime(j);
+  }
+  dessiner();
+  return h('div', { class: 'pied' }, b, texte);
+}
+export function cartePublication(p, { carte = null, detail = false, aller = null } = {}) {
+  const lien = `#/publication/${encodeURIComponent(p.id)}`;
+  return h('article', { class: 'carte' },
+    h('div', { class: 'identite' }, avatar(p.auteur.pseudo), h('div', { class: 'pousse' },
+      p.aMoi ? h('span', { class: 'fort bloc' }, `${p.auteur.pseudo} (toi)`) : h('a', { class: 'fort bloc', href: `#/ami/${encodeURIComponent(p.auteur.id)}` }, p.auteur.pseudo),
+      h('span', { class: 'discret' }, `${sportParId(p.sport).nom} · ${dateCourte(p.jour)}`)), icone(p.sport)),
+    detail ? h('h2', {}, p.titre) : h('h2', {}, h('a', { href: lien }, p.titre)),
+    p.texte && h('p', { class: 'texte-libre' }, p.texte),
+    chiffresPublies(p.stats),
+    p.photos.length > 0 && h('div', { class: 'photos', tabindex: p.photos.length > 1 ? 0 : null, role: p.photos.length > 1 ? 'group' : null, 'aria-label': p.photos.length > 1 ? 'Photos, à faire défiler' : null },
+      p.photos.map((f, i) => h('img', { src: adressePhoto(f.id), width: f.largeur, height: f.hauteur, loading: detail ? null : 'lazy', alt: `Photo ${i + 1} de ${p.auteur.pseudo}` }))),
+    carte ?? (p.trace && h('a', { href: lien, 'aria-label': 'Voir le trajet sur la carte' }, dessinTrace(p.trace, p.sport))),
+    (detail || p.sport === 'peche') && detailsPublies(p.stats),
+    !detail && p.stats.muscu && h('a', { class: 'lien', href: lien }, `Voir ${pluriel(p.stats.muscu.exercices.length, 'exercice')}`),
+    boutonJaime(p),
+    detail && p.aMoi && boutonSur('Supprimer la publication', 'Appuie encore pour supprimer', async () => { await supprimerPublication(p.id); aller?.('#/amis'); message('Publication supprimée. Ta séance reste dans ton journal.'); }, 'bouton danger'));
+}
