@@ -65,7 +65,16 @@ test('l’APK demande le minimum et n’ouvre que Cairn en https', () => {
   assert.match(manifeste, /usesCleartextTraffic="false"/);
   assert.match(source('fabriquer.mjs'), /'https:\/\/simeongarin-star\.github\.io\/cairn\/'/);
   assert.match(ecran, /setAllowFileAccess\(false\)/);
+  assert.match(ecran, /setWebContentsDebuggingEnabled\(Reglages\.ESSAI\)/);
+  assert.match(ecran, /h\.cancel\(\)/);
+  assert.doesNotMatch(ecran, /\.proceed\(/);
+  assert.match(manifeste, /taskAffinity=""/);
   const promises = [...java.matchAll(/@JavascriptInterface public void (\w+)/g)].map((m) => m[1]);
   const voulues = fichiers.filter((x) => /^js\/.*\.js$/.test(x)).flatMap((f) => [...lire(f).matchAll(/\bandroid\('(\w+)'/g)].map((m) => m[1]));
   for (const nom of voulues) assert.ok(promises.includes(nom), nom);
+});
+test('une mesure aux détails abîmés ne bloque pas l’écran', async () => {
+  const { METHODES, resumeMesure } = await import('../app/js/logique/mesures.js');
+  for (const methode of [...Object.keys(METHODES), '__proto__', 'constructor', undefined]) for (const details of [{}, { secondes: {}, touche: '<img>', marge: 'x' }, null, undefined]) assert.doesNotThrow(() => resumeMesure({ methode, details }));
+  assert.equal(resumeMesure({ methode: 'filme', details: { secondes: 0.5 } }), 'filmé');
 });

@@ -6,7 +6,7 @@ import { etat, ajouterMesure, supprimerMesure, nouvelId } from '../donnees/magas
 import { courbe } from '../interface/courbe.js';
 import { cartePauses } from './pauses.js';
 import { calculerProfil, phraseManque, phraseCalcul, afficherValeur } from '../logique/profil.js';
-import { METHODES, mesurer, avecErreur } from '../logique/mesures.js';
+import { METHODES, mesurer, avecErreur, resumeMesure } from '../logique/mesures.js';
 import { rang } from '../logique/rangs.js';
 import { jourLocal, jourValide } from '../logique/dates.js';
 import { lireNombre, nombre } from '../logique/nombres.js';
@@ -45,7 +45,7 @@ export function ecranStat({ id, rafraichir }) {
       h('ul', { class: 'liste' }, s.historique.map((m) => h('li', { class: 'ligne' },
         pastille(rang(stat, m.valeur)),
         h('span', { class: 'pousse' }, h('span', { class: 'fort' }, avecErreur(afficherValeur(stat, m.valeur), m.details?.marge)),
-          h('span', { class: 'discret bloc' }, [dateCourte(m.date), m.details && METHODES[m.methode]?.resume?.(m.details)].filter(Boolean).join(' · '))),
+          h('span', { class: 'discret bloc' }, [dateCourte(m.date), resumeMesure(m)].filter(Boolean).join(' · '))),
         m.activite ? h('a', { class: 'lien', href: `#/activite/${encodeURIComponent(m.activite)}` }, 'Voir la séance') : h('button', { type: 'button', class: 'lien', 'aria-label': `Supprimer la mesure du ${dateCourte(m.date)}`, onclick: () => essayer(async () => {
           const annuler = await supprimerMesure(m.id);
           message('Mesure supprimée.', 'Annuler', annuler);

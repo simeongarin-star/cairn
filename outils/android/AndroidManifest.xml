@@ -13,7 +13,8 @@
   <application android:label="Cairn" android:icon="@mipmap/icone" android:theme="@style/Cairn"
     android:allowBackup="false" android:dataExtractionRules="@xml/rien" android:usesCleartextTraffic="false" android:enableOnBackInvokedCallback="true">
     <meta-data android:name="android.webkit.WebView.MetricsOptOut" android:value="true" />
-    <activity android:name=".Ecran" android:exported="true" android:launchMode="singleTask" android:screenOrientation="portrait"
+    <!-- taskAffinity vide : sur un vieil Android, une appli piégée ne peut pas se glisser à la place de Cairn. -->
+    <activity android:name=".Ecran" android:exported="true" android:launchMode="singleTask" android:taskAffinity="" android:screenOrientation="portrait"
       android:windowSoftInputMode="adjustResize"
       android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|density|fontScale|locale|layoutDirection">
       <intent-filter>

@@ -7,7 +7,7 @@ import { copyFileSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync,
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const VERSION = { nom: '1.0', numero: 1 }; // à augmenter à chaque nouvelle APK
+const VERSION = { nom: '1.1', numero: 2 }; // à augmenter à chaque nouvelle APK
 const essai = process.argv[2] === 'essai';
 const adresse = essai ? 'http://localhost:8123/?sw=1' : 'https://simeongarin-star.github.io/cairn/';
 

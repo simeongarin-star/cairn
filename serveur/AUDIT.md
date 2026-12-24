@@ -39,6 +39,24 @@ Risque accepté : après 21 000 visites, quelqu'un peut savoir si un pseudo exis
 
 Vu et laissé tel quel : une clé JSON en double est acceptée, car un seul programme lit la demande.
 
+## Troisième passage, le même jour : l'APK, le site en ligne et l'iPhone
+
+Bilan : 0 critique, 0 haute, 0 moyenne, 4 basses. Toutes corrigées et retestées. Attaques faites sur deux faux téléphones Android 16 (dont un identique à ceux du commerce), dans Chrome et dans WebKit, le moteur de Safari, et sur une copie locale du serveur.
+
+| Gravité | Problème | Prouvé par | Correction |
+| --- | --- | --- | --- |
+| Basse | Une sauvegarde abîmée pouvait bloquer l'écran d'une stat. | attaque | Les détails illisibles sont ignorés. |
+| Basse | Avant Android 11, une appli piégée pouvait se glisser à la place de Cairn dans les applis récentes. | lecture | `taskAffinity` vide dans l'APK 1.1. |
+| Basse | Sur un faux wifi, la connexion était bien refusée, mais l'écran restait vide. | attaque | Message clair, sans bouton « continuer quand même ». |
+| Basse | Les autres comptes du PC pouvaient modifier les outils qui fabriquent l'APK. | lecture | Dossier réservé à son propriétaire. |
+
+Attaqué sans succès : 11 liens piégés, page et script venus d'ailleurs, envoi de données ailleurs, lecture des fichiers du téléphone, ordres d'une autre appli, faux certificat, porte de debug, sauvegarde et fichiers GPX piégés, fausses réponses des services de carte et de météo, Cairn affichée dans un autre site, secrets et infos perso dans tout l'historique Git.
+
+Limites acceptées :
+- **Le compte GitHub est la clé de tout** : qui le contrôle peut changer l'appli de tout le monde. Il faut la double authentification, et ne jamais renommer ni supprimer le compte : quelqu'un d'autre pourrait reprendre l'adresse que l'APK ouvre.
+- Un autre site publié sous la même adresse `github.io` pourrait lire les données de Cairn dans le navigateur.
+- Les données ne sont pas chiffrées par l'appli : c'est le verrouillage du téléphone qui les protège.
+
 ## Attaqué sans succès
 
 Accès sans compte ou au compte d'un autre, demande d'ami non acceptée, personne bloquée, injection SQL, code caché dans les titres, textes et pseudos, action lancée depuis un autre site, fichiers hors de l'appli, photos piégées (3 000 variantes), JSON piégé de 4 Mo, envois de 500 Mo, connexions très lentes, 60 connexions en même temps, 20 j'aime en même temps, requêtes HTTP ambiguës.
@@ -46,7 +64,7 @@ Accès sans compte ou au compte d'un autre, demande d'ami non acceptée, personn
 ## Pas testé
 
 - Les outils de scan automatiques (gitleaks, trivy, ZAP) : pas installés sur ce PC.
-- L'image Docker, le Raspberry Pi, le proxy ou le tunnel réel, un iPhone ou un Android réel.
+- L'image Docker, le Raspberry Pi, le proxy ou le tunnel réel, un iPhone ou un Android réel (seulement des simulations).
 - Une attaque massive depuis des milliers d'adresses : c'est le rôle du tunnel ou du proxy.
 
 Les limites connues sont à la fin de `INSTALLER.md`.

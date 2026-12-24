@@ -13,6 +13,7 @@ import android.graphics.PixelFormat;
 import android.graphics.Rect;
 import android.graphics.drawable.Drawable;
 import android.net.Uri;
+import android.net.http.SslError;
 import android.os.Build;
 import android.os.Bundle;
 import android.view.Gravity;
@@ -23,6 +24,7 @@ import android.view.WindowManager;
 import android.webkit.GeolocationPermissions;
 import android.webkit.PermissionRequest;
 import android.webkit.RenderProcessGoneDetail;
+import android.webkit.SslErrorHandler;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceError;
@@ -77,7 +79,8 @@ public final class Ecran extends Activity {
   }
 
   private void ouvrir(Bundle memoire) {
-    if (Reglages.ESSAI) WebView.setWebContentsDebuggingEnabled(true);
+    // Pas de porte de debug, sauf dans la version d'essai. (Un Android de développeur la force, un téléphone du commerce non.)
+    WebView.setWebContentsDebuggingEnabled(Reglages.ESSAI);
     page = new WebView(this);
     page.setBackgroundColor(Color.TRANSPARENT);
     WebSettings r = page.getSettings();
@@ -113,7 +116,13 @@ public final class Ecran extends Activity {
     }
     // La première ouverture demande internet. Ensuite, Cairn garde sa propre copie.
     @Override public void onReceivedError(WebView v, WebResourceRequest d, WebResourceError e) {
-      if (d.isForMainFrame()) montrerPanne();
+      if (d.isForMainFrame()) montrerPanne("Cairn a besoin d’internet pour sa première ouverture. Ensuite, elle marche aussi sans réseau.");
+    }
+    // Quelqu'un se fait passer pour le site (faux wifi…) : on n'ouvre jamais, et on ne propose pas de continuer quand même.
+    @Override public void onReceivedSslError(WebView v, SslErrorHandler h, SslError e) {
+      h.cancel();
+      // Seulement si c'est la page elle-même : une appli déjà gardée hors ligne continue de marcher.
+      if (e.getUrl() != null && e.getUrl().split("#")[0].equals(Reglages.ADRESSE)) montrerPanne("La connexion à Cairn n’est pas sûre ici. Change de wifi, ou vérifie la date et l’heure du téléphone.");
     }
     @Override public boolean onRenderProcessGone(WebView v, RenderProcessGoneDetail d) {
       cadre.removeView(v);
@@ -123,16 +132,17 @@ public final class Ecran extends Activity {
     }
   }
 
-  private void montrerPanne() {
+  private void montrerPanne(String texte) {
     page.setVisibility(View.GONE);
     if (panne != null) return;
+    colorer(getColor(R.color.fond), getColor(R.color.fond));
     int e = Math.round(24 * getResources().getDisplayMetrics().density);
     LinearLayout l = new LinearLayout(this);
     l.setOrientation(LinearLayout.VERTICAL);
     l.setGravity(Gravity.CENTER);
     l.setPadding(e, e, e, e);
     TextView t = new TextView(this);
-    t.setText("Cairn a besoin d’internet pour sa première ouverture. Ensuite, elle marche aussi sans réseau.");
+    t.setText(texte);
     t.setTextSize(17);
     t.setTextColor(getColor(R.color.encre));
     t.setGravity(Gravity.CENTER);
