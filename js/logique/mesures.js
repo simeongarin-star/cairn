@@ -91,3 +91,7 @@ export function mesurer(stat, methode, donnees, profil) {
   }
   return { valeur: Math.round(r.valeur * 1000) / 1000 };
 }
+// Une sauvegarde abîmée peut contenir des détails illisibles : on ne les montre pas, l'écran s'ouvre quand même.
+export function resumeMesure(m) {
+  try { return (m.details && METHODES[m.methode]?.resume?.(m.details)) || null; } catch { return null; }
+}
