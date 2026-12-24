@@ -1,9 +1,11 @@
 // Créer un compte, se connecter, retrouver son accès, et les réglages du compte.
 import { h } from '../interface/dom.js';
 import { champ, segments, montrerErreurs } from '../interface/champs.js';
-import { message } from '../interface/message.js';
+import { message, essayer } from '../interface/message.js';
+import { dateCourte } from '../interface/textes.js';
+import { jourLocal } from '../logique/dates.js';
 import { boutonEnvoi, boutonSur, occuper } from '../interface/boutons.js';
-import { reseau, amisPossibles, creerCompte, seConnecter, recupererCompte, seDeconnecter, supprimerCompte, changerMotDePasse, changerCodeAmi, partagerFiche } from '../donnees/amis.js';
+import { reseau, amisPossibles, creerCompte, seConnecter, recupererCompte, seDeconnecter, supprimerCompte, changerMotDePasse, changerCodeAmi, partagerFiche, partageIci, lireAppareils, fermerAutresAppareils } from '../donnees/amis.js';
 
 let secours = null; // affiché une seule fois, jamais enregistré
 const secret = (nouveau) => h('input', { type: 'password', maxlength: 128, autocomplete: nouveau ? 'new-password' : 'current-password' });
@@ -52,6 +54,16 @@ const ecranCode = (aller) => ({ titre: 'Ton code de secours', sansOnglets: true,
   h('p', { class: 'code' }, secours.match(/.{4}/g).join(' ')),
   h('button', { type: 'button', class: 'bouton', onclick: () => { secours = null; aller('#/amis'); } }, 'Je l’ai noté')) });
 
+let lecture = false;
+function appareils() {
+  if (!reseau.appareils && !lecture) { lecture = true; essayer(async () => { try { await lireAppareils(); } finally { lecture = false; } }); }
+  const l = reseau.appareils ?? [];
+  return h('section', { class: 'carte' }, h('h2', {}, 'Appareils connectés'),
+    !reseau.appareils && h('p', { class: 'discret' }, 'Chargement…'),
+    h('ul', { class: 'liste' }, l.map((a) => h('li', { class: 'ligne' }, h('span', { class: 'pousse' }, h('span', { class: 'fort bloc' }, a.appareil), h('span', { class: 'discret' }, a.actuel ? 'Cet appareil' : `Vu le ${dateCourte(jourLocal(new Date(a.vu)))}`))))),
+    l.length > 1 && [h('p', { class: 'discret' }, 'Tu ne reconnais pas un appareil ? Déconnecte les autres, puis change ton mot de passe.'),
+      boutonEnvoi('Déconnecter les autres', async () => { await fermerAutresAppareils(); message('Les autres appareils sont déconnectés.'); })]);
+}
 export function ecranCompte({ id, aller, rafraichir }) {
   if (!amisPossibles()) return null;
   if (secours) return ecranCode(aller);
@@ -61,9 +73,11 @@ export function ecranCompte({ id, aller, rafraichir }) {
     h('section', { class: 'carte' }, h('h2', {}, m.pseudo),
       h('p', {}, 'Montrer mon rang, mon niveau et le graphique de mes stats à mes amis :'),
       segments('Partage des stats', [['non', 'Non'], ['oui', 'Oui']], partage ? 'oui' : 'non', async (v) => { try { await partagerFiche(v === 'oui'); } catch (e) { message(e.message); } rafraichir(); }),
+      partage && !partageIci() && [h('p', { class: 'avertissement' }, 'Tes stats viennent d’un autre appareil. Celui-ci ne les change pas.'), boutonEnvoi('Utiliser les stats de cet appareil', async () => { await partagerFiche(true); })],
       h('p', { class: 'discret' }, 'Tes amis voient les rangs, jamais tes mesures exactes ni ton poids.')),
     h('section', { class: 'carte' }, h('h2', {}, 'Mon code ami'), h('p', { class: 'code' }, m.codeAmi.replace(/(.{5})/, '$1 ')),
       boutonSur('Changer de code', 'L’ancien ne marchera plus : appuie encore', async () => { await changerCodeAmi(); message('Ton code ami a changé.'); }, 'bouton secondaire')),
+    appareils(),
     formulaire([['ancien', 'Mot de passe actuel', secret(false)], ['motDePasse', 'Nouveau mot de passe', secret(true), AIDE_MDP]], 'Changer mon mot de passe', async (v, f) => { await changerMotDePasse(v.ancien, v.motDePasse); f.reset(); message('Mot de passe changé. Tes autres appareils sont déconnectés.'); }),
     boutonEnvoi('Me déconnecter', async () => { await seDeconnecter(); aller('#/amis'); message('Déconnecté. Tes séances restent sur ce téléphone.'); }),
     h('details', {}, h('summary', { class: 'lien' }, 'Supprimer mon compte'),

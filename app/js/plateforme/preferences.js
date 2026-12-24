@@ -20,6 +20,11 @@ export const choixCarte = () => ({ fond: 'plan', sentiers: '', ...lireJson('choi
 export const noterChoixCarte = (c) => ecrire('choixCarte', JSON.stringify(c));
 export const visiteFaite = () => lire('visite') === 'faite';
 export const noterVisite = () => ecrire('visite', 'faite');
+// Le compte dont les stats sont tenues à jour depuis cet appareil (voir donnees/amis.js).
+export const partageDepuisIci = () => lire('partage');
+export const noterPartageIci = (id) => ecrire('partage', id ?? '');
+export const objectifSemaine = () => Number(lire('objectif')) || 3;
+export const choisirObjectif = (n) => ecrire('objectif', String(n));
 export const voixActive = () => lire('voix') !== 'non';
 export const activerVoix = (oui) => ecrire('voix', oui ? 'oui' : 'non');
 export const ancienneBaseReprise = () => lire('ancienneBase') === 'reprise';

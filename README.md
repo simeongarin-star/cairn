@@ -48,6 +48,7 @@ Puis ouvrir http://localhost:8123.
 - **Détente par temps de vol** : `h = 9,81 × t² ÷ 8`, avec `t` en secondes et `h` en mètres.
 - **Shoot et force automatiques** : une séance d'au moins 20 tirs, ou une série de 3 à 12 répétitions au développé couché, met la stat à jour. Supprimer la séance retire aussi la mesure.
 - **Zones de tir** : dimensions officielles FIBA (`app/js/logique/basket.js`).
+- **Objectif de la semaine** : nombre de jours actifs, de 2 à 5. La série compte les semaines réussies d'affilée.
 - **Régularité** : nombre de jours actifs sur les 28 derniers jours, divisé par 4.
 - **Rang global** : moyenne des positions sur l'échelle E → S, à partir de 3 stats.
 - **Valeur d'une stat** : la mesure la plus récente. Le record est affiché à part.
@@ -84,7 +85,9 @@ BRouter et Waymarked Trails sont tenus par des bénévoles, sans limite d'usage 
 - **L'onglet Amis n'apparaît que si l'appli est servie par `serveur/`.** Sur un simple hébergement de fichiers, l'appli reste sans compte.
 - **Publier** : séance, sortie ou prise de pêche, avec 4 photos au plus. Les amis peuvent aimer.
 - **Trajet** : caché, sauf si on choisit de le montrer. Le début et la fin sont alors coupés d'environ 600 m (`app/js/logique/partage.js`).
-- **Stats** : les amis voient les rangs et le graphique, jamais les mesures exactes. Désactivé au départ.
+- **Stats** : les amis voient les rangs et le graphique, jamais les mesures exactes. Désactivé au départ, et tenu à jour seulement depuis l'appareil où on l'a activé.
+- **Modifier** : le titre et le texte d'une publication se changent, et le trajet peut être retiré.
+- **Appareils connectés** : la liste est dans « Mon compte », avec un bouton pour déconnecter les autres.
 - **Le serveur** : Node seul, avec sa base SQLite intégrée, sans aucune dépendance. Installation dans `serveur/INSTALLER.md`.
 
 Essai sur le PC : `npm run essai`, code d'invitation `ESSAI-CAIRN`, code de l'amie fictive `AAAAA BBBBB`. La base repart de zéro à chaque lancement.
@@ -103,4 +106,4 @@ Audit du 24 décembre 2026, avant la mise en ligne.
 - `.gitignore` refuse tout, sauf une courte liste : rien de personnel ne part dans le dépôt par erreur.
 - Tous les sites `github.io` d'un même compte partagent leur mémoire. N'y publie pas le code de quelqu'un d'autre.
 - Chaque faille corrigée a son test dans `tests/securite.test.js`.
-- Comptes : les attaques testées sont dans `tests/comptes.test.js`, les protections et les limites connues dans `serveur/INSTALLER.md`.
+- Comptes : les attaques testées sont dans `tests/comptes.test.js`, les protections et les limites connues dans `serveur/INSTALLER.md`, le rapport d'audit dans `serveur/AUDIT.md`.

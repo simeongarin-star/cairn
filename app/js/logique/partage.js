@@ -52,11 +52,13 @@ export function statsPubliques(a, exercices = []) {
     prises: a.peche?.prises.length ? a.peche.prises.slice(0, 40).map((p) => garder({ espece: p.espece, taille: p.taille, poids: p.poids, leurre: p.leurre })) : null,
   });
 }
-// Mes stats pour mes amis : seulement la position sur le radar, jamais mes mesures ni mon poids.
+// Mes stats pour mes amis : seulement le rang de chacune. La position exacte dans le rang permettrait de recalculer
+// mes mesures et, avec mes charges de muscu, mon poids. On envoie donc toujours le milieu du rang.
 export function fichePublique(profil, activites, aujourdhui) {
   const lundi = debutSemaine(aujourdhui);
   return {
-    scores: Object.fromEntries(profil.stats.map((s) => [s.stat.id, s.score === null ? null : Math.round(s.score * 100) / 100])),
+    scores: Object.fromEntries(profil.stats.map((s) => [s.stat.id, s.score === null ? null : Math.min(5, Math.floor(s.score)) + 0.5])),
+    rang: profil.global?.rang ?? null,
     niveau: Math.min(200, profil.niveau),
     semaine: Math.min(50, activites.filter((a) => a.debut.slice(0, 10) >= lundi && a.debut.slice(0, 10) <= aujourdhui).length),
   };

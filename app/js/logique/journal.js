@@ -1,5 +1,5 @@
 import { SPORTS, sportParId } from '../config/sports.js';
-import { dateHeureValide, dateHeureLocale, jourVersNombre } from './dates.js';
+import { dateHeureValide, dateHeureLocale, jourVersNombre, debutSemaine, ajouterJours } from './dates.js';
 
 export const trierRecentes = (liste, champ = 'debut') =>
   [...liste].sort((a, b) => b[champ].localeCompare(a[champ]) || (b.modifieLe ?? 0) - (a.modifieLe ?? 0) || String(b.id).localeCompare(String(a.id)));
@@ -38,6 +38,20 @@ export function regularite(activites, aujourdhui) {
   const fin = jourVersNombre(aujourdhui);
   const jours = new Set(comptees.map((a) => jourVersNombre(a.debut)).filter((n) => n <= fin && n > fin - 28));
   return jours.size / 4;
+}
+
+// Jours actifs cette semaine, et nombre de semaines d'affilée où l'objectif est atteint.
+// La semaine en cours compte dès que l'objectif est atteint, et ne casse jamais la série avant dimanche soir.
+export function objectifAtteint(activites, aujourdhui, objectif) {
+  const semaines = new Map();
+  for (const a of activites) {
+    const jour = a.debut.slice(0, 10), lundi = debutSemaine(jour);
+    if (sportParId(a.sport).regularite && jour <= aujourdhui) semaines.set(lundi, (semaines.get(lundi) ?? new Set()).add(jour));
+  }
+  const jours = (lundi) => semaines.get(lundi)?.size ?? 0, cette = debutSemaine(aujourdhui), faits = jours(cette);
+  let serie = faits >= objectif ? 1 : 0;
+  for (let lundi = ajouterJours(cette, -7); jours(lundi) >= objectif; lundi = ajouterJours(lundi, -7)) serie += 1;
+  return { faits, serie };
 }
 
 // Renvoie les erreurs par champ ; un objet vide = tout va bien.

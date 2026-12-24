@@ -5,6 +5,7 @@ import { ouvrirBase } from './base.mjs';
 import { clePseudo } from './validation.mjs';
 import { codeAuHasard, empreinte } from './secrets.mjs';
 
+process.umask(0o077); // une sauvegarde n'est lisible que par la personne qui la fait
 const [action, valeur] = process.argv.slice(2), chemin = resolve(process.env.CAIRN_DONNEES || './donnees/cairn.db');
 if (!existsSync(chemin)) { console.error('Base introuvable. Vérifie CAIRN_DONNEES.'); process.exit(1); }
 const base = ouvrirBase(chemin);

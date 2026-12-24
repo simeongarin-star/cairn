@@ -2,11 +2,11 @@
 
 Cairn est un seul programme Node, sans aucune dépendance npm. Il sert l'appli et les comptes à la même adresse. Les données tiennent dans un fichier SQLite.
 
-Statut : testé sur Windows avec Node 24.15. **L'image Docker et le Raspberry Pi n'ont pas encore été testés.** Relis le code avant de l'exposer : `serveur/` fait environ 700 lignes.
+Statut : testé sur Windows avec Node 24.15. **L'image Docker et le Raspberry Pi n'ont pas encore été testés.** Relis le code avant de l'exposer : `serveur/` fait environ 750 lignes.
 
 ## Ce qu'il faut
 
-- Docker, ou Node **24.22.1 ou plus récent**.
+- Docker, ou Node **24.24.0 ou plus récent** (sorti le 9 décembre 2026, il corrige des failles graves). En HTTPS, le serveur refuse de démarrer avec une version plus ancienne.
 - Une adresse en **HTTPS** réservée à Cairn, par exemple `cairn.exemple.fr`. Pas de sous-dossier.
 - Un proxy ou un tunnel qui transmet l'en-tête `Host` d'origine.
 
@@ -29,7 +29,8 @@ Si ton proxy tourne dans un conteneur, `127.0.0.1` ne marche pas : mets Cairn et
 | --- | --- |
 | `CAIRN_ORIGINE` | Adresse exacte de l'appli. Toute autre adresse est refusée. |
 | `CAIRN_INVITATION` | Code demandé à l'inscription. Vide : inscriptions fermées. |
-| `CAIRN_ENTETE_IP` | En-tête qui contient la vraie adresse du visiteur. **À remplir derrière un proxy**, sinon tout le monde partage les mêmes limites d'essais. À laisser vide si quelqu'un peut joindre Cairn sans passer par le proxy, car il pourrait alors le falsifier. |
+| `CAIRN_ENTETE_IP` | En-tête qui contient la vraie adresse du visiteur. **À remplir derrière un proxy**, sinon tout le monde partage les mêmes limites d'essais. À laisser vide si quelqu'un peut joindre Cairn sans passer par le proxy, car il pourrait alors le falsifier. Si l'en-tête contient une liste, seule la dernière adresse compte. |
+| `CAIRN_PLACE_MO` | Place maximale de la base (5 000 Mo par défaut), pour ne pas remplir le disque. |
 | `CAIRN_VERIFIER_FUITES` | `non` pour ne pas vérifier les mots de passe auprès de Have I Been Pwned (seuls 5 caractères d'une empreinte sont envoyés). |
 
 Avec nginx : `client_max_body_size 5m;`, `proxy_set_header Host $host;`, `proxy_set_header X-Real-IP $remote_addr;`. Avec Cloudflare : pas de règle « Cache Everything » sur `/api/`.
@@ -60,13 +61,20 @@ Garde la copie ailleurs, chiffrée : elle contient les photos et les pseudos. Po
 - Mots de passe : argon2id (32 Mio, 3 passes). Codes de secours et connexions : seule leur empreinte est gardée.
 - Connexion : cookie `__Host-`, `HttpOnly`, `Secure`, `SameSite=Strict`, fermée après 30 jours sans visite et 180 jours au plus.
 - Une action doit venir de l'appli (`Origin`, `Sec-Fetch-Site`, JSON obligatoire). Chaque publication et chaque photo n'est lisible que par son auteur et ses amis acceptés.
-- Photos : reconstruites sans les infos cachées, 4 par publication, 150 Mo par compte.
+- Photos : reconstruites sans les infos cachées, 4 par publication, 150 Mo par compte. L'accès est revérifié à chaque affichage.
+- Un changement de mot de passe ferme toutes les autres connexions, même celles qui étaient en train de s'ouvrir.
+- Stats partagées : seulement le rang de chacune, pas la mesure.
+- Dans Docker, Node tourne avec `--permission` : il ne peut lire que l'appli, écrire que la base, et lancer aucun autre programme.
 - Limites d'essais par adresse et par compte. Champs inconnus et chiffres impossibles refusés.
+
+Le détail de ce qui a été attaqué et corrigé est dans `AUDIT.md`.
 
 ## Limites connues
 
 - Quelqu'un peut inventer une séance crédible : seuls les chiffres impossibles sont refusés.
-- Un ami peut faire une capture d'écran. Un trajet coupé cache l'adresse à un pâté de maisons près, pas le quartier.
+- Un ami peut faire une capture d'écran. Un trajet coupé cache l'adresse dans un carré d'environ 400 m, pas le quartier.
+- Avec un rang de force et une charge publiée au développé couché, un ami peut estimer un poids à une dizaine de kilos près, pas le connaître.
 - Quelqu'un qui connaît un pseudo peut bloquer ses nouvelles connexions pendant une heure en se trompant exprès. Les appareils déjà connectés ne sont pas touchés.
 - La personne qui héberge peut lire les publications et les photos : elles ne sont pas chiffrées dans la base.
 - Les limites d'essais repartent de zéro au redémarrage.
+- Le journal du serveur contient l'adresse IP des connexions refusées.

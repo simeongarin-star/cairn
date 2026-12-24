@@ -7,7 +7,7 @@ CREATE TABLE IF NOT EXISTS comptes (
   id TEXT PRIMARY KEY, pseudo TEXT NOT NULL, pseudo_cle TEXT NOT NULL UNIQUE, mot_de_passe TEXT NOT NULL, secours TEXT NOT NULL,
   code_ami TEXT NOT NULL UNIQUE, fiche TEXT, cree_le INTEGER NOT NULL) STRICT;
 CREATE TABLE IF NOT EXISTS sessions (
-  jeton TEXT PRIMARY KEY, compte TEXT NOT NULL REFERENCES comptes(id) ON DELETE CASCADE, cree_le INTEGER NOT NULL, vu_le INTEGER NOT NULL) STRICT;
+  jeton TEXT PRIMARY KEY, compte TEXT NOT NULL REFERENCES comptes(id) ON DELETE CASCADE, cree_le INTEGER NOT NULL, vu_le INTEGER NOT NULL, appareil TEXT NOT NULL) STRICT;
 CREATE INDEX IF NOT EXISTS sessions_compte ON sessions(compte);
 CREATE TABLE IF NOT EXISTS amities (
   a TEXT NOT NULL REFERENCES comptes(id) ON DELETE CASCADE, b TEXT NOT NULL REFERENCES comptes(id) ON DELETE CASCADE,
@@ -29,6 +29,7 @@ CREATE TABLE IF NOT EXISTS jaimes (
 const JOUR = 86400000;
 export const SESSION = { inactif: 30 * JOUR, total: 180 * JOUR };
 export const PHOTOS_MAX_PAR_COMPTE = 150e6; // octets
+const PUBLICATIONS_MAX = 3000;
 
 export function ouvrirBase(chemin, maintenant = () => Date.now()) {
   const db = new DatabaseSync(chemin, { enableForeignKeyConstraints: true, timeout: 5000 });
@@ -53,19 +54,21 @@ export function ouvrirBase(chemin, maintenant = () => Date.now()) {
     compteParPseudo: (cle) => un('SELECT * FROM comptes WHERE pseudo_cle = ?', cle),
     compte: (id) => un('SELECT * FROM comptes WHERE id = ?', id),
     // Le mot de passe change et toutes les connexions se ferment, en une seule fois.
-    changerMotDePasse: (id, motDePasse, secours) => ensemble(() => {
-      faire('UPDATE comptes SET mot_de_passe = ?, secours = coalesce(?, secours) WHERE id = ?', motDePasse, secours, id);
-      faire('DELETE FROM sessions WHERE compte = ?', id);
+    // « ancien » : ne change rien si le mot de passe n'est plus celui qui a été vérifié.
+    changerMotDePasse: (id, motDePasse, secours, ancien = null) => ensemble(() => {
+      const n = faire('UPDATE comptes SET mot_de_passe = ?, secours = coalesce(?, secours) WHERE id = ? AND (? IS NULL OR mot_de_passe = ?)', motDePasse, secours, id, ancien, ancien);
+      if (n) faire('DELETE FROM sessions WHERE compte = ?', id);
+      return n;
     }),
     changerSecours: (id, secours) => faire('UPDATE comptes SET secours = ? WHERE id = ?', secours, id),
     changerCodeAmi: (id, code) => faire('UPDATE comptes SET code_ami = ? WHERE id = ?', code, id),
     noterFiche: (id, fiche) => faire('UPDATE comptes SET fiche = ? WHERE id = ?', fiche, id),
     supprimerCompte: (id) => faire('DELETE FROM comptes WHERE id = ?', id),
     // Connexions
-    ouvrirSession(jeton, compte) {
+    ouvrirSession(jeton, compte, appareil) {
       const t = maintenant();
       faire('DELETE FROM sessions WHERE vu_le < ? OR cree_le < ?', t - SESSION.inactif, t - SESSION.total);
-      faire('INSERT INTO sessions (jeton, compte, cree_le, vu_le) VALUES (?, ?, ?, ?)', jeton, compte, t, t);
+      faire('INSERT INTO sessions (jeton, compte, cree_le, vu_le, appareil) VALUES (?, ?, ?, ?, ?)', jeton, compte, t, t, appareil);
       faire('DELETE FROM sessions WHERE compte = ? AND jeton NOT IN (SELECT jeton FROM sessions WHERE compte = ? ORDER BY vu_le DESC, rowid DESC LIMIT 10)', compte, compte);
     },
     compteDeSession(jeton) {
@@ -75,6 +78,8 @@ export function ouvrirBase(chemin, maintenant = () => Date.now()) {
       return s;
     },
     fermerSession: (jeton) => faire('DELETE FROM sessions WHERE jeton = ?', jeton),
+    appareils: (moi, jeton) => { const t = maintenant(); return tous('SELECT appareil, vu_le AS vu, jeton = ? AS actuel FROM sessions WHERE compte = ? AND vu_le >= ? AND cree_le >= ? ORDER BY actuel DESC, vu_le DESC', jeton, moi, t - SESSION.inactif, t - SESSION.total).map((s) => ({ ...s, actuel: s.actuel === 1 })); },
+    fermerAutres: (moi, jeton) => faire('DELETE FROM sessions WHERE compte = ? AND jeton <> ?', moi, jeton),
     // Amis
     sontAmis: (x, y) => un('SELECT 1 FROM amities WHERE a = ? AND b = ? AND accepte = 1', ...paire(x, y)) !== null,
     demanderAmi: (moi, code) => ensemble(() => {
@@ -110,9 +115,11 @@ export function ouvrirBase(chemin, maintenant = () => Date.now()) {
       bloques: tous('SELECT c.id, c.pseudo FROM blocages x JOIN comptes c ON c.id = x.bloque WHERE x.compte = :moi ORDER BY c.pseudo_cle', { moi }),
     }),
     // Publications
-    publier: (moi, p, photos) => ensemble(() => {
+    publier: (moi, p, photos, placeMax = Infinity) => ensemble(() => {
       const deja = un('SELECT id FROM publications WHERE compte = ? AND cle = ?', moi, p.cle);
       if (deja) return { id: deja.id, deja: true };
+      if (un('SELECT count(*) AS n FROM publications WHERE compte = ?', moi).n >= PUBLICATIONS_MAX) return { trop: true };
+      if ((un('PRAGMA page_count').page_count - un('PRAGMA freelist_count').freelist_count) * un('PRAGMA page_size').page_size > placeMax) return { serveurPlein: true };
       const place = un('SELECT coalesce(sum(length(f.image)), 0) AS n FROM photos f JOIN publications p ON p.id = f.publication WHERE p.compte = ?', moi).n;
       if (place + photos.reduce((t, x) => t + x.image.length, 0) > PHOTOS_MAX_PAR_COMPTE) return { plein: true };
       const id = randomUUID();
@@ -120,6 +127,8 @@ export function ouvrirBase(chemin, maintenant = () => Date.now()) {
       photos.forEach((x, i) => faire('INSERT INTO photos (id, publication, ordre, largeur, hauteur, image) VALUES (?, ?, ?, ?, ?, ?)', randomUUID(), id, i, x.largeur, x.hauteur, x.image));
       return { id };
     }),
+    // Seulement le texte. Le trajet peut être retiré, jamais ajouté après coup.
+    modifierPublication: (moi, id, { titre, texte, sansTrajet }) => faire('UPDATE publications SET titre = ?, texte = ?, trace = CASE WHEN ? THEN NULL ELSE trace END WHERE id = ? AND compte = ?', titre, texte, sansTrajet ? 1 : 0, id, moi),
     supprimerPublication: (moi, id) => faire('DELETE FROM publications WHERE id = ? AND compte = ?', id, moi),
     // Une publication n'existe que pour son auteur et ses amis.
     publicationVisible: (moi, id) => un(`SELECT id, compte FROM publications WHERE id = :id AND (compte = :moi OR compte IN ${AMI})`, { moi, id }),

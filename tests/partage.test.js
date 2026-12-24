@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { statsPubliques, tracePublique, fichePublique } from '../app/js/logique/partage.js';
 import { calculerProfil } from '../app/js/logique/profil.js';
+import { objectifAtteint } from '../app/js/logique/journal.js';
 import { distance } from '../app/js/logique/geo.js';
 import { publication } from '../serveur/validation.mjs';
 
@@ -30,6 +31,19 @@ test('une longue sortie reste sous la limite du serveur', () => {
   const t = tracePublique([Array.from({ length: 20000 }, (_, i) => [45 + i * 0.0001, 6 + Math.sin(i) * 0.002, 400, i])]);
   assert.ok(t.flat().length <= 1500);
 });
+test('mon poids ne peut pas être retrouvé depuis mes stats partagées', () => {
+  // Même série publiée, trois poids différents dans le même rang : la fiche envoyée est identique.
+  const fiches = [58, 62, 66].map((poids) => JSON.stringify(fichePublique(calculerProfil({ mesures: [{ id: 'm', stat: 'force', valeur: 60 / poids, date: '2026-12-20' }], activites: [] }, '2026-12-24'), [], '2026-12-24').scores));
+  assert.equal(new Set(fiches).size, 1);
+});
+test('objectif de la semaine : jours actifs, et semaines d’affilée', () => {
+  const a = (...jours) => jours.map((j) => ({ sport: 'course', debut: `${j}T18:00`, duree: 30 }));
+  const avant = a('2026-12-14', '2026-12-16', '2026-12-18', '2026-12-08', '2026-12-10', '2026-12-13'); // deux semaines réussies à 3 jours
+  assert.deepEqual(objectifAtteint([...avant, ...a('2026-12-21', '2026-12-21')], '2026-12-24', 3), { faits: 1, serie: 2 }); // deux séances le même jour = un jour
+  assert.deepEqual(objectifAtteint([...avant, ...a('2026-12-21', '2026-12-22', '2026-12-24')], '2026-12-24', 3), { faits: 3, serie: 3 });
+  assert.deepEqual(objectifAtteint([...avant, ...a('2026-12-21')], '2026-12-24', 4), { faits: 1, serie: 0 });
+  assert.deepEqual(objectifAtteint([], '2026-12-24', 3), { faits: 0, serie: 0 });
+});
 test('ce qui part ne contient rien de privé, et le serveur l’accepte', () => {
   const peche = { id: 'a1', sport: 'peche', debut: '2026-12-20T08:00', duree: 180, notes: 'NOTE PRIVEE', peche: { spot: 'SPOT-ID', lieu: 'LIEU SECRET', meteo: 'METEO', prises: [{ espece: 'Perche', taille: 24, poids: 0.2, leurre: 'Cuillère', photo: 'data:image/jpeg;base64,AAAA' }] } };
   const muscu = { id: 'a2', sport: 'muscu', debut: '2026-12-21T18:00', duree: 60, notes: 'NOTE PRIVEE', muscu: { poidsCorps: 61.5, exercices: [{ exo: 'developpe-couche', series: [{ poids: 40, reps: 8 }, { poids: 45, reps: 6 }] }, { exo: 'pompes', series: [{ poids: null, reps: 20 }] }, { exo: 'dips', series: [] }] } };
@@ -41,6 +55,6 @@ test('ce qui part ne contient rien de privé, et le serveur l’accepte', () => 
     assert.ok(publication(envoi, '2026-12-24').p);
   }
   const f = fichePublique(calculerProfil({ mesures: [], activites: [peche, muscu, velo, basket] }, '2026-12-24'), [peche, muscu, velo, basket], '2026-12-24');
-  assert.deepEqual(Object.keys(f), ['scores', 'niveau', 'semaine']);
+  assert.deepEqual(Object.keys(f), ['scores', 'rang', 'niveau', 'semaine']);
   assert.equal(f.semaine, 3);
 });

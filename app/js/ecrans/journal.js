@@ -3,7 +3,9 @@ import { choix, segments } from '../interface/champs.js';
 import { calendrier } from '../interface/calendrier.js';
 import { icone } from '../interface/icones.js';
 import { etat } from '../donnees/magasin.js';
-import { bilan, filtrer, trierRecentes } from '../logique/journal.js';
+import { bilan, filtrer, trierRecentes, objectifAtteint } from '../logique/journal.js';
+import { barre } from '../interface/jauge.js';
+import { objectifSemaine, choisirObjectif } from '../plateforme/preferences.js';
 import { periode, jourLocal, ajouterJours } from '../logique/dates.js';
 import { duree, nombre } from '../logique/nombres.js';
 import { xpActivite } from '../logique/xp.js';
@@ -26,6 +28,7 @@ export function ecranJournal({ rafraichir }) {
 
   return { titre: 'Journal', contenu: [
     h('a', { class: 'bouton', href: '#/activite/nouvelle' }, 'Ajouter une activité'),
+    carteObjectif(rafraichir),
     carteBilan(changer),
     h('section', { class: 'carte' }, h('h2', {}, 'Activités'),
       h('div', { class: 'filtres' },
@@ -43,6 +46,16 @@ export function ecranJournal({ rafraichir }) {
   ] };
 }
 
+function carteObjectif(rafraichir) {
+  const but = objectifSemaine(), { faits, serie } = objectifAtteint(etat.activites, jourLocal(), but);
+  return h('section', { class: 'carte' }, h('h2', {}, 'Mon objectif'),
+    h('p', {}, faits >= but ? 'Objectif de la semaine atteint. Pense à te reposer.' : `${faits} ${faits > 1 ? 'jours actifs' : 'jour actif'} sur ${but} cette semaine`),
+    barre(Math.min(1, faits / but), 'Objectif de la semaine'),
+    serie > 0 && h('p', { class: 'discret' }, serie > 1 ? `${serie} semaines d’affilée` : '1 semaine réussie'),
+    h('details', {}, h('summary', { class: 'lien' }, 'Changer mon objectif'),
+      segments('Jours actifs par semaine', [['2', '2'], ['3', '3'], ['4', '4'], ['5', '5']], String(but), (v) => { choisirObjectif(v); rafraichir(); }),
+      h('p', { class: 'discret' }, 'Jours actifs par semaine. 5 au maximum : le repos fait partie de l’entraînement.')));
+}
 function grouper(liste) { // pour les téléphones sans Map.groupBy
   const m = new Map();
   for (const a of liste) { const j = a.debut.slice(0, 10); m.set(j, [...(m.get(j) ?? []), a]); }

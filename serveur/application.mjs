@@ -5,17 +5,24 @@ import { createHash } from 'node:crypto';
 import { gzipSync } from 'node:zlib';
 import { extname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { isIPv6 } from 'node:net';
+import { isIP, isIPv6 } from 'node:net';
 import { ouvrirBase } from './base.mjs';
 import { Limites } from './limites.mjs';
 import { cacherMotDePasse, verifierMotDePasse, defautMotDePasse, nouveauJeton, empreinte, memeTexte, codeAuHasard, nettoyerCode, Surcharge } from './secrets.mjs';
-import { Refus, champs, texte, pseudo as lirePseudo, clePseudo, motDePasse as lireMotDePasse, identifiant, publication, fiche } from './validation.mjs';
+import { Refus, champs, texte, pseudo as lirePseudo, clePseudo, motDePasse as lireMotDePasse, identifiant, publication, modification, fiche } from './validation.mjs';
 
 const APP = new URL('../app/', import.meta.url);
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.png': 'image/png', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json', '.txt': 'text/plain; charset=utf-8' };
 const COOKIE = '__Host-cairn';
-const CORPS = 20000, CORPS_PUBLICATION = 4200000, ENVOIS_EN_MEME_TEMPS = 4;
+const CORPS = 20000, CORPS_PUBLICATION = 4200000, ENVOIS_EN_MEME_TEMPS = 6, ENVOIS_PAR_COMPTE = 2;
 const MIN = 60, HEURE = 3600, JOUR = 86400;
+
+// « iPhone · Safari » : un nom simple choisi dans cette liste, jamais le texte envoyé par le navigateur.
+export function nomAppareil(agent = '') {
+  const premier = (liste) => liste.find(([motif]) => motif.test(agent))?.[1];
+  return [premier([[/iPhone/, 'iPhone'], [/iPad/, 'iPad'], [/Android/, 'Android'], [/Windows/, 'Windows'], [/Macintosh/, 'Mac'], [/Linux/, 'Linux']]) ?? 'Appareil inconnu',
+    premier([[/Edg/, 'Edge'], [/SamsungBrowser/, 'Samsung Internet'], [/Firefox|FxiOS/, 'Firefox'], [/Chrome|CriOS/, 'Chrome'], [/Safari/, 'Safari']])].filter(Boolean).join(' · ');
+}
 
 // Tous les fichiers de l'appli sont lus au démarrage : une adresse inventée ne peut pas sortir du dossier.
 function lireAppli() {
@@ -33,12 +40,13 @@ function lireAppli() {
   return { fichiers, csp: `${csp}; frame-ancestors 'none'` };
 }
 
-export function creerApplication({ donnees, origine, invitation = '', enteteIp = '', comptesMax = 100, verifierFuites = false, maintenant = () => Date.now(), journal = (x) => console.log(JSON.stringify(x)) }) {
+export function creerApplication({ donnees, origine, invitation = '', enteteIp = '', comptesMax = 100, placeMax = 5e9, verifierFuites = false, maintenant = () => Date.now(), journal = (x) => console.log(JSON.stringify(x)) }) {
   const adresse = new URL(origine);
   if (adresse.origin !== origine || (adresse.protocol !== 'https:' && !['localhost', '127.0.0.1'].includes(adresse.hostname))) throw new Error('CAIRN_ORIGINE doit être une adresse https complète, sans / à la fin.');
   if (invitation && nettoyerCode(invitation).length < 8) throw new Error('CAIRN_INVITATION doit faire au moins 8 lettres ou chiffres.');
   const base = ouvrirBase(donnees, maintenant), limites = new Limites(maintenant), { fichiers, csp } = lireAppli();
   let envois = 0;
+  const envoisDe = new Map();
 
   const COMMUNS = {
     'Content-Security-Policy': csp, 'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'DENY', 'Referrer-Policy': 'strict-origin-when-cross-origin',
@@ -53,14 +61,18 @@ export function creerApplication({ donnees, origine, invitation = '', enteteIp =
   const connecter = (c, id) => {
     if (c.jeton) base.fermerSession(empreinte(c.jeton)); // l'ancienne connexion ne survit pas : le jeton change à chaque fois
     const jeton = nouveauJeton();
-    base.ouvrirSession(empreinte(jeton), id);
+    base.ouvrirSession(empreinte(jeton), id, c.appareil);
     c.entetes['Set-Cookie'] = biscuit(jeton, 180 * JOUR);
   };
   const moiPublic = (m) => ({ id: m.id, pseudo: m.pseudo, codeAmi: m.code_ami, fiche: m.fiche ? JSON.parse(m.fiche) : null });
   const exigerMotDePasse = async (c, v) => {
     freiner(`mdp:${c.moi.id}`, 10, 15 * MIN);
-    if (!await verifierMotDePasse(lireMotDePasse(v), base.compte(c.moi.id)?.mot_de_passe)) throw new Refus(403, 'Ce n’est pas ton mot de passe actuel.');
+    const actuel = base.compte(c.moi.id)?.mot_de_passe;
+    if (!await verifierMotDePasse(lireMotDePasse(v), actuel)) throw new Refus(403, 'Ce n’est pas ton mot de passe actuel.');
+    return actuel;
   };
+  // Vérifier un mot de passe prend du temps. S'il a changé entre-temps, l'ancien ne donne plus aucun droit.
+  const change = () => { throw new Refus(409, 'Ton mot de passe vient de changer. Reconnecte-toi.'); };
   const bonMotDePasse = async (v, nom) => { const defaut = await defautMotDePasse(lireMotDePasse(v), nom, { verifierFuites }); if (defaut) throw new Refus(400, defaut, { champ: 'motDePasse' }); return v; };
   const existe = (x) => { if (!x) throw new Refus(404, 'Introuvable.'); return x; };
 
@@ -91,6 +103,7 @@ export function creerApplication({ donnees, origine, invitation = '', enteteIp =
       freiner(`connexion::${cle}`, 60, HEURE); // une attaque depuis beaucoup d'adresses
       const compte = base.compteParPseudo(cle);
       if (!await verifierMotDePasse(mdp, compte?.mot_de_passe)) { noter('connexion refusée', { ip: c.ip }); throw new Refus(401, 'Pseudo ou mot de passe incorrect.'); }
+      if (base.compte(compte.id)?.mot_de_passe !== compte.mot_de_passe) throw new Refus(401, 'Pseudo ou mot de passe incorrect.'); // changé pendant le calcul
       limites.oublier(`connexion:${c.ip}:${cle}`);
       connecter(c, compte.id);
       noter('connexion', { compte: compte.id });
@@ -117,22 +130,24 @@ export function creerApplication({ donnees, origine, invitation = '', enteteIp =
     }, { libre: true }],
     ['POST', /^\/api\/moi\/mot-de-passe$/, async (c) => {
       champs(c.corps, ['ancien', 'motDePasse']);
-      await exigerMotDePasse(c, c.corps.ancien);
+      const actuel = await exigerMotDePasse(c, c.corps.ancien);
       const cache = await cacherMotDePasse(await bonMotDePasse(c.corps.motDePasse, c.moi.pseudo));
-      base.changerMotDePasse(c.moi.id, cache, null);
+      if (!base.changerMotDePasse(c.moi.id, cache, null, actuel)) change();
       connecter(c, c.moi.id);
       noter('mot de passe changé', { compte: c.moi.id });
       return {};
     }],
     ['POST', /^\/api\/moi\/supprimer$/, async (c) => {
       champs(c.corps, ['motDePasse']);
-      await exigerMotDePasse(c, c.corps.motDePasse);
+      if (await exigerMotDePasse(c, c.corps.motDePasse) !== base.compte(c.moi.id)?.mot_de_passe) change();
       base.supprimerCompte(c.moi.id);
       c.entetes['Set-Cookie'] = biscuit('', 0);
       c.entetes['Clear-Site-Data'] = '"cache"';
       noter('compte supprimé', { compte: c.moi.id });
       return {};
     }],
+    ['GET', /^\/api\/moi\/appareils$/, (c) => ({ appareils: base.appareils(c.moi.id, empreinte(c.jeton)) })],
+    ['POST', /^\/api\/moi\/appareils\/fermer$/, (c) => { champs(c.corps, []); return { fermes: base.fermerAutres(c.moi.id, empreinte(c.jeton)) }; }],
     ['POST', /^\/api\/moi\/code$/, (c) => { freiner(`code:${c.moi.id}`, 10, HEURE); const codeAmi = codeAuHasard(10); base.changerCodeAmi(c.moi.id, codeAmi); return { codeAmi }; }],
     ['PUT', /^\/api\/moi\/fiche$/, (c) => { const f = fiche(c.corps); base.noterFiche(c.moi.id, JSON.stringify(f)); return { fiche: f }; }],
     ['DELETE', /^\/api\/moi\/fiche$/, (c) => { base.noterFiche(c.moi.id, null); return {}; }],
@@ -160,24 +175,29 @@ export function creerApplication({ donnees, origine, invitation = '', enteteIp =
     ['POST', /^\/api\/publications$/, (c) => {
       freiner(`publier:${c.moi.id}`, 40, JOUR);
       const { p, photos } = publication(c.corps, new Date(maintenant()).toISOString().slice(0, 10));
-      const r = base.publier(c.moi.id, p, photos);
+      const r = base.publier(c.moi.id, p, photos, placeMax);
+      if (r.trop) throw new Refus(413, 'Tu as trop de publications. Supprimes-en une ancienne.');
+      if (r.serveurPlein) { noter('place du serveur remplie'); throw new Refus(507, 'Le serveur n’a plus de place. Préviens la personne qui l’héberge.'); }
       if (r.plein) throw new Refus(413, 'Tu as rempli ta place pour les photos (150 Mo). Supprime d’anciennes publications.');
       return { publication: base.fil(c.moi.id, { id: r.id, limite: 1 })[0], deja: Boolean(r.deja) };
     }, { corps: CORPS_PUBLICATION }],
     ['GET', /^\/api\/publications\/([^/]+)$/, (c) => ({ publication: existe(base.fil(c.moi.id, { id: identifiant(c.id), limite: 1 })[0]) })],
+    ['PUT', /^\/api\/publications\/([^/]+)$/, (c) => { existe(base.modifierPublication(c.moi.id, identifiant(c.id), modification(c.corps))); return { publication: base.fil(c.moi.id, { id: c.id, limite: 1 })[0] }; }],
     ['DELETE', /^\/api\/publications\/([^/]+)$/, (c) => { existe(base.supprimerPublication(c.moi.id, identifiant(c.id))); return {}; }],
     ['PUT', /^\/api\/publications\/([^/]+)\/jaime$/, (c) => { existe(base.publicationVisible(c.moi.id, identifiant(c.id))); base.aimer(c.moi.id, c.id); return { jaimes: base.fil(c.moi.id, { id: c.id, limite: 1 })[0].jaimes }; }],
     ['DELETE', /^\/api\/publications\/([^/]+)\/jaime$/, (c) => { existe(base.publicationVisible(c.moi.id, identifiant(c.id))); base.nePlusAimer(c.moi.id, c.id); return { jaimes: base.fil(c.moi.id, { id: c.id, limite: 1 })[0].jaimes }; }],
     ['GET', /^\/api\/photos\/([^/]+)$/, (c) => {
       const image = existe(base.photoVisible(c.moi.id, identifiant(c.id)));
-      Object.assign(c.entetes, { 'Content-Type': 'image/jpeg', 'Cache-Control': 'private, max-age=3600', 'Content-Disposition': 'inline; filename="photo.jpg"' });
+      Object.assign(c.entetes, { 'Content-Type': 'image/jpeg', 'Cache-Control': 'private, no-cache', ETag: `"${c.id}"`, 'Content-Disposition': 'inline; filename="photo.jpg"' });
       return Buffer.from(image);
     }],
   ];
 
   function adresseDe(req) {
-    const brute = (enteteIp && req.headers[enteteIp.toLowerCase()]) || req.socket.remoteAddress || '';
-    const ip = String(brute).split(',')[0].trim().replace(/^::ffff:/, '').slice(0, 45);
+    // Un proxy ajoute la vraie adresse à la fin de la liste. Le début, lui, est écrit par le visiteur : il peut mentir.
+    const propre = (x) => String(x ?? '').split(',').at(-1).trim().replace(/^::ffff:/i, '');
+    const annoncee = enteteIp ? propre(req.headers[enteteIp.toLowerCase()]) : '';
+    const ip = isIP(annoncee) ? annoncee : propre(req.socket.remoteAddress);
     if (!isIPv6(ip)) return ip;
     const [debut, fin] = new URL(`http://[${ip.split('%')[0]}]`).hostname.slice(1, -1).split('::').map((x) => (x ? x.split(':') : []));
     return [...debut, ...(fin ? Array(8 - debut.length - fin.length).fill('0') : []), ...(fin ?? [])].slice(0, 4).join(':'); // une box a tout un bloc IPv6 : on compte le bloc
@@ -199,7 +219,7 @@ export function creerApplication({ donnees, origine, invitation = '', enteteIp =
     if (!/^application\/json(;\s*charset=utf-8)?$/i.test(req.headers['content-type'] ?? '')) throw new Refus(415, 'Demande incorrecte.');
   }
   async function repondreApi(req, res, url) {
-    const c = { ip: adresseDe(req), entetes: {}, recherche: url.searchParams, jeton: null, moi: null, corps: null, id: null };
+    const c = { ip: adresseDe(req), appareil: nomAppareil(req.headers['user-agent']), entetes: {}, recherche: url.searchParams, jeton: null, moi: null, corps: null, id: null };
     freiner(`tout:${c.ip}`, 1500, 5 * MIN);
     verifierProvenance(req);
     const possibles = ROUTES.map((r) => [r, url.pathname.match(r[1])]).filter(([, m]) => m);
@@ -214,12 +234,16 @@ export function creerApplication({ donnees, origine, invitation = '', enteteIp =
     c.id = m[1] ?? null;
     if (req.method !== 'GET') {
       const gros = corps > CORPS;
-      if (gros && envois >= ENVOIS_EN_MEME_TEMPS) throw new Refus(503, 'Le serveur est occupé. Réessaie dans un instant.', { fermer: true });
-      if (gros) envois += 1;
-      try { c.corps = await lireCorps(req, corps); } finally { if (gros) envois -= 1; }
+      const qui = c.moi?.id, siens = envoisDe.get(qui) ?? 0;
+      if (gros && (envois >= ENVOIS_EN_MEME_TEMPS || siens >= ENVOIS_PAR_COMPTE)) throw new Refus(503, 'Le serveur est occupé. Réessaie dans un instant.', { fermer: true });
+      if (gros) { envois += 1; envoisDe.set(qui, siens + 1); }
+      try { c.corps = await lireCorps(req, corps); } finally { if (gros) { envois -= 1; const n = envoisDe.get(qui) - 1; if (n) envoisDe.set(qui, n); else envoisDe.delete(qui); } }
+      // La connexion a pu être fermée pendant l'envoi : on vérifie encore.
+      if (c.moi) { c.moi = base.compteDeSession(empreinte(c.jeton)); if (!c.moi && !libre) throw new Refus(401, 'Connecte-toi pour continuer.'); }
     }
     const r = await action(c);
     const brut = Buffer.isBuffer(r);
+    if (brut && req.headers['if-none-match'] === c.entetes.ETag) { res.writeHead(304, { ...API, ...c.entetes }).end(); return; } // l'accès vient d'être revérifié
     const contenu = brut ? r : Buffer.from(JSON.stringify(r));
     res.writeHead(200, { ...API, 'Content-Type': 'application/json; charset=utf-8', ...c.entetes, 'Content-Length': contenu.length }).end(contenu);
   }

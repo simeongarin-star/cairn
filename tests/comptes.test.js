@@ -244,6 +244,104 @@ test('ne plus être ami retire l’accès tout de suite, et supprimer son compte
   assert.equal(base.compteParPseudo('hugo2'), null);
   assert.equal(base.photoVisible(h1.id, p.photos[0].id), null);
 });
+// Failles trouvées pendant l'audit du 24 décembre 2026 : un test pour chacune.
+const dormir = (ms) => new Promise((ok) => { setTimeout(ok, ms); });
+test('mentir sur son adresse ne donne pas plus d’essais', async () => {
+  const codes = [];
+  for (let i = 0; i < 12; i++) codes.push((await appeler('POST', '/api/connexion', { ip: `5.5.5.${i}, 10.66.0.1`, corps: { pseudo: 'Fantome', motDePasse: 'faux mot de passe' } })).code);
+  assert.deepEqual([codes[9], codes[10]], [401, 429]);
+  const bidon = [];
+  for (let i = 0; i < 12; i++) bidon.push((await appeler('POST', '/api/connexion', { ip: `bidon-${i}`, corps: { pseudo: 'Fantome2', motDePasse: 'faux mot de passe' } })).code);
+  assert.equal(bidon[10], 429);
+});
+test('une connexion lancée pendant un changement de mot de passe ne survit pas', async () => {
+  const x = await creer('Ines'), M2 = 'nuage tempete orage pluie';
+  let survit = 0, reussis = 0;
+  for (let i = 0; i < 6; i++) {
+    const [avant, apres] = i % 2 ? [M2, MDP] : [MDP, M2];
+    const change = appeler('POST', '/api/moi/mot-de-passe', { cookie: x.cookie, corps: { ancien: avant, motDePasse: apres } });
+    const vols = await Promise.all([0, 20, 40, 60].map(async (ms) => { await dormir(ms + i * 5); return appeler('POST', '/api/connexion', { ip: nouvelleIp(), corps: { pseudo: 'Ines', motDePasse: avant } }); }));
+    const r = await change;
+    if (r.code === 200) { reussis += 1; x.cookie = r.cookie; }
+    for (const v of vols) if (v.code === 200 && (await appeler('GET', '/api/fil', { cookie: v.cookie })).code === 200) survit += 1;
+  }
+  assert.deepEqual([reussis, survit], [6, 0]);
+});
+test('récupérer son compte l’emporte toujours sur un voleur connecté', async () => {
+  const x = await creer('Jade');
+  let { cookie, secours } = x, mdp = MDP;
+  for (let i = 0; i < 8; i++) {
+    const neuf = i % 2 ? MDP : 'nuage tempete orage pluie';
+    const vol = appeler('POST', '/api/moi/mot-de-passe', { cookie, corps: { ancien: mdp, motDePasse: 'pirate vole le compte ici' } });
+    await dormir(i * 10);
+    const s = await appeler('POST', '/api/secours', { ip: nouvelleIp(), corps: { pseudo: 'Jade', code: secours, motDePasse: neuf } });
+    const v = await vol;
+    assert.equal(s.code, 200);
+    if (v.cookie) assert.equal((await appeler('GET', '/api/fil', { cookie: v.cookie })).code, 401);
+    const l = await appeler('POST', '/api/connexion', { ip: nouvelleIp(), corps: { pseudo: 'Jade', motDePasse: neuf } });
+    assert.equal(l.code, 200);
+    ({ cookie } = l); secours = s.json.secours; mdp = neuf;
+  }
+});
+test('une connexion fermée pendant un envoi lent ne peut plus rien faire', async () => {
+  const x = await creer('Karim'), corps = JSON.stringify(sortie({ cle: 'lente' }));
+  const code = await new Promise((ok, echec) => {
+    const r = request({ host: '127.0.0.1', port, method: 'POST', path: '/api/publications', headers: { Host: `localhost:${port}`, 'X-Test-Ip': nouvelleIp(), Origin: origine, 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(corps), Cookie: x.cookie } }, (res) => { res.resume(); ok(res.statusCode); });
+    r.on('error', echec);
+    r.write(corps.slice(0, 10));
+    dormir(80).then(() => appeler('POST', '/api/deconnexion', { cookie: x.cookie })).then(() => r.end(corps.slice(10)));
+  });
+  assert.equal(code, 401);
+});
+test('un compte ne peut pas prendre toutes les places d’envoi', async () => {
+  const lents = Array.from({ length: 6 }, () => { const r = request({ host: '127.0.0.1', port, method: 'POST', path: '/api/publications', headers: { Host: `localhost:${port}`, 'X-Test-Ip': '10.55.0.1', Origin: origine, 'Content-Type': 'application/json', 'Content-Length': 90000, Cookie: chloe.cookie } }, (res) => res.resume()); r.on('error', () => {}); r.write('{'); return r; });
+  await dormir(150);
+  assert.equal((await publier(bilal, {})).code, 200);
+  lents.forEach((r) => r.destroy());
+  await dormir(100);
+  assert.equal((await publier(chloe, {})).code, 200);
+});
+test('la fiche ne garde que des rangs, jamais une position exacte', async () => {
+  const scores = { detente: 2.71, shoot: 1.02, force: 3.82, vitesse: 6, endurance: null, regularite: 0 };
+  const f = (await appeler('PUT', '/api/moi/fiche', { cookie: alba.cookie, corps: { scores, rang: 'C', niveau: 3, semaine: 2 } })).json.fiche;
+  assert.deepEqual(f.scores, { detente: 2.5, shoot: 1.5, force: 3.5, vitesse: 5.5, endurance: null, regularite: 0.5 });
+});
+test('pseudos imités et textes invisibles', async () => {
+  for (const pseudo of ['\u0251lba', '\u0269lba', 'al\u0253a', 'a\u200blba']) assert.equal((await appeler('POST', '/api/inscription', { ip: nouvelleIp(), corps: { invitation: 'ESSAI-CAIRN', pseudo, motDePasse: MDP } })).code, 400, pseudo);
+  for (const titre of ['\u200b\u200b', '\u3164', '\u2800\u200d']) assert.equal((await publier(chloe, { titre })).code, 400);
+  assert.equal((await publier(chloe, { titre: `Zal${'\u0301\u0302'.repeat(20)}go 👨‍👩‍👧` })).json.publication.titre.length < 20, true);
+});
+test('modifier : seulement les siennes, et un trajet ne peut qu’être retiré', async () => {
+  const p = (await publier(alba, { trace: [[[45.9, 6.13], [45.91, 6.14]]] })).json.publication, c = `/api/publications/${p.id}`;
+  for (const qui of [bilal, chloe]) assert.equal((await appeler('PUT', c, { cookie: qui.cookie, corps: { titre: 'Pirate', texte: '' } })).code, 404);
+  for (const plus of [{ trace: [[[1, 1], [2, 2]]] }, { stats: { duree: 1 } }, { sansTrajet: 'oui' }, { titre: ' ' }]) assert.equal((await appeler('PUT', c, { cookie: alba.cookie, corps: { titre: 'Nouveau', texte: '', ...plus } })).code, 400);
+  const m = (await appeler('PUT', c, { cookie: alba.cookie, corps: { titre: 'Nouveau', texte: 'Texte' } })).json.publication;
+  assert.deepEqual([m.titre, m.texte, m.trace], ['Nouveau', 'Texte', p.trace]);
+  assert.equal((await appeler('PUT', c, { cookie: alba.cookie, corps: { titre: 'Nouveau', texte: '', sansTrajet: true } })).json.publication.trace, null);
+  assert.equal((await appeler('GET', c, { cookie: bilal.cookie })).json.publication.trace, null);
+});
+test('voir ses appareils et déconnecter les autres', async () => {
+  const x = await creer('Lou'), ouvrir = (agent) => appeler('POST', '/api/connexion', { ip: nouvelleIp(), corps: { pseudo: 'Lou', motDePasse: MDP }, entetes: { 'User-Agent': agent } });
+  await ouvrir('<script>alert(1)</script>');
+  const autre = (await ouvrir('Mozilla/5.0 (iPhone; CPU iPhone OS 19_0 like Mac OS X) Version/19.0 Safari/604.1')).cookie;
+  const { appareils } = (await appeler('GET', '/api/moi/appareils', { cookie: autre })).json;
+  assert.deepEqual(appareils.map((a) => [a.appareil, a.actuel]), [['iPhone · Safari', true], ['Appareil inconnu', false], ['Appareil inconnu', false]]);
+  assert.deepEqual(Object.keys(appareils[0]).sort(), ['actuel', 'appareil', 'vu']); // aucun jeton
+  assert.equal((await appeler('POST', '/api/moi/appareils/fermer', { cookie: autre })).json.fermes, 2);
+  assert.deepEqual([(await appeler('GET', '/api/fil', { cookie: x.cookie })).code, (await appeler('GET', '/api/fil', { cookie: autre })).code, (await appeler('GET', '/api/fil', { cookie: alba.cookie })).code], [401, 200, 200]);
+});
+test('photo déjà vue : l’accès est revérifié à chaque fois', async () => {
+  const c = `/api/photos/${publiee.photos[0].id}`, entetes = { 'If-None-Match': `"${publiee.photos[0].id}"` };
+  assert.equal((await appeler('GET', c, { cookie: bilal.cookie })).entetes['cache-control'], 'private, no-cache');
+  assert.equal((await appeler('GET', c, { cookie: bilal.cookie, entetes })).code, 304);
+  assert.equal((await appeler('GET', c, { cookie: chloe.cookie, entetes })).code, 404);
+  assert.equal((await appeler('GET', c, { entetes })).code, 401);
+});
+test('serveur plein : on ne publie plus, mais on peut toujours lire et supprimer', () => {
+  const p = { cle: 'pleine', sport: 'rando', titre: 't', texte: '', jour: '2026-12-24', stats: { duree: 5 }, trace: null };
+  assert.deepEqual(base.publier(chloe.id, p, [], 1000), { serveurPlein: true });
+  assert.ok(base.publier(chloe.id, p, [], 5e9).id);
+});
 test('le journal du serveur ne contient ni mot de passe, ni pseudo, ni code', () => {
   assert.ok(journal.some((x) => x.evenement === 'connexion refusée'));
   assert.doesNotMatch(JSON.stringify(journal), /mot de passe incorrect|lac montagne|Alba|faux mot/);

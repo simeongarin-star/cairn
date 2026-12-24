@@ -10,6 +10,7 @@ services:
       CAIRN_INVITATION: ${CAIRN_INVITATION:-}
       CAIRN_ENTETE_IP: ${CAIRN_ENTETE_IP:-}
       CAIRN_COMPTES_MAX: ${CAIRN_COMPTES_MAX:-100}
+      CAIRN_PLACE_MO: ${CAIRN_PLACE_MO:-5000}
     ports:
       - "127.0.0.1:${CAIRN_PORT:-8080}:8080" # jamais ouvert sur le réseau : seul le proxy ou le tunnel de la machine y accède
     volumes:

@@ -1,6 +1,6 @@
 // Tout ce qui arrive est vérifié ici. Un champ inconnu, trop long ou impossible est refusé.
 import { SPORTS } from '../app/js/config/sports.js';
-import { STATS } from '../app/js/config/seuils.js';
+import { RANGS, STATS } from '../app/js/config/seuils.js';
 import { rangGlobal } from '../app/js/logique/rangs.js';
 import { jourValide, jourVersNombre } from '../app/js/logique/dates.js';
 import { STATS_MIN_POUR_RANG_GLOBAL } from '../app/js/config/seuils.js';
@@ -24,9 +24,11 @@ export function texte(v, max, { min = 0, lignes = false, nom = 'Ce texte' } = {}
   if (v === undefined || v === null) v = '';
   if (typeof v !== 'string' || v.length > max * 4) refuser(`${nom} est trop long.`);
   // On enlève les caractères invisibles qui servent à piéger l'affichage.
-  let t = v.normalize('NFC').replace(/[\u202a-\u202e\u2066-\u2069\ufeff]/g, '').replaceAll('\r\n', '\n').replace(lignes ? /[^\P{Cc}\n]/gu : /\p{Cc}/gu, ' ').trim();
+  let t = v.normalize('NFC').replace(/[^\P{Cf}\u200d]|[\u2028\u2029]/gu, '').replaceAll('\r\n', '\n').replace(lignes ? /[^\P{Cc}\n]/gu : /\p{Cc}/gu, ' ').trim();
   if (lignes) t = t.replace(/\n{3,}/g, '\n\n');
   if (!t.isWellFormed()) refuser('Demande incorrecte.');
+  if (/^[\s\u200d\p{M}\u115f\u1160\u3164\uffa0\u2800]*$/u.test(t)) t = ''; // que des caractères invisibles
+  t = t.replace(/(\p{M}{4})\p{M}+/gu, '$1'); // pas de pile d'accents qui déborde
   const n = [...t].length;
   if (n < min) refuser(`${nom} est vide.`);
   if (n > max) refuser(`${nom} est trop long (${max} caractères au maximum).`);
@@ -43,8 +45,8 @@ const RESERVES = new Set(['admin', 'administrateur', 'administrator', 'root', 'c
 export function pseudo(v) {
   if (typeof v !== 'string' || v.length > 80) refuser('Choisis un pseudo de 3 à 20 caractères.');
   const p = v.normalize('NFKC').trim();
-  // Lettres latines seulement : un « а » russe ne peut pas imiter un « a ».
-  if (!/^[\p{Script=Latin}0-9][\p{Script=Latin}0-9_.-]{2,19}$/u.test(p)) refuser('Ton pseudo doit faire 3 à 20 caractères : des lettres, des chiffres, point, tiret ou _.');
+  // Lettres françaises seulement : un « а » russe ou un « ɑ » phonétique ne peut pas imiter un « a ».
+  if (!/^[\p{L}0-9][\p{L}0-9_.-]{2,19}$/u.test(p) || !/^[a-z0-9œæ_.-]+$/.test(clePseudo(p))) refuser('Ton pseudo doit faire 3 à 20 caractères : des lettres, des chiffres, point, tiret ou _.');
   if (RESERVES.has(clePseudo(p))) refuser('Ce pseudo est réservé.');
   return p;
 }
@@ -101,12 +103,20 @@ export function publication(corps, aujourdhui) {
   });
   return { p: { cle: corps.cle, sport, titre: texte(corps.titre, 60, { min: 1, nom: 'Le titre' }), texte: texte(corps.texte, 500, { lignes: true }), jour: corps.jour, stats: statsPropres(corps.stats, sport), trace }, photos };
 }
-// Les stats partagées avec les amis. Le rang est recalculé ici, jamais cru sur parole.
+export function modification(corps) {
+  champs(corps, ['titre', 'texte', 'sansTrajet']);
+  if (corps.sansTrajet !== undefined && typeof corps.sansTrajet !== 'boolean') refuser('Demande incorrecte.');
+  return { titre: texte(corps.titre, 60, { min: 1, nom: 'Le titre' }), texte: texte(corps.texte, 500, { lignes: true }), sansTrajet: corps.sansTrajet === true };
+}
+// Les stats partagées avec les amis : le rang de chaque stat, jamais la position exacte, qui permettrait de recalculer une mesure ou un poids.
 export function fiche(corps) {
-  champs(corps, ['scores', 'niveau', 'semaine']);
+  champs(corps, ['scores', 'rang', 'niveau', 'semaine']);
   const ids = STATS.map((s) => s.id);
   champs(corps.scores, ids);
-  const scores = Object.fromEntries(ids.map((id) => [id, corps.scores[id] === undefined || corps.scores[id] === null ? null : dixieme(entre(corps.scores[id], 0, 6, 'Stats'), 2)]));
+  const scores = Object.fromEntries(ids.map((id) => [id, corps.scores[id] === undefined || corps.scores[id] === null ? null : Math.min(5, Math.floor(entre(corps.scores[id], 0, 6, 'Stats'))) + 0.5]));
   const remplis = Object.values(scores).filter((x) => x !== null);
-  return { scores, rang: remplis.length >= STATS_MIN_POUR_RANG_GLOBAL ? rangGlobal(remplis)?.rang ?? null : null, niveau: entier(corps.niveau, 1, 200, 'Niveau'), semaine: entier(corps.semaine, 0, 50, 'Séances') };
+  // Le rang global annoncé doit coller aux stats, à un rang près (les stats reçues sont arrondies).
+  const calcule = remplis.length >= STATS_MIN_POUR_RANG_GLOBAL ? rangGlobal(remplis)?.rang ?? null : null, annonce = corps.rang ?? calcule;
+  if (annonce !== calcule && !(calcule && RANGS.includes(annonce) && Math.abs(RANGS.indexOf(annonce) - RANGS.indexOf(calcule)) <= 1)) refuser('Ce rang n’est pas possible.');
+  return { scores, rang: annonce, niveau: entier(corps.niveau, 1, 200, 'Niveau'), semaine: entier(corps.semaine, 0, 50, 'Séances') };
 }
