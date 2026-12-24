@@ -16,7 +16,8 @@ export function radar(stats, autre = null) {
 
   const texteAutre = autre ? ` ${autre.nom} : ${stats.map((s, i) => `${s.stat.nom} ${autre.scores[i] === null ? 'non mesurée' : RANGS[Math.min(5, Math.floor(autre.scores[i]))]}`).join(', ')}.` : '';
 
-  return h('svg', { viewBox: '0 28 300 242', class: 'radar', role: 'img', 'aria-label': `Graphique des stats. ${resume}.${texteAutre}` },
+  // À 4 ou 5 stats, les noms des côtés sont plus près du bord : on élargit le dessin.
+  return h('svg', { viewBox: stats.length < 6 ? '-16 28 332 242' : '0 28 300 242', class: 'radar', role: 'img', 'aria-label': `Graphique des stats. ${resume}.${texteAutre}` },
     [1, 2, 3, 4, 5, 6].map((n) => h('polygon', { class: 'radar-grille', points: polygone(stats.map(() => n)) })),
     stats.map((_, i) => { const [x, y] = point(i, 6); return h('line', { class: 'radar-grille', x1: C, y1: C, x2: x, y2: y }); }),
     h('polygon', { class: 'radar-forme', points: polygone(stats.map((s) => s.score ?? 0)) }),

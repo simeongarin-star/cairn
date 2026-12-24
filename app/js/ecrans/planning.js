@@ -6,10 +6,11 @@ import { dateLongue, jourCourt, nomPeriode, pluriel } from '../interface/textes.
 import { etat, enregistrerSeance, supprimerSeance, changerSeances, enregistrerProfil, nouvelId } from '../donnees/magasin.js';
 import { OBJECTIFS, REGLES, ECHAUFFEMENT } from '../config/programme.js';
 import { SPORTS } from '../config/sports.js';
-import { creerProgramme, erreurProgramme, erreurCreneau, estFaite, numeroJour } from '../logique/programme.js';
-import { periode, debutSemaine, jourLocal, ajouterJours, jourValide } from '../logique/dates.js';
+import { creerProgramme, erreurProgramme, erreurCreneau, estFaite, numeroJour, seancesRatees, jourDeRattrapage, exercicesPrevus } from '../logique/programme.js';
+import { periode, debutSemaine, jourLocal, ajouterJours, jourValide, dateHeureLocale } from '../logique/dates.js';
 import { lireNombre, duree } from '../logique/nombres.js';
 import { nouvelleSeance } from './fin-seance.js';
+import { commencerGuidee, listeEtapes } from './consignes.js';
 import { preparerSortie } from './gps.js';
 
 const JOURS = ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi', 'Dimanche'];
@@ -28,6 +29,8 @@ export function ecranPlanning({ rafraichir }) {
   const semaine = etat.seances.filter((s) => s.date >= p.debut && s.date <= p.fin), faites = semaine.filter((s) => estFaite(s, etat.activites)).length;
   return { titre: 'Planning', contenu: [
     h('div', { class: 'deux-boutons' }, h('a', { class: 'bouton', href: '#/planning/programme' }, 'Créer un programme'), h('a', { class: 'bouton secondaire', href: '#/prevue/nouvelle' }, 'Ajouter')),
+    etat.brouillons.guidee && h('a', { class: 'bouton', href: '#/guidee' }, 'Reprendre ma séance en cours'),
+    vue.decalage === 0 && carteRatees(aujourdhui),
     h('section', { class: 'carte' },
       h('div', { class: 'periode' },
         h('button', { type: 'button', id: 'semaine-avant', class: 'rond', 'aria-label': 'Semaine précédente', onclick: () => changer(vue.decalage - 1) }, icone('gauche')),
@@ -46,6 +49,25 @@ export function ecranPlanning({ rafraichir }) {
               estFaite(s, etat.activites) ? h('span', { class: 'fait' }, 'Fait') : icone('droite')))));
       }))),
     h('a', { class: 'bouton secondaire', href: '#/planning/emploi' }, 'Mon emploi du temps')] };
+}
+
+// Les séances ratées de la semaine : à déplacer si c'est possible sans danger, sinon à laisser.
+function carteRatees(aujourdhui) {
+  const ratees = seancesRatees(etat.seances, etat.activites, aujourdhui);
+  if (!ratees.length) return null;
+  const garder = (s, x, texte) => essayer(async () => { await enregistrerSeance({ ...s, ...x }); message(texte, 'Annuler', () => enregistrerSeance(s)); });
+  const nomJour = (d) => JOURS[numeroJour(d)].toLowerCase();
+  const liste = ratees.map((s) => [s, jourDeRattrapage(s, { seances: etat.seances, activites: etat.activites, emploi: emploi(), vacances: vacances() }, aujourdhui, dateHeureLocale().slice(11, 16))]);
+  const perdues = liste.filter(([, jour]) => !jour).map(([s]) => s);
+  return h('section', { class: 'carte' }, h('h2', {}, ratees.length > 1 ? 'Séances ratées' : 'Séance ratée'),
+    h('ul', { class: 'liste' }, liste.filter(([, jour]) => jour).map(([s, jour]) => {
+      const quand = `${jour.date === aujourdhui ? 'aujourd’hui' : nomJour(jour.date)}, ${hh(jour.heure)}`;
+      return h('li', { class: 'ratee' }, h('a', { class: 'ligne', href: `#/prevue/${encodeURIComponent(s.id)}` }, h('span', { class: 'pousse' }, h('span', { class: 'fort bloc' }, s.titre), h('span', { class: 'discret' }, `Prévue ${dateLongue(s.date).toLowerCase()}`)), icone('droite')),
+        h('button', { type: 'button', class: 'bouton secondaire', onclick: () => garder(s, jour, `${s.titre} : ${quand}.`) }, `Déplacer à ${quand}`),
+        h('button', { type: 'button', class: 'lien', onclick: () => garder(s, { laissee: true }, 'Séance laissée de côté.') }, 'Laisser tomber'));
+    })),
+    perdues.length > 0 && [h('p', {}, h('span', { class: 'fort' }, `${perdues.map((s) => `${s.titre} (${nomJour(s.date)})`).join(', ')}. `), 'Pas de bon jour pour rattraper sans trop en faire : laisse tomber, le programme continue.'),
+      h('button', { type: 'button', class: 'bouton secondaire', onclick: () => essayer(async () => { const annuler = await changerSeances(perdues, perdues.map((s) => ({ ...s, laissee: true }))); message('Laissé de côté.', 'Annuler', annuler); }) }, 'OK, je laisse')]);
 }
 
 export function ecranProgramme({ aller, rafraichir }) {
@@ -115,17 +137,26 @@ export function ecranSeancePrevue({ id, aller }) {
   if (!s) return null;
   const idFinal = s.id ?? nouvelId(), faite = !nouvelle && estFaite(s, etat.activites);
   const commencer = () => essayer(async () => {
+    const exercices = exercicesPrevus(s);
     if (s.sport === 'muscu') {
-      if (!etat.brouillons.muscu) await nouvelleSeance('muscu', { exercices: (s.exercices ?? []).map((exo) => ({ exo, series: [] })), actif: s.exercices?.length ? 0 : -1 });
+      if (!etat.brouillons.muscu) await nouvelleSeance('muscu', { prevue: s.id, exercices: exercices.map((exo) => ({ exo, series: [] })), actif: exercices.length ? 0 : -1 });
       aller('#/seance');
-    } else if (['course', 'velo', 'rando', 'marche'].includes(s.sport)) { preparerSortie(s.sport); aller('#/gps'); } else aller(s.sport === 'basket' ? '#/basket' : s.sport === 'peche' ? '#/peche' : '#/sport/autre');
+    } else if (['course', 'velo', 'rando', 'marche'].includes(s.sport)) { preparerSortie(s.sport, null, s.id); aller('#/gps');
+    } else if (s.genre === 'shoot' || (s.programme && s.titre === 'Tirs tranquilles')) {
+      if (!etat.brouillons.shoot) await nouvelleSeance('shoot', { prevue: s.id, tirs: [], position: null });
+      aller('#/shoot');
+    } else if (s.etapes?.length) {
+      const bonne = await commencerGuidee(s);
+      aller('#/guidee');
+      if (!bonne) message('Termine d’abord cette séance.');
+    } else aller(s.sport === 'basket' ? '#/basket' : s.sport === 'peche' ? '#/peche' : '#/sport/autre');
   });
   const formulaire = h('form', { class: 'carte', novalidate: true, onsubmit: async (e) => {
     e.preventDefault();
     const v = Object.fromEntries(new FormData(formulaire)), d = lireNombre(v['p-duree']), sport = v['p-sport'];
     if (montrerErreurs(formulaire, { ...(!jourValide(v['p-date']) && { 'p-date': 'Choisis une date.' }), ...(!(d >= 5 && d <= 600) && { 'p-duree': 'Entre 5 et 600 minutes.' }) })) return;
     await essayer(async () => {
-      const { heure: _, ...base } = s;
+      const { heure: _, laissee: __, ...base } = s;
       await enregistrerSeance({ ...base, id: idFinal, sport, titre: v['p-titre'].trim() || SPORTS.find((x) => x.id === sport).nom, date: v['p-date'], duree: d, ...(v['p-heure'] && { heure: v['p-heure'] }) });
       aller('#/planning'); message(nouvelle ? 'Séance ajoutée au planning.' : 'Séance modifiée.');
     });
@@ -139,7 +170,7 @@ export function ecranSeancePrevue({ id, aller }) {
   return { titre: nouvelle ? 'Ajouter une séance' : s.titre, retour: '#/planning', contenu: [
     !nouvelle && h('section', { class: 'carte' }, h('p', { class: 'fort' }, [dateLongue(s.date), s.heure && hh(s.heure), duree(s.duree)].filter(Boolean).join(' · ')),
       s.allegee && h('p', { class: 'discret' }, 'Semaine légère : fais-en moins, c’est voulu.'),
-      s.etapes?.length > 0 && h('ol', { class: 'etapes' }, s.etapes.map((t) => h('li', {}, t))),
+      s.etapes?.length > 0 && listeEtapes(s),
       s.etapes?.includes(ECHAUFFEMENT) && h('p', { class: 'discret' }, 'Exemple d’échauffement en vidéo : ', h('a', { class: 'lien-texte', href: 'https://ucalgary.ca/shred-injuries/all-sports/basketball', target: '_blank', rel: 'noopener' }, 'SHRED Basketball'), ' (université de Calgary, en anglais).'),
       faite ? h('p', { class: 'fait' }, 'Séance faite') : [h('button', { type: 'button', class: 'bouton', onclick: commencer }, s.sport === 'muscu' && etat.brouillons.muscu ? 'Reprendre ma séance en cours' : 'Commencer'),
         h('button', { type: 'button', class: 'bouton secondaire', onclick: () => essayer(() => enregistrerSeance({ ...s, fait: true })) }, 'Marquer comme faite')],

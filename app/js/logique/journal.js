@@ -32,17 +32,29 @@ export function bilan(activites, { debut, fin }) {
 }
 
 // Jours actifs par semaine sur 28 jours, aujourd'hui compris. null = pas encore d'activité.
-export function regularite(activites, aujourdhui) {
+// Indulgent : on saute les semaines de pause (blessure, examens…), puis on oublie la moins bonne des 4 semaines.
+export function regularite(activites, aujourdhui, pauses = []) {
+  // Une pause peut faire remonter une vieille semaine moins bonne : on garde toujours le meilleur des deux calculs.
+  if (pauses.length) { const sans = regularite(activites, aujourdhui); return sans === null ? null : Math.max(sans, moyenneSemaines(activites, aujourdhui, pauses)); }
+  return moyenneSemaines(activites, aujourdhui, pauses);
+}
+function moyenneSemaines(activites, aujourdhui, pauses) {
   const comptees = activites.filter((a) => sportParId(a.sport).regularite);
   if (!comptees.length) return null;
-  const fin = jourVersNombre(aujourdhui);
-  const jours = new Set(comptees.map((a) => jourVersNombre(a.debut)).filter((n) => n <= fin && n > fin - 28));
-  return jours.size / 4;
+  const actifs = new Set(comptees.map((a) => a.debut.slice(0, 10))), semaines = [0, 0, 0, 0];
+  for (let jour = aujourdhui, vus = 0, comptes = 0; comptes < 28 && vus < 364; jour = ajouterJours(jour, -1), vus += 1) {
+    if (pauses.includes(debutSemaine(jour))) continue;
+    if (actifs.has(jour)) semaines[Math.floor(comptes / 7)] += 1;
+    comptes += 1;
+  }
+  const gardees = semaines.sort((a, b) => b - a).slice(0, 3);
+  return gardees.reduce((t, n) => t + n, 0) / 3;
 }
 
 // Jours actifs cette semaine, et nombre de semaines d'affilée où l'objectif est atteint.
 // La semaine en cours compte dès que l'objectif est atteint, et ne casse jamais la série avant dimanche soir.
-export function objectifAtteint(activites, aujourdhui, objectif) {
+// Une semaine de pause ne compte pas, mais ne casse rien non plus.
+export function objectifAtteint(activites, aujourdhui, objectif, pauses = []) {
   const semaines = new Map();
   for (const a of activites) {
     const jour = a.debut.slice(0, 10), lundi = debutSemaine(jour);
@@ -50,7 +62,7 @@ export function objectifAtteint(activites, aujourdhui, objectif) {
   }
   const jours = (lundi) => semaines.get(lundi)?.size ?? 0, cette = debutSemaine(aujourdhui), faits = jours(cette);
   let serie = faits >= objectif ? 1 : 0;
-  for (let lundi = ajouterJours(cette, -7); jours(lundi) >= objectif; lundi = ajouterJours(lundi, -7)) serie += 1;
+  for (let lundi = ajouterJours(cette, -7); jours(lundi) >= objectif || pauses.includes(lundi); lundi = ajouterJours(lundi, -7)) if (jours(lundi) >= objectif) serie += 1;
   return { faits, serie };
 }
 

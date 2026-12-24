@@ -30,9 +30,10 @@ export function manque(stat, valeur) {
   return { rang: suivant, cible, ecart: Math.abs(cible - valeur) };
 }
 
-export function rangGlobal(scores) {
+// coefs : le poids de chaque score, dans le même ordre. Sans coefs, tout compte pareil.
+export function rangGlobal(scores, coefs = scores.map(() => 1)) {
   if (scores.length < STATS_MIN_POUR_RANG_GLOBAL) return null;
-  const moyenne = scores.reduce((a, b) => a + b, 0) / scores.length;
+  const moyenne = scores.reduce((t, s, i) => t + s * coefs[i], 0) / coefs.reduce((a, b) => a + b, 0);
   const indice = Math.min(5, Math.floor(moyenne + 1e-9));
   return { rang: RANGS[indice], suivant: RANGS[indice + 1] ?? null, moyenne, part: Math.min(1, moyenne - indice) };
 }

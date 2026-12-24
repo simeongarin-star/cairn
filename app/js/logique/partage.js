@@ -47,7 +47,7 @@ export function statsPubliques(a, exercices = []) {
     tirs: a.tirs?.length ? (({ marques, tentes }) => ({ marques, tentes }))(compter(a.tirs)) : null,
     muscu: a.muscu ? { exercices: a.muscu.exercices.filter((e) => e.series.length).slice(0, 20).map((e) => {
       const exo = exerciceParId(e.exo, exercices), mieux = meilleureSerie(exo, e.series)?.serie;
-      return garder({ nom: exo.nom, series: e.series.length, poids: mieux?.poids || null, reps: mieux?.reps });
+      return garder({ nom: exo.nom, series: e.series.length, poids: mieux?.poids || null, reps: mieux?.reps, secondes: mieux?.secondes });
     }) } : null,
     prises: a.peche?.prises.length ? a.peche.prises.slice(0, 40).map((p) => garder({ espece: p.espece, taille: p.taille, poids: p.poids, leurre: p.leurre })) : null,
   });
@@ -57,7 +57,7 @@ export function statsPubliques(a, exercices = []) {
 export function fichePublique(profil, activites, aujourdhui) {
   const lundi = debutSemaine(aujourdhui);
   return {
-    scores: Object.fromEntries(profil.stats.map((s) => [s.stat.id, s.score === null ? null : Math.min(5, Math.floor(s.score)) + 0.5])),
+    scores: Object.fromEntries(profil.stats.map((s) => [s.stat.id, s.score === null || s.coef === 0 ? null : Math.min(5, Math.floor(s.score)) + 0.5])),
     rang: profil.global?.rang ?? null,
     niveau: Math.min(200, profil.niveau),
     semaine: Math.min(50, activites.filter((a) => a.debut.slice(0, 10) >= lundi && a.debut.slice(0, 10) <= aujourdhui).length),

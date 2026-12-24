@@ -49,8 +49,9 @@ Puis ouvrir http://localhost:8123.
 - **Shoot et force automatiques** : une séance d'au moins 20 tirs, ou une série de 3 à 12 répétitions au développé couché, met la stat à jour. Supprimer la séance retire aussi la mesure.
 - **Zones de tir** : dimensions officielles FIBA (`app/js/logique/basket.js`).
 - **Objectif de la semaine** : nombre de jours actifs, de 2 à 5. La série compte les semaines réussies d'affilée.
-- **Régularité** : nombre de jours actifs sur les 28 derniers jours, divisé par 4.
-- **Rang global** : moyenne des positions sur l'échelle E → S, à partir de 3 stats.
+- **Shoot** : moyenne des 5 dernières séances. **Force** : la meilleure des 3 dernières mesures. Une mauvaise séance ne fait donc pas tomber le rang.
+- **Régularité** : jours actifs par semaine sur les 4 dernières semaines, sans la moins bonne. Une semaine en pause (blessure, examens) ne fait pas baisser la note.
+- **Rang global** : moyenne des positions sur l'échelle E → S, à partir de 3 stats. Chacun choisit l'importance de ses stats : « À bosser » compte double (2 au maximum), « Pas pour moi » enlève la stat du profil et du rang (2 au maximum). La régularité compte pour la moitié.
 - **Valeur d'une stat** : la mesure la plus récente. Le record est affiché à part.
 
 ## Vie privée
@@ -95,6 +96,8 @@ Essai sur le PC : `npm run essai`, code d'invitation `ESSAI-CAIRN`, code de l'am
 ## L'assistant de programme
 
 Des règles écrites dans `app/js/config/programme.js`, sans intelligence artificielle ni service payant : 48 h entre deux séances de sauts, un jour de repos au moins, une semaine légère sur 4, pas de sauts en contrebas avant la semaine 7, aucun saut en cas de douleur.
+
+Une séance ratée depuis moins de 7 jours peut être déplacée, seulement sur un jour qui respecte ces règles. Sinon, l'appli conseille de la laisser. Une séance se coche avec l'activité lancée depuis le planning, ou avec une activité du même genre le même jour (un match ne coche pas une séance de sauts).
 
 ## Sécurité
 

@@ -21,6 +21,7 @@ import { ecranSports, ecranSport } from './ecrans/sports.js';
 import { ecranCarte } from './ecrans/carte.js';
 import { ecranGps, fermerGps } from './ecrans/gps.js';
 import { ecranPeche, ecranSortiePeche, ecranSpot } from './ecrans/peche.js';
+import { ecranGuidee } from './ecrans/consignes.js';
 import { ecranPlanning, ecranProgramme, ecranEmploi, ecranSeancePrevue } from './ecrans/planning.js';
 import { retrouver } from './donnees/enregistreur.js';
 
@@ -48,6 +49,7 @@ const ROUTES = [
   [/^#\/planning\/programme$/, ecranProgramme, 'planning'],
   [/^#\/planning\/emploi$/, ecranEmploi, 'planning'],
   [/^#\/prevue\/([^/]+)$/, ecranSeancePrevue, 'planning'],
+  [/^#\/guidee$/, ecranGuidee, 'planning'],
   [/^#\/reglages$/, ecranReglages, 'profil'],
   [/^#\/visite$/, ecranVisite, 'profil'],
   [/^#\/amis$/, ecranAmis, 'amis'],

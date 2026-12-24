@@ -7,6 +7,7 @@ import { mesurer, hauteurSaut } from '../app/js/logique/mesures.js';
 import { mesuresDerivees } from '../app/js/logique/derivees.js';
 import { calculerProfil } from '../app/js/logique/profil.js';
 import { exerciceParId, historiqueExercice, bilanExercice, texteSeries, erreursSerie, valeurSerie } from '../app/js/logique/muscu.js';
+import { statsPubliques } from '../app/js/logique/partage.js';
 import { mesChiffres, comparer } from '../app/js/logique/modeles.js';
 import { creerSauvegarde, lireSauvegarde } from '../app/js/logique/sauvegarde.js';
 
@@ -54,6 +55,15 @@ test('muscu : dernière perf, record, progression', () => {
   assert.equal(bilanExercice(dc, []).record, null);
   assert.deepEqual(erreursSerie(tr, { poids: 0, reps: 10 }), {});
   assert.ok(erreursSerie(dc, { poids: 0, reps: 10 }).poids); assert.ok(erreursSerie(dc, { poids: 50, reps: 0 }).reps);
+});
+test('gainage : en secondes, du téléphone à la sauvegarde', () => {
+  const g = exerciceParId('gainage'), l = [seance('a', '2026-01-01', [{ poids: 0, secondes: 30 }, { poids: 0, secondes: 45 }], 'gainage')];
+  const b = bilanExercice(g, historiqueExercice(l, 'gainage'));
+  assert.equal(b.record.mieux.valeur, 45); assert.equal(texteSeries(g, l[0].muscu.exercices[0].series), '30, 45 s');
+  assert.deepEqual(erreursSerie(g, { poids: 0, secondes: 30 }), {}); assert.ok(erreursSerie(g, { poids: 0, secondes: null }).secondes); assert.ok(erreursSerie(g, { poids: 0, secondes: 1.5 }).secondes);
+  const etat = { profil: null, mesures: [], activites: l }, lu = lireSauvegarde(JSON.stringify(creerSauvegarde(etat)));
+  assert.deepEqual(lu.donnees.activites, l);
+  assert.deepEqual(statsPubliques(l[0]).muscu.exercices, [{ nom: 'Gainage', series: 2, secondes: 45 }]);
 });
 test('stats remplies toutes seules', () => {
   const l = [seance('a', '2026-01-01', [{ poids: 100, reps: 1 }, { poids: 60, reps: 10 }]), seance('s', '2026-01-01', [{ poids: 60, reps: 10 }], 'squat'),

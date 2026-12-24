@@ -24,7 +24,7 @@ export function chiffresPublies(s) {
 }
 export const detailsPublies = (s) => [
   s.muscu?.exercices.length > 0 && h('ul', { class: 'liste' }, s.muscu.exercices.map((e) => h('li', { class: 'ligne' }, h('span', { class: 'pousse' }, h('span', { class: 'fort bloc' }, e.nom),
-    h('span', { class: 'discret' }, [pluriel(e.series, 'série'), e.reps && `meilleure : ${e.poids ? `${nombre(e.poids, 1)} kg × ` : ''}${e.reps}${e.poids ? '' : ' répétitions'}`].filter(Boolean).join(' · ')))))),
+    h('span', { class: 'discret' }, [pluriel(e.series, 'série'), e.reps && `meilleure : ${e.poids ? `${nombre(e.poids, 1)} kg × ` : ''}${e.reps}${e.poids ? '' : ' répétitions'}`, e.secondes && `meilleure : ${e.secondes} s`].filter(Boolean).join(' · ')))))),
   s.prises?.length > 0 && h('ul', { class: 'liste' }, s.prises.map((p) => h('li', { class: 'ligne' }, h('span', { class: 'pousse' }, h('span', { class: 'fort bloc' }, p.espece),
     h('span', { class: 'discret' }, [p.taille && `${nombre(p.taille, 1)} cm`, p.poids && `${nombre(p.poids, 2)} kg`, p.leurre].filter(Boolean).join(' · ')))))),
 ];

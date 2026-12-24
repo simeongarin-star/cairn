@@ -5,7 +5,7 @@ import { juger, resumer, versTrace, vitesseActuelle } from '../app/js/logique/gp
 import { lireGpx, ecrireGpx, activiteGpx } from '../app/js/logique/gpx.js';
 import { preparer, situer, metresLisibles } from '../app/js/logique/navigation.js';
 import { sansCulDeSac, codeVirage, lireBrouter, raccorder, tempsEstime, texteIndication, rayonCorrige } from '../app/js/logique/trajets.js';
-import { creerProgramme, joursDeSauts, heureLibre, erreurProgramme, estFaite, numeroJour } from '../app/js/logique/programme.js';
+import { creerProgramme, joursDeSauts, heureLibre, erreurProgramme, estFaite, numeroJour, seancesRatees, jourDeRattrapage, exercicesPrevus, consigneExercice } from '../app/js/logique/programme.js';
 import { records, erreursPrise } from '../app/js/logique/peche.js';
 import { creerSauvegarde, lireSauvegarde, fusionner } from '../app/js/logique/sauvegarde.js';
 import { SEANCES, OBJECTIFS } from '../app/js/config/programme.js';
@@ -148,4 +148,43 @@ test('sauvegarde : ancien format, nouveautés, données piégées', () => {
   const abime = structuredClone(etat); abime.trajets[0].indications[0].i = 99;
   assert.ok(lireSauvegarde(JSON.stringify(creerSauvegarde(abime))).erreur);
   assert.ok(longueur(etat.trajets[0].points) > 11000);
+});
+test('planning : seule la bonne activité coche la séance', () => {
+  const { seances } = creerProgramme({ objectif: 'detente', jours: [0, 2, 3, 5], semaines: 8, lieu: 'salle', debut: '2026-12-28' });
+  const de = (genre) => ({ ...seances.find((s) => s.genre === genre), id: genre });
+  const a = (s, plus) => [{ id: 'a', sport: s.sport, debut: `${s.date}T18:00`, duree: 60, ...plus }];
+  const [dunk, shoot, force] = ['dunk', 'shoot', 'force'].map(de), match = { points: 1, rebonds: 0, passes: 0 };
+  assert.equal(estFaite(dunk, a(dunk, { match })), false); assert.equal(estFaite(dunk, a(dunk, { tirs: [] })), false); assert.equal(estFaite(dunk, a(dunk)), true);
+  assert.equal(estFaite(shoot, a(shoot, { tirs: [] })), true); assert.equal(estFaite(shoot, a(shoot, { match })), false);
+  const { genre: _, ...ancien } = dunk; assert.equal(estFaite(ancien, a(dunk, { match })), false); // programme créé avant cette version
+  const muscu = (...l) => ({ muscu: { exercices: l.map((exo) => ({ exo, series: [] })) } });
+  assert.equal(estFaite(force, a(force, muscu('squat'))), true); assert.equal(estFaite(force, a(force, muscu('developpe-couche', 'gainage'))), false);
+  assert.equal(estFaite(dunk, [{ sport: 'basket', debut: '2027-02-01T10:00', prevue: 'dunk' }]), true); // lancée depuis le planning, faite plus tard
+  assert.equal(estFaite(dunk, a(dunk, { prevue: 'autre' })), false);
+  assert.equal(estFaite({ id: 'x', sport: 'basket', date: '2026-01-01', titre: 'Match' }, [{ sport: 'basket', debut: '2026-01-01T10:00', match }]), true); // séance ajoutée à la main
+});
+test('séance ratée : rattrapée sans danger, ou laissée', () => {
+  const s = (id, date, genre) => ({ id, date, genre, titre: genre, sport: SEANCES[genre].sport, duree: 60, programme: true });
+  const auj = '2026-12-30'; // mercredi
+  const rate = s('r', '2026-12-28', 'force'), vieux = s('v', '2026-12-20', 'haut'), laisse = { ...s('l', '2026-12-29', 'haut'), laissee: true };
+  assert.deepEqual(seancesRatees([rate, vieux, laisse, s('f', auj, 'haut')], [], auj).map((x) => x.id), ['r']);
+  const jour = (seances, plus = {}, h = '08:00') => jourDeRattrapage(rate, { seances: [rate, ...seances], activites: [], ...plus }, auj, h);
+  assert.deepEqual(jour([]), { date: auj, heure: '17:00' });
+  assert.deepEqual(jour([], {}, '18:10'), { date: auj, heure: '18:15' }); assert.equal(jour([], {}, '21:00').date, '2026-12-31');
+  assert.equal(jour([s('d', '2026-12-31', 'dunk')]).date, '2027-01-02'); // 48 h entre deux séances de sauts
+  assert.equal(jour([], { emploi: [{ jour: 2, type: 'club', debut: '18:00', fin: '19:00' }] }).date, '2026-12-31'); // pas de gros sauts un jour de club
+  const plein = ['2026-12-31', '2027-01-04', '2027-01-07'].map((d, i) => s(`p${i}`, d, 'dunk'));
+  assert.equal(jour([...plein, s('h', '2027-01-02', 'haut'), s('i', '2027-01-03', 'haut')]), null);
+  const semaine = [1, 3, 4, 5, 6, 7, 8].map((n) => s(`s${n}`, `2027-01-0${n}`, 'haut'));
+  for (const x of [jour(semaine)]) assert.ok(!x || !semaine.some((y) => y.date === x.date)); // jamais deux séances le même jour
+});
+test('consignes : chaque exercice du programme a la sienne', () => {
+  for (const objectif of ['detente', 'forme', 'endurance']) for (const lieu of ['salle', 'maison']) {
+    for (const s of creerProgramme({ objectif, jours: [0, 1, 2, 3, 4, 5], semaines: 8, lieu, debut: '2026-12-28' }).seances) {
+      for (const id of exercicesPrevus(s)) assert.match(consigneExercice(s.etapes, EXERCICES.find((e) => e.id === id).nom) ?? '', /\d × \d/, `${s.titre} ${id}`);
+    }
+  }
+  assert.deepEqual(exercicesPrevus({ exercices: ['squat'], etapes: ['Gainage : 3 × 30 s'] }), ['squat', 'gainage']); // ancien programme
+  assert.equal(consigneExercice(['Soulevé barre hexagonale léger et rapide : 3 × 4'], 'Soulevé barre hexagonale'), '3 × 4, léger et rapide');
+  assert.equal(consigneExercice(undefined, 'Squat'), null);
 });

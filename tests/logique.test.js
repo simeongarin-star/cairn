@@ -4,10 +4,11 @@ import { STATS, RANGS } from '../app/js/config/seuils.js';
 import { rang, score, manque, rangGlobal } from '../app/js/logique/rangs.js';
 import { mesurer } from '../app/js/logique/mesures.js';
 import { niveau, xpTotale, xpActivite } from '../app/js/logique/xp.js';
-import { periode, debutSemaine, jourValide, dateHeureValide } from '../app/js/logique/dates.js';
-import { bilan, regularite, erreursActivite, filtrer } from '../app/js/logique/journal.js';
-import { calculerProfil, phraseManque } from '../app/js/logique/profil.js';
+import { periode, debutSemaine, ajouterJours, jourValide, dateHeureValide } from '../app/js/logique/dates.js';
+import { bilan, regularite, objectifAtteint, erreursActivite, filtrer } from '../app/js/logique/journal.js';
+import { calculerProfil, phraseManque, phraseCalcul, changerCoef, coefDe } from '../app/js/logique/profil.js';
 import { creerSauvegarde, lireSauvegarde, fusionner } from '../app/js/logique/sauvegarde.js';
+import { fichePublique } from '../app/js/logique/partage.js';
 import { lireNombre, duree } from '../app/js/logique/nombres.js';
 
 const stat = (id) => STATS.find((s) => s.id === id);
@@ -86,8 +87,8 @@ test('bilan, filtres et régularité', () => {
   assert.equal(b.nombre, 4); assert.equal(b.duree, 240); assert.equal(b.distance, 20.5);
   assert.equal(b.joursActifs, 3); assert.equal(b.parSport[0].sport.id, 'basket');
   assert.equal(filtrer(l, { sport: 'velo' }).length, 1);
-  assert.equal(regularite(l, '2026-01-12'), 3 / 4); // la pêche ne compte pas
-  assert.equal(regularite(l, '2026-02-02'), 2 / 4); // fenêtre de 28 jours : du 6 janvier au 2 février
+  assert.equal(regularite(l, '2026-01-12'), 1); // 3 jours, la moins bonne des 4 semaines oubliée ; la pêche ne compte pas
+  assert.equal(regularite(l, '2026-02-02'), 2 / 3); // fenêtre de 28 jours : du 6 janvier au 2 février
   assert.equal(regularite(l, '2026-06-01'), 0);
   assert.equal(regularite([], '2026-01-12'), null);
 });
@@ -135,4 +136,43 @@ test('fusion : rien n’est perdu, le plus récent gagne', () => {
 test('nombres français', () => {
   assert.equal(lireNombre('12,5'), 12.5); assert.equal(lireNombre(' '), null);
   assert.ok(Number.isNaN(lireNombre('12kg'))); assert.equal(duree(90), '1 h 30'); assert.equal(duree(45), '45 min');
+});
+test('régularité indulgente : semaine ratée et pauses', () => {
+  const jours = (...l) => l.map((j) => act(j, `${j}T10:00`));
+  // 4 séances par semaine pendant 3 semaines, puis une semaine à zéro : le rang ne bouge pas.
+  const l = jours('2026-01-05', '2026-01-06', '2026-01-07', '2026-01-08', '2026-01-12', '2026-01-13', '2026-01-14', '2026-01-15', '2026-01-19', '2026-01-20', '2026-01-21', '2026-01-22');
+  assert.equal(regularite(l, '2026-02-01'), 4);
+  // Blessé un mois : sans pause le rang tombe, avec pause il reste.
+  const pauses = ['2026-01-26', '2026-02-02', '2026-02-09', '2026-02-16'];
+  assert.equal(regularite(l, '2026-02-22'), 0); assert.equal(regularite(l, '2026-02-22', pauses), 4);
+  assert.equal(regularite(l, '2026-02-22', Array.from({ length: 60 }, (_, i) => ajouterJours('2026-02-16', -7 * i))), 0); // tout en pause : pas de boucle sans fin
+  // Mettre en pause une bonne semaine ne fait jamais baisser la note.
+  assert.equal(regularite(jours('2026-01-20', '2026-01-21', '2026-01-22'), '2026-01-25', ['2026-01-19']), 1);
+  assert.equal(objectifAtteint(l, '2026-02-22', 4, pauses).serie, 3); assert.equal(objectifAtteint(l, '2026-02-22', 4).serie, 0);
+});
+test('une mauvaise séance ne fait plus tomber le rang', () => {
+  const tirs = (j, marques, tentes = 60) => ({ id: j, stat: 'shoot', date: j, valeur: (100 * marques) / tentes, methode: 'tirs', details: { marques, tentes } });
+  const shoot = (mesures) => calculerProfil({ mesures, activites: [] }, '2026-02-01').stats.find((s) => s.stat.id === 'shoot');
+  const bonnes = ['2026-01-01', '2026-01-02', '2026-01-03', '2026-01-04', '2026-01-05'].map((j) => tirs(j, 30));
+  assert.equal(shoot(bonnes).rang, 'A');
+  const s = shoot([...bonnes, tirs('2026-01-06', 9)]); // une séance à 15 %
+  assert.equal(s.valeur, 43); assert.equal(s.rang, 'B'); assert.equal(phraseCalcul(s), 'Moyenne de tes 5 dernières séances');
+  assert.equal(shoot([tirs('2026-01-06', 9)]).rang, 'E'); assert.equal(phraseCalcul(shoot([tirs('2026-01-06', 9)])), null);
+  const force = calculerProfil({ activites: [], mesures: [1, 0.95, 0.6].map((valeur, i) => ({ id: String(i), stat: 'force', date: `2026-01-0${i + 1}`, valeur })) }, '2026-02-01').stats.find((x) => x.stat.id === 'force');
+  assert.equal(force.valeur, 1); // semaine légère
+});
+test('coefficients : 2 priorités au plus, une stat jamais mesurée ne compte pas', () => {
+  const mesures = [['detente', 60], ['vitesse', 6], ['endurance', 9]].map(([stat, valeur]) => ({ id: stat, stat, valeur, date: '2026-01-01' }));
+  const moyenne = (coefs) => calculerProfil({ mesures, activites: [], profil: { coefs } }, '2026-02-01').global.moyenne;
+  assert.ok(moyenne({ detente: 2 }) > moyenne({})); assert.ok(moyenne({ vitesse: 2 }) < moyenne({}));
+  assert.equal(moyenne({ force: 2 }), moyenne({})); assert.equal(moyenne({ detente: 99 }), moyenne({}));
+  const suite = (...l) => l.reduce((c, [id, v]) => changerCoef(c, id, v).coefs, {}), deux = suite(['detente', 2], ['shoot', 2]);
+  assert.ok(changerCoef(deux, 'force', 2).erreur); assert.equal(changerCoef(deux, 'detente', 1).coefs.detente, 1);
+  assert.ok(changerCoef(suite(['force', 0], ['shoot', 0]), 'vitesse', 0).erreur);
+  // « Pas pour moi » : la stat sort du rang et n'est plus montrée aux amis, mais les mesures restent.
+  const avec = [...mesures, { id: 'force', stat: 'force', valeur: 0.3, date: '2026-01-01' }];
+  const p = calculerProfil({ mesures: avec, activites: [], profil: { coefs: { force: 0 } } }, '2026-02-01');
+  assert.equal(p.global.moyenne, moyenne({})); assert.equal(p.remplies, 3); assert.equal(p.stats.find((s) => s.stat.id === 'force').valeur, 0.3);
+  assert.equal(fichePublique(p, [], '2026-02-01').scores.force, null);
+  assert.equal(coefDe('regularite', { regularite: 2 }), 0.5);
 });

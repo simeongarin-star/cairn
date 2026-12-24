@@ -79,3 +79,10 @@ input[type="range"] { padding: 0; border: 0; accent-color: var(--accent); backgr
 .jours-choix.quatre button { font-size: var(--texte-petit); }
 .bascule { display: flex; justify-content: space-between; align-items: center; min-height: var(--touche); padding: 0 var(--e3); border: var(--trait) solid var(--bord-champ); border-radius: var(--arrondi); background: none; }
 .bascule[aria-checked="true"] { border-color: var(--accent); color: var(--accent); }
+/* Consignes d'une séance, séances à rattraper, importance des stats */
+.consignes[open] > * + * { margin-top: var(--e3); }
+.consignes > summary { min-height: var(--touche); display: flex; align-items: center; justify-content: space-between; font-weight: var(--gras); cursor: pointer; }
+.consignes > summary::after { content: '+'; color: var(--accent); font-size: 1.4em; }
+.consignes[open] > summary::after { content: '−'; }
+.ratee { display: grid; gap: var(--e2); padding-bottom: var(--e3); }
+.coefs[open] > * + * { margin-top: var(--e3); }

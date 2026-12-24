@@ -10,6 +10,7 @@ import { filtrer, trierRecentes } from '../logique/journal.js';
 import { jourLocal, ajouterJours } from '../logique/dates.js';
 import { nombre, duree } from '../logique/nombres.js';
 import { nouvelleSeance, formulaireFin } from './fin-seance.js';
+import { consignes } from './consignes.js';
 
 const vue = { jours: '30' };
 const pct = (c) => (c.tentes ? `${nombre(c.pct)} %` : '–');
@@ -64,6 +65,7 @@ export function ecranShoot({ aller }) {
   const total = compter(b.tirs);
 
   return { titre: b.original ? 'Modifier la séance' : 'Séance de shoot', retour: '#/basket', contenu: [
+    consignes(b.prevue, { ouvert: !b.tirs.length }),
     h('section', { class: 'carte' },
       h('p', {}, b.position ? [h('span', { class: 'fort' }, nomZone), h('span', { class: 'discret' }, ' · la position reste pour tes prochains tirs')] : 'Touche le terrain là où tu tires.'),
       terrain(b.tirs, { position: b.position, rayon: 0.6, surTir: (x, y) => placer({ x, y }) }),
