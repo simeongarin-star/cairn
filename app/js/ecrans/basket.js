@@ -11,6 +11,7 @@ import { jourLocal, ajouterJours } from '../logique/dates.js';
 import { nombre, duree } from '../logique/nombres.js';
 import { nouvelleSeance, formulaireFin } from './fin-seance.js';
 import { consignes } from './consignes.js';
+import { champsBasket, detailsBasket, carteHabitudes } from './terrains.js';
 
 const vue = { jours: '30' };
 const pct = (c) => (c.tentes ? `${nombre(c.pct)} %` : '–');
@@ -37,6 +38,12 @@ export function ecranBasket({ rafraichir, aller }) {
     h('div', { class: 'deux-boutons' },
       h('a', { class: 'bouton secondaire', href: '#/activite/match' }, 'Ajouter un match'),
       h('a', { class: 'bouton secondaire', href: '#/stat/detente' }, 'Test de détente')),
+    h('section', { class: 'carte' }, h('h2', {}, 'Mes terrains'),
+      etat.terrains.length ? h('ul', { class: 'liste' }, etat.terrains.map((t) => { const n = basket.filter((a) => a.terrain === t.id).length;
+        return h('li', {}, h('a', { class: 'ligne', href: `#/terrain/${encodeURIComponent(t.id)}` }, h('span', { class: 'pousse' }, h('span', { class: 'fort bloc' }, t.nom), h('span', { class: 'discret' }, n ? pluriel(n, 'séance') : 'Pas encore joué')), icone('droite'))); }))
+        : h('p', { class: 'discret' }, 'Garde les terrains où tu joues pour voir tes jours, tes heures et avec qui.'),
+      h('a', { class: 'bouton secondaire', href: '#/basket/terrains' }, 'Trouver un terrain')),
+    carteHabitudes(basket),
     h('section', { class: 'carte' }, h('h2', {}, 'Mes tirs'),
       choix([['7', '7 derniers jours'], ['30', '30 derniers jours'], ['90', '3 derniers mois'], ['', 'Depuis le début']], vue.jours,
         { id: 'tirs-jours', 'aria-label': 'Période', onchange: (e) => { vue.jours = e.target.value; rafraichir(); } }),
@@ -78,6 +85,6 @@ export function ecranShoot({ aller }) {
     h('section', { class: 'carte' },
       h('p', {}, h('span', { class: 'fort' }, `${total.marques} sur ${total.tentes}`), h('span', { class: 'discret' }, total.tentes ? ` · ${pct(total)}` : '')),
       legendeTirs(), tableauZones(b.tirs)),
-    formulaireFin(b, { retour: '#/basket', aller, details: () => (etat.brouillons.shoot.tirs.length ? { sport: 'basket', tirs: etat.brouillons.shoot.tirs } : { erreur: 'Note au moins un tir avant d’enregistrer.' }) }),
+    formulaireFin(b, { retour: '#/basket', aller, plus: champsBasket(b, (x) => modifierBrouillon('shoot', x, { silencieux: true })), details: () => (etat.brouillons.shoot.tirs.length ? { sport: 'basket', tirs: etat.brouillons.shoot.tirs, ...detailsBasket(etat.brouillons.shoot.terrain, etat.brouillons.shoot.avec) } : { erreur: 'Note au moins un tir avant d’enregistrer.' }) }),
   ] };
 }

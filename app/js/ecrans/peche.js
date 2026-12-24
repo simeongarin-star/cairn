@@ -4,34 +4,38 @@ import { icone } from '../interface/icones.js';
 import { essayer, message } from '../interface/message.js';
 import { dateCourte, pluriel } from '../interface/textes.js';
 import * as carte from '../interface/carte.js';
-import { etat, modifierBrouillon, enregistrerSpot, supprimerSpot, nouvelId } from '../donnees/magasin.js';
+import { etat, modifierBrouillon } from '../donnees/magasin.js';
 import { ESPECES } from '../config/peche.js';
-import { records, erreursPrise } from '../logique/peche.js';
+import { records, erreursPrise, carnet } from '../logique/peche.js';
 import { trierRecentes } from '../logique/journal.js';
 import { dateHeureLocale, dateHeureValide } from '../logique/dates.js';
 import { lireNombre, nombre } from '../logique/nombres.js';
-import { reduirePhoto } from '../plateforme/fichiers.js';
+import { photoAPublier, tropGros } from '../plateforme/fichiers.js';
 import { positionActuelle } from '../plateforme/position.js';
 import { meteoIci } from '../plateforme/reseau.js';
 import { nouvelleSeance, formulaireFin, rouvrir } from './fin-seance.js';
+import { galerie } from './carnet.js';
+import { poserSpots } from './spots.js';
 
 const nomSpot = (id) => etat.spots.find((s) => s.id === id)?.nom;
-const textePrise = (p) => [p.taille && `${nombre(p.taille, 1)} cm`, p.poids && `${nombre(p.poids, 2)} kg`, p.leurre].filter(Boolean).join(' · ');
+const textePrise = (p) => [p.heure?.replace(':', ' h '), p.taille && `${nombre(p.taille, 1)} cm`, p.poids && `${nombre(p.poids, 2)} kg`, p.leurre].filter(Boolean).join(' · ');
 const listePrises = (prises, surRetrait) => h('ul', { class: 'liste' }, prises.map((p, i) => h('li', { class: 'ligne' },
   p.photo && h('img', { class: 'photo-prise', src: p.photo, alt: `Photo : ${p.espece}` }),
   h('span', { class: 'pousse' }, h('span', { class: 'fort bloc' }, p.espece), h('span', { class: 'discret' }, textePrise(p))),
   surRetrait && h('button', { type: 'button', class: 'lien', 'aria-label': `Retirer ${p.espece}`, onclick: () => surRetrait(i) }, 'Retirer'))));
 
 export function ecranPeche({ aller }) {
-  const sorties = trierRecentes(etat.activites.filter((a) => a.peche)), r = records(sorties), b = etat.brouillons.peche;
+  const sorties = trierRecentes(etat.activites.filter((a) => a.peche)), r = records(sorties), b = etat.brouillons.peche, prises = carnet(sorties);
   let zone = null;
   if (etat.spots.length) {
-    zone = carte.plan({ classe: 'plan-moyen' });
-    for (const s of etat.spots) carte.repere('spots', [s.lat, s.lon], { classe: 'spot', titre: s.nom, auClic: () => aller(`#/spot/${encodeURIComponent(s.id)}`) });
+    zone = carte.plan({ classe: 'plan-moyen' }, h('div', { class: 'carte-boutons bas' }, carte.boutonFond()));
+    poserSpots(aller);
     carte.cadrer(etat.spots.map((s) => [s.lat, s.lon]));
   }
   return { titre: 'Pêche', retour: '#/sports', contenu: [
     h('button', { type: 'button', class: 'bouton', onclick: () => essayer(async () => { if (!b) await nouvelleSeance('peche', { prises: [] }); aller('#/peche/sortie'); }) }, b ? `Reprendre ma sortie (${pluriel(b.prises.length, 'prise')})` : 'Commencer une sortie'),
+    h('div', { class: 'deux-boutons' }, h('a', { class: 'bouton secondaire', href: '#/peche/meteo' }, 'Météo de pêche'), h('a', { class: 'bouton secondaire', href: '#/peche/carte' }, 'Carte de pêche')),
+    prises.length > 0 && h('section', { class: 'carte' }, h('h2', {}, 'Carnet de prises'), galerie(prises.slice(0, 6)), h('a', { class: 'bouton secondaire', href: '#/peche/carnet' }, `Voir le carnet (${pluriel(prises.length, 'prise')})`)),
     r.length > 0 && h('section', { class: 'carte' }, h('h2', {}, 'Records par espèce'), h('ul', { class: 'liste' }, r.map((x) => h('li', { class: 'ligne' },
       h('span', { class: 'pousse' }, h('span', { class: 'fort bloc' }, x.espece), h('span', { class: 'discret' }, pluriel(x.nombre, 'prise'))),
       h('span', { class: 'valeur' }, [x.taille && `${nombre(x.taille.valeur, 1)} cm`, x.poids && `${nombre(x.poids.valeur, 2)} kg`].filter(Boolean).join(' · ') || '–'))))),
@@ -41,7 +45,7 @@ export function ecranPeche({ aller }) {
       h('a', { class: 'bouton secondaire', href: '#/spot/nouveau' }, 'Ajouter un spot')),
     sorties.length > 0 && h('section', { class: 'carte' }, h('h2', {}, 'Dernières sorties'), h('ul', { class: 'liste' }, sorties.slice(0, 10).map((a) => h('li', {}, h('a', { class: 'ligne', href: `#/activite/${encodeURIComponent(a.id)}` },
       h('span', { class: 'pousse' }, h('span', { class: 'fort bloc' }, nomSpot(a.peche.spot) ?? (a.peche.lieu || dateCourte(a.debut))), h('span', { class: 'discret' }, `${dateCourte(a.debut)} · ${a.peche.prises.length ? pluriel(a.peche.prises.length, 'prise') : 'aucune prise'}`)), icone('droite')))))),
-    h('p', { class: 'discret' }, 'Pense à ta carte de pêche, aux tailles minimales et aux dates d’ouverture : elles changent selon le département.')] };
+    h('a', { class: 'lien', href: '#/peche/regles' }, 'Dates d’ouverture et règles')] };
 }
 
 export function ecranSortiePeche({ aller }) {
@@ -65,17 +69,19 @@ export function ecranSortiePeche({ aller }) {
   const apercu = h('p', { class: 'discret' });
   const fichier = h('input', { type: 'file', accept: 'image/*', id: 'photo-prise', class: 'invisible', onchange: () => essayer(async () => {
     if (!fichier.files[0]) return;
-    try { photo = await reduirePhoto(fichier.files[0], 480); apercu.textContent = 'Photo ajoutée.'; } catch { message('Cette photo ne s’ouvre pas. Essaie une autre image.'); }
+    if (tropGros(fichier.files[0], 40)) { message('Cette photo est trop lourde.'); return; }
+    try { photo = await photoAPublier(fichier.files[0], { cote: 1000, octets: 140000 }); apercu.textContent = 'Photo ajoutée.'; } catch { message('Cette photo ne s’ouvre pas. Essaie une autre image.'); }
   }) });
   const prise = h('form', { class: 'carte', novalidate: true, onsubmit: async (e) => {
     e.preventDefault();
-    const v = Object.fromEntries(new FormData(prise)), p = { espece: v.espece.trim(), taille: lireNombre(v.taille), poids: lireNombre(v['poids-prise']), leurre: v.leurre.trim() || null, photo };
+    const v = Object.fromEntries(new FormData(prise)), p = { espece: v.espece.trim(), taille: lireNombre(v.taille), poids: lireNombre(v['poids-prise']), leurre: v.leurre.trim() || null, heure: v['heure-prise'] || null, photo };
     if (montrerErreurs(prise, erreursPrise(p))) return;
     const propre = Object.fromEntries(Object.entries(p).filter(([, x]) => x !== null));
     await essayer(async () => { await modifierBrouillon('peche', { prises: [...etat.brouillons.peche.prises, propre], dernier: Date.now() }); message(`${propre.espece} : c’est noté.`); });
   } }, h('h2', {}, 'Ajouter une prise'),
     champ('Espèce', h('input', { type: 'text', list: 'especes', maxlength: 40, autocomplete: 'off' }), { id: 'espece' }), h('datalist', { id: 'especes' }, ESPECES.map((x) => h('option', { value: x }))),
     h('div', { class: 'deux' }, champ('Taille (cm)', saisieNombre(null), { id: 'taille', aide: 'Facultatif' }), champ('Poids (kg)', saisieNombre(null), { id: 'poids-prise', aide: 'Facultatif' })),
+    champ('Heure', h('input', { type: 'time', value: b.original ? '' : dateHeureLocale().slice(11) }), { id: 'heure-prise', aide: 'Facultatif. Sert à trouver tes meilleures heures.' }),
     champ('Leurre ou appât', h('input', { type: 'text', maxlength: 60, value: b.prises.at(-1)?.leurre ?? '' }), { id: 'leurre', aide: 'Facultatif' }),
     fichier, h('label', { class: 'bouton secondaire', for: 'photo-prise' }, 'Ajouter une photo'), apercu,
     h('button', { class: 'bouton' }, 'Noter la prise'));
@@ -90,27 +96,4 @@ export function cartePeche(a, aller) {
   return h('section', { class: 'carte' }, h('h2', {}, nomSpot(p.spot) ?? p.lieu ?? 'Sortie pêche'), p.meteo && h('p', { class: 'discret' }, p.meteo),
     p.prises.length ? listePrises(p.prises) : h('p', {}, 'Aucune prise cette fois.'),
     h('button', { type: 'button', class: 'bouton secondaire', onclick: () => essayer(() => rouvrir('peche', a, { prises: p.prises, spot: p.spot, lieu: p.lieu, meteo: p.meteo }, aller, '#/peche/sortie')) }, 'Modifier les prises'));
-}
-
-export function ecranSpot({ id, aller }) {
-  const nouveau = id === 'nouveau', s = nouveau ? { nom: '' } : etat.spots.find((x) => x.id === id);
-  if (!s) return null;
-  const idFinal = s.id ?? nouvelId();
-  const zone = carte.plan({}, h('span', { class: 'viseur', 'aria-hidden': 'true' }), h('div', { class: 'carte-boutons bas' }, h('button', { type: 'button', class: 'rond', 'aria-label': 'Aller à ma position', onclick: async () => {
-    try { const p = await positionActuelle(); carte.maPosition(p); carte.centrer([p.lat, p.lon], 17); } catch (e) { message(e.message); }
-  } }, icone('position'))));
-  if (!nouveau) carte.centrer([s.lat, s.lon], Math.max(15, carte.zoomActuel()));
-  const formulaire = h('form', { class: 'panneau', novalidate: true, onsubmit: async (e) => {
-    e.preventDefault();
-    const v = Object.fromEntries(new FormData(formulaire)), nom = v['spot-nom'].trim();
-    if (montrerErreurs(formulaire, nom ? {} : { 'spot-nom': 'Donne un nom à ce spot.' })) return;
-    const [lat, lon] = carte.centre().map((x) => Math.round(x * 1e5) / 1e5);
-    await essayer(async () => { await enregistrerSpot({ ...s, id: idFinal, nom, notes: v['spot-notes'].trim(), lat, lon }); aller('#/peche'); message('Spot enregistré sur ton téléphone.'); });
-  } }, h('div', { class: 'panneau-titre' }, h('a', { class: 'rond', href: '#/peche', 'aria-label': 'Retour' }, icone('gauche')), h('h2', {}, nouveau ? 'Nouveau spot' : s.nom)),
-    h('p', { class: 'discret' }, 'Déplace la carte pour mettre le cercle sur ton spot.'),
-    champ('Nom', h('input', { type: 'text', maxlength: 60, autocomplete: 'off', value: s.nom }), { id: 'spot-nom' }),
-    champ('Notes', h('textarea', { rows: 2, maxlength: 500, value: s.notes ?? '' }), { id: 'spot-notes', aide: 'Facultatif' }),
-    h('button', { class: 'bouton' }, 'Enregistrer'),
-    !nouveau && h('button', { type: 'button', class: 'bouton danger', onclick: () => essayer(async () => { const annuler = await supprimerSpot(s.id); aller('#/peche'); message('Spot supprimé.', 'Annuler', annuler); }) }, 'Supprimer'));
-  return { titre: nouveau ? 'Nouveau spot' : s.nom, plein: true, sansOnglets: true, contenu: [zone, formulaire] };
 }

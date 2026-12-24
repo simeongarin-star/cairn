@@ -1,5 +1,5 @@
 // Prépare ce qui part chez les amis. Tout ce qui n'est pas écrit ici reste sur le téléphone :
-// notes, lieu et spot de pêche, météo, poids, taille, heures de passage.
+// notes, lieu et spot de pêche, heure des prises, météo, terrain de basket, noms des coéquipiers, poids, taille, heures de passage.
 import { distance, simplifier } from './geo.js';
 import { compter } from './basket.js';
 import { exerciceParId, meilleureSerie } from './muscu.js';

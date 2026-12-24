@@ -94,7 +94,7 @@ test('sauvegarde : nouveaux détails gardés et vérifiés', () => {
   const etat = { profil: { pseudo: 'T', modeles: ['curry'], athletes: [{ id: 'p', nom: 'X', chiffres: { points: 5 } }], exercices: [{ id: 'e', nom: 'Y', type: 'corps' }] }, mesures: [],
     activites: [seance('a', '2026-01-01', [{ poids: 60, reps: 8 }]), act('t', '2026-01-02T10:00', { tirs: serie(2, 1, { x: 1, y: 1 }) }), act('m', '2026-01-02T10:00', { match: { points: 1, rebonds: 2, passes: 3 } })] };
   const s = creerSauvegarde(etat);
-  assert.deepEqual(lireSauvegarde(JSON.stringify(s)).donnees, { ...etat, trajets: [], spots: [], seances: [] });
+  assert.deepEqual(lireSauvegarde(JSON.stringify(s)).donnees, { ...etat, trajets: [], spots: [], seances: [], terrains: [] });
   for (const f of [(d) => { d.activites[0].muscu.exercices = null; }, (d) => { d.activites[1].tirs[0].x = 'a'; }, (d) => { d.activites[2].match.points = -1; }, (d) => { d.profil.modeles = [3]; }]) {
     const c = structuredClone(s); f(c.donnees); assert.ok(lireSauvegarde(JSON.stringify(c)).erreur);
   }

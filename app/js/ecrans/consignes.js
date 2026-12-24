@@ -1,9 +1,12 @@
 // Les consignes d'une séance du planning, visibles pendant qu'on la fait.
 import { h } from '../interface/dom.js';
 import { etat } from '../donnees/magasin.js';
+import { BIEN_SAUTER, GESTES } from '../config/coach.js';
+import { aDesSauts } from '../logique/coach.js';
 import { nouvelleSeance, formulaireFin } from './fin-seance.js';
 
 export const seancePrevue = (id) => etat.seances.find((s) => s.id === id);
+const bienFaire = (s) => { const l = [...(aDesSauts(s) ? BIEN_SAUTER : []), ...(s.exercices ?? []).map((e) => GESTES[e]).filter(Boolean)]; return l.length > 0 && [h('h3', {}, 'Bien faire'), h('ul', { class: 'puces' }, l.map((t) => h('li', {}, t)))]; };
 const bascules = new Map(); // ce que tu as ouvert ou fermé toi-même
 
 export const listeEtapes = (s) => h('ol', { class: 'etapes' }, s.etapes.map((t) => h('li', {}, t)));
@@ -13,7 +16,7 @@ export function consignes(id, { ouvert = true, classe = 'carte' } = {}) {
   const bloc = h('details', { class: `consignes ${classe}`, open: bascules.get(id) ?? ouvert },
     h('summary', { onclick: () => bascules.set(id, !bloc.open) }, s.titre),
     s.allegee && h('p', { class: 'discret' }, 'Semaine légère : fais-en moins, c’est voulu.'),
-    listeEtapes(s));
+    listeEtapes(s), bienFaire(s));
   return bloc;
 }
 

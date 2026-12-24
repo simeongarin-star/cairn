@@ -36,6 +36,15 @@ export const METHODES = {
     },
     resume: (d) => `${d.images} images à ${d.ips} i/s`,
   },
+  filme: { nom: 'Saut filmé', calculer: ({ secondes }) => ({ valeur: hauteurSaut(secondes) }), resume: (d) => `filmé, à ${nombre(d.marge)} cm près` },
+  toucher: {
+    nom: 'Hauteur touchée',
+    champs: () => [{ id: 'allonge', nom: 'Allonge bras levé (cm)' }, { id: 'touche', nom: 'Hauteur touchée en sautant (cm)' }],
+    aide: 'Allonge : pieds à plat contre un mur, le plus haut que tu touches. Le cercle est à 305 cm.',
+    calculer: ({ allonge, touche }) => (allonge < 130 || allonge > 320 ? { erreur: 'L’allonge doit être entre 130 et 320 cm.' } : { valeur: touche - allonge }),
+    resume: (d) => `${nombre(d.touche)} cm touchés, allonge ${d.estimee ? 'estimée' : 'mesurée'}`,
+  },
+  sprintFilme: { nom: 'Sprint filmé', calculer: ({ secondes }) => ({ valeur: secondes }), resume: (d) => `filmé, distance ${d.pas ? (d.estime ? 'estimée' : 'comptée en pas') : 'officielle'}` },
   tirs: {
     nom: 'Série de tirs',
     champs: () => [{ id: 'marques', nom: 'Tirs marqués' }, { id: 'tentes', nom: 'Tirs tentés' }],

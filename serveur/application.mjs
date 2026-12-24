@@ -50,7 +50,7 @@ export function creerApplication({ donnees, origine, invitation = '', enteteIp =
 
   const COMMUNS = {
     'Content-Security-Policy': csp, 'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'DENY', 'Referrer-Policy': 'strict-origin-when-cross-origin',
-    'Permissions-Policy': 'geolocation=(self), screen-wake-lock=(self), camera=(), microphone=(), payment=(), usb=(), bluetooth=()', 'Cross-Origin-Opener-Policy': 'same-origin', 'Cross-Origin-Resource-Policy': 'same-origin',
+    'Permissions-Policy': 'geolocation=(self), screen-wake-lock=(self), camera=(self), microphone=(), payment=(), usb=(), bluetooth=()', 'Cross-Origin-Opener-Policy': 'same-origin', 'Cross-Origin-Resource-Policy': 'same-origin',
     ...(adresse.protocol === 'https:' && { 'Strict-Transport-Security': 'max-age=31536000' }),
   };
   const API = { ...COMMUNS, 'Content-Security-Policy': "default-src 'none'; sandbox; frame-ancestors 'none'", 'Cache-Control': 'no-store' };

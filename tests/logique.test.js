@@ -117,7 +117,7 @@ test('sauvegarde : aller-retour exact, fichiers abîmés refusés', () => {
     mesures: [{ id: 'm', stat: 'detente', date: '2026-01-02', valeur: 50, details: { valeur: 50 } }],
     activites: [act('a', '2026-01-05T10:00', { notes: '<b>é</b>' })] };
   const s = creerSauvegarde(etat);
-  assert.deepEqual(lireSauvegarde(JSON.stringify(s)).donnees, { ...etat, trajets: [], spots: [], seances: [] });
+  assert.deepEqual(lireSauvegarde(JSON.stringify(s)).donnees, { ...etat, trajets: [], spots: [], seances: [], terrains: [] });
   const casse = (f) => { const c = structuredClone(s); f(c); return lireSauvegarde(JSON.stringify(c)).erreur; };
   assert.ok(lireSauvegarde('pas du json').erreur); assert.ok(lireSauvegarde('null').erreur);
   assert.match(casse((c) => { c.format = 99; }), /plus récente/);

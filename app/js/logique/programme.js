@@ -19,7 +19,8 @@ export function joursDeSauts(jours, club = []) {
   let mieux = null;
   for (const a of jours) for (const b of jours) {
     if (b <= a || ecart(a, b) < REGLES.ecartSauts) continue;
-    const note = ecart(a, b) - 3 * (club.includes(a) + club.includes(b));
+    const colle = (j) => club.some((c) => ecart(c, j) === 1); // la veille ou le lendemain du club
+    const note = ecart(a, b) - 3 * (club.includes(a) + club.includes(b)) - (colle(a) + colle(b));
     if (!mieux || note > mieux.note) mieux = { note, jours: [a, b] };
   }
   const seul = jours.find((j) => !club.includes(j)) ?? jours[0];
@@ -45,7 +46,7 @@ export function creerProgramme({ objectif, jours, semaines, lieu, douleur, vacan
   const seances = [], sansPlace = new Set(), lundi = debutSemaine(debut);
   for (let s = 0; s < semaines; s++) {
     const allegee = (s + 1) % REGLES.allegeeToutesLes === 0;
-    const c = { allegee, series: allegee || s < 2 ? 2 : 3, contrebas: s + 1 >= REGLES.contrebasDes && !allegee };
+    const c = { allegee, series: allegee || s < 2 ? 2 : 3, contrebas: s + 1 >= REGLES.contrebasDes && !allegee, variante: Math.floor(s / 2) };
     for (const [j, genre] of plan) {
       const date = ajouterJours(lundi, s * 7 + j);
       if (date < debut) continue;
@@ -57,7 +58,7 @@ export function creerProgramme({ objectif, jours, semaines, lieu, douleur, vacan
   return { seances, sansPlace: [...sansPlace] };
 }
 // Le type de séance du programme. Les programmes créés avant ce champ se reconnaissent à leur titre.
-const genreDe = (s) => (SEANCES[s.genre] ? s.genre : s.programme ? Object.keys(SEANCES).find((g) => SEANCES[g].titre === s.titre) : undefined);
+export const genreDe = (s) => (SEANCES[s.genre] ? s.genre : s.programme ? Object.keys(SEANCES).find((g) => SEANCES[g].titre === s.titre) : undefined);
 // Une activité du même sport ne suffit pas : un match n'est pas une séance de sauts.
 function correspond(s, a) {
   if (a.sport !== s.sport) return false;

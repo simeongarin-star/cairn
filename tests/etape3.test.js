@@ -139,14 +139,18 @@ test('sauvegarde : ancien format, nouveautés, données piégées', () => {
   const ancien = { application: 'rang-s', format: 1, donnees: { profil: null, mesures: [], activites: [] } };
   assert.deepEqual(lireSauvegarde(JSON.stringify(ancien)).donnees.trajets, []);
   const etat = { profil: { id: 'moi', pseudo: 'Test', emploi: [{ id: 'c', jour: 0, nom: 'Cours', debut: '08:00', fin: '17:00', type: 'cours' }] }, mesures: [],
-    activites: [{ id: 'a', sport: 'velo', debut: '2026-01-01T10:00', duree: 20, trace: [[[45, 6, 100, 0], [45.1, 6, null, 60]]], secondes: 1200 }, { id: 'p', sport: 'peche', debut: '2026-01-01T10:00', duree: 60, peche: { prises: [{ espece: 'Perche', taille: 20 }] } }],
+    activites: [{ id: 'a', sport: 'velo', debut: '2026-01-01T10:00', duree: 20, trace: [[[45, 6, 100, 0], [45.1, 6, null, 60]]], secondes: 1200 }, { id: 'p', sport: 'peche', debut: '2026-01-01T10:00', duree: 60, peche: { prises: [{ espece: 'Perche', taille: 20, heure: '07:15' }] } }, { id: 'b', sport: 'basket', debut: '2026-01-02T18:00', duree: 60, terrain: 'te', avec: ['Léo'] }],
+    terrains: [{ id: 'te', nom: 'Parc', lat: 45, lon: 6, notes: '', source: '45.0000,6.0000' }],
     trajets: [{ id: 't', nom: 'Lac', sport: 'velo', distance: 2, denivele: null, points: [[45, 6, null], [45.1, 6, null]], indications: [{ i: 1, code: 2, sortie: 0 }] }],
-    spots: [{ id: 's', nom: 'Pont', lat: 45, lon: 6, notes: '' }], seances: creerProgramme({ objectif: 'detente', jours: [0, 3], semaines: 8, lieu: 'salle', debut: '2026-12-28' }).seances.map((s, i) => ({ ...s, id: `x${i}` })) };
+    spots: [{ id: 's', nom: 'Pont', lat: 45, lon: 6, notes: '', eau: 'riviere', acces: 'public', categorie: '1' }], seances: creerProgramme({ objectif: 'detente', jours: [0, 3], semaines: 8, lieu: 'salle', debut: '2026-12-28' }).seances.map((s, i) => ({ ...s, id: `x${i}` })) };
   const lu = lireSauvegarde(JSON.stringify(creerSauvegarde(etat)));
   assert.equal(lu.erreur, undefined); assert.deepEqual(lu.donnees, etat);
   assert.equal(fusionner(etat, lu.donnees).spots.length, 1);
   const abime = structuredClone(etat); abime.trajets[0].indications[0].i = 99;
   assert.ok(lireSauvegarde(JSON.stringify(creerSauvegarde(abime))).erreur);
+  for (const casser of [(e) => { e.spots[0].categorie = '3'; }, (e) => { e.spots[0].eau = 'x'; }, (e) => { e.terrains[0].lat = 'x'; }, (e) => { e.activites[2].avec = [4]; }, (e) => { e.activites[1].peche.prises[0].heure = '25:00'; }]) {
+    const e = structuredClone(etat); casser(e); assert.ok(lireSauvegarde(JSON.stringify(creerSauvegarde(e))).erreur, String(casser));
+  }
   assert.ok(longueur(etat.trajets[0].points) > 11000);
 });
 test('planning : seule la bonne activité coche la séance', () => {

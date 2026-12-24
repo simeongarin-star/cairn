@@ -45,13 +45,13 @@ test('objectif de la semaine : jours actifs, et semaines d’affilée', () => {
   assert.deepEqual(objectifAtteint([], '2026-12-24', 3), { faits: 0, serie: 0 });
 });
 test('ce qui part ne contient rien de privé, et le serveur l’accepte', () => {
-  const peche = { id: 'a1', sport: 'peche', debut: '2026-12-20T08:00', duree: 180, notes: 'NOTE PRIVEE', peche: { spot: 'SPOT-ID', lieu: 'LIEU SECRET', meteo: 'METEO', prises: [{ espece: 'Perche', taille: 24, poids: 0.2, leurre: 'Cuillère', photo: 'data:image/jpeg;base64,AAAA' }] } };
+  const peche = { id: 'a1', sport: 'peche', debut: '2026-12-20T08:00', duree: 180, notes: 'NOTE PRIVEE', peche: { spot: 'SPOT-ID', lieu: 'LIEU SECRET', meteo: 'METEO', prises: [{ espece: 'Perche', taille: 24, poids: 0.2, leurre: 'Cuillère', heure: '09:47', photo: 'data:image/jpeg;base64,AAAA' }] } };
   const muscu = { id: 'a2', sport: 'muscu', debut: '2026-12-21T18:00', duree: 60, notes: 'NOTE PRIVEE', muscu: { poidsCorps: 61.5, exercices: [{ exo: 'developpe-couche', series: [{ poids: 40, reps: 8 }, { poids: 45, reps: 6 }] }, { exo: 'pompes', series: [{ poids: null, reps: 20 }] }, { exo: 'dips', series: [] }] } };
   const velo = { id: 'a3', sport: 'velo', debut: '2026-12-22T18:00', duree: 60, secondes: 3610, distance: 21.3, denivele: 210, vitesseMax: 48.2, notes: 'NOTE PRIVEE', trace: boucle(45.9, 6.13) };
-  const basket = { id: 'a4', sport: 'basket', debut: '2026-12-22T20:00', duree: 60, tirs: [{ x: 1, y: 1, ok: true }, { x: 1, y: 1, ok: false }], match: { points: 12, rebonds: null, passes: 3 } };
+  const basket = { id: 'a4', sport: 'basket', debut: '2026-12-22T20:00', duree: 60, tirs: [{ x: 1, y: 1, ok: true }, { x: 1, y: 1, ok: false }], match: { points: 12, rebonds: null, passes: 3 }, terrain: 'TERRAIN-ID', avec: ['COEQUIPIER'] };
   for (const a of [peche, muscu, velo, basket]) {
     const envoi = JSON.parse(JSON.stringify({ cle: a.id, sport: a.sport, titre: 'Titre', texte: '', jour: a.debut.slice(0, 10), stats: statsPubliques(a), ...(a.trace && { trace: tracePublique(a.trace) }), photos: [] }));
-    assert.doesNotMatch(JSON.stringify(envoi), /PRIVEE|SECRET|SPOT|METEO|61\.5|poidsCorps|data:image|:[0-5]\d"/);
+    assert.doesNotMatch(JSON.stringify(envoi), /PRIVEE|SECRET|SPOT|METEO|TERRAIN|COEQUIPIER|09:47|61\.5|poidsCorps|data:image|:[0-5]\d"/);
     assert.ok(publication(envoi, '2026-12-24').p);
   }
   const f = fichePublique(calculerProfil({ mesures: [], activites: [peche, muscu, velo, basket] }, '2026-12-24'), [peche, muscu, velo, basket], '2026-12-24');

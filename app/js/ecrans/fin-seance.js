@@ -19,7 +19,7 @@ export async function rouvrir(id, activite, plus, aller, adresse) {
   aller(adresse);
 }
 
-export function formulaireFin(b, { details, retour, aller }) {
+export function formulaireFin(b, { details, retour, aller, plus = null }) {
   const minutes = b.duree ?? String(Math.max(1, Math.round((b.dernier - b.depart) / 60000)));
   const garder = (cle) => (e) => modifierBrouillon(b.id, { [cle]: e.target.value }, { silencieux: true });
   const formulaire = h('form', { class: 'carte', novalidate: true, onsubmit: async (e) => {
@@ -43,6 +43,7 @@ export function formulaireFin(b, { details, retour, aller }) {
   } },
     h('h2', {}, 'Terminer'),
     champ('Durée (min)', saisieNombre(minutes, { onchange: garder('duree') }), { id: 'fin-duree' }),
+    plus,
     champ('Notes', h('textarea', { rows: 2, maxlength: 1000, value: b.notes ?? '', onchange: garder('notes') }), { id: 'fin-notes', aide: 'Facultatif' }),
     h('button', { class: 'bouton' }, 'Enregistrer la séance'),
     h('button', { type: 'button', class: 'bouton danger', onclick: () => essayer(async () => {

@@ -10,6 +10,7 @@ import { ecranCompte } from './ecrans/compte.js';
 import { ecranProfil } from './ecrans/profil.js';
 import { ecranProfilModifier } from './ecrans/profil-modifier.js';
 import { ecranStat } from './ecrans/stat.js';
+import { ecranTest } from './ecrans/tests-filmes.js';
 import { ecranJournal } from './ecrans/journal.js';
 import { ecranActivite } from './ecrans/activite.js';
 import { ecranBasket, ecranShoot } from './ecrans/basket.js';
@@ -20,9 +21,14 @@ import { ecranReglages } from './ecrans/reglages.js';
 import { ecranSports, ecranSport } from './ecrans/sports.js';
 import { ecranCarte } from './ecrans/carte.js';
 import { ecranGps, fermerGps } from './ecrans/gps.js';
-import { ecranPeche, ecranSortiePeche, ecranSpot } from './ecrans/peche.js';
+import { ecranPeche, ecranSortiePeche } from './ecrans/peche.js';
+import { ecranSpot, ecranSpotModifier, ecranRegles, ecranCartePeche } from './ecrans/spots.js';
+import { ecranMeteoPeche } from './ecrans/peche-meteo.js';
+import { ecranCarnet, ecranPrise } from './ecrans/carnet.js';
+import { ecranTerrains, ecranTerrain, ecranTerrainModifier } from './ecrans/terrains.js';
 import { ecranGuidee } from './ecrans/consignes.js';
 import { ecranPlanning, ecranProgramme, ecranEmploi, ecranSeancePrevue } from './ecrans/planning.js';
+import { ecranCoach } from './ecrans/coach.js';
 import { retrouver } from './donnees/enregistreur.js';
 
 // Chaque adresse (#/…) correspond à un écran : le bouton retour du téléphone marche tout seul.
@@ -30,9 +36,14 @@ const ROUTES = [
   [/^#\/profil$/, ecranProfil, 'profil'],
   [/^#\/profil\/modifier$/, ecranProfilModifier, 'profil'],
   [/^#\/stat\/([^/]+)$/, ecranStat, 'profil'],
+  [/^#\/test\/([a-z]+)$/, ecranTest, 'profil'],
   [/^#\/modeles$/, ecranModeles, 'profil'],
   [/^#\/basket$/, ecranBasket, 'sports'],
   [/^#\/shoot$/, ecranShoot, 'sports'],
+  [/^#\/basket\/terrains$/, ecranTerrains, 'sports'],
+  [/^#\/terrain\/(nouveau)$/, ecranTerrainModifier, 'sports'],
+  [/^#\/terrain\/([^/]+)\/modifier$/, ecranTerrainModifier, 'sports'],
+  [/^#\/terrain\/([^/]+)$/, ecranTerrain, 'sports'],
   [/^#\/muscu$/, ecranMuscu, 'sports'],
   [/^#\/seance$/, ecranSeance, 'sports'],
   [/^#\/exercice\/([^/]+)$/, ecranExercice, 'sports'],
@@ -42,10 +53,18 @@ const ROUTES = [
   [/^#\/sport\/([^/]+)$/, ecranSport, 'sports'],
   [/^#\/peche$/, ecranPeche, 'sports'],
   [/^#\/peche\/sortie$/, ecranSortiePeche, 'sports'],
+  [/^#\/peche\/carnet$/, ecranCarnet, 'sports'],
+  [/^#\/prise\/([^/]+)$/, ecranPrise, 'sports'],
+  [/^#\/peche\/carte$/, ecranCartePeche, 'sports'],
+  [/^#\/peche\/regles$/, ecranRegles, 'sports'],
+  [/^#\/peche\/meteo(?:\/([^/]+))?$/, ecranMeteoPeche, 'sports'],
+  [/^#\/spot\/(nouveau)$/, ecranSpotModifier, 'sports'],
+  [/^#\/spot\/([^/]+)\/modifier$/, ecranSpotModifier, 'sports'],
   [/^#\/spot\/([^/]+)$/, ecranSpot, 'sports'],
   [/^#\/carte(?:\/([a-z]+))?$/, ecranCarte, 'carte'],
   [/^#\/gps$/, ecranGps, 'carte'],
   [/^#\/planning$/, ecranPlanning, 'planning'],
+  [/^#\/coach$/, ecranCoach, 'planning'],
   [/^#\/planning\/programme$/, ecranProgramme, 'planning'],
   [/^#\/planning\/emploi$/, ecranEmploi, 'planning'],
   [/^#\/prevue\/([^/]+)$/, ecranSeancePrevue, 'planning'],

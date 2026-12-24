@@ -1,8 +1,8 @@
 // Petit emballage autour d'IndexedDB (la base de données intégrée au navigateur).
 const NOM = 'cairn';
 const ANCIEN_NOM = 'rang-s'; // le premier nom de l'appli : ses données sont reprises une seule fois
-const VERSION = 3; // +1 à chaque nouveau magasin (trajets, spots…)
-export const MAGASINS = ['profil', 'mesures', 'activites', 'trajets', 'spots', 'seances']; // tout ce qui part dans la sauvegarde
+const VERSION = 4; // +1 à chaque nouveau magasin (trajets, spots…)
+export const MAGASINS = ['profil', 'mesures', 'activites', 'trajets', 'spots', 'seances', 'terrains']; // tout ce qui part dans la sauvegarde
 
 let ouverture;
 function ouvrir() {
@@ -15,6 +15,7 @@ function ouvrir() {
         for (const m of ['trajets', 'spots', 'seances']) r.result.createObjectStore(m, { keyPath: 'id' });
         r.result.createObjectStore('points', { autoIncrement: true }); // positions GPS de la sortie en cours
       }
+      if (e.oldVersion < 4) r.result.createObjectStore('terrains', { keyPath: 'id' }); // terrains de basket
     };
     r.onsuccess = () => {
       // Si une version plus récente de l'appli s'ouvre ailleurs, on lui laisse la place.

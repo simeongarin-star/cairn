@@ -1,7 +1,9 @@
 // La carte (Leaflet). Une seule carte pour toute l'appli : elle passe d'un écran à l'autre sans se recharger.
 import '../../vendor/leaflet/leaflet.js';
 import { h } from './dom.js';
+import { icone } from './icones.js';
 import { FONDS, CREDIT_SENTIERS } from '../config/cartes.js';
+import { DEPARTEMENTS, adresseCategorie, CREDIT_CATEGORIES } from '../config/peche.js';
 import { vueCarte, noterVueCarte, choixCarte, noterChoixCarte } from '../plateforme/preferences.js';
 
 const L = globalThis.L;
@@ -30,11 +32,27 @@ function appliquer() {
 }
 export function changerFond(x) { noterChoixCarte({ ...choixCarte(), ...x }); if (map) appliquer(); }
 
+// Passe du plan à la vue satellite, et retour.
+export function boutonFond() {
+  const satellite = () => choixCarte().fond === 'satellite';
+  const b = h('button', { type: 'button', class: 'rond', 'aria-label': 'Vue satellite', 'aria-pressed': String(satellite()), onclick: () => { changerFond({ fond: satellite() ? 'plan' : 'satellite' }); b.setAttribute('aria-pressed', String(satellite())); } }, icone('calques'));
+  return b;
+}
+
+// Les traits des catégories de pêche. Chaque département n'est demandé que si la carte le montre.
+let categories = null;
+function montrerCategories(oui) {
+  if (oui === Boolean(categories)) return; // déjà bon : on ne recharge pas les images
+  categories?.remove();
+  categories = oui ? L.layerGroup(DEPARTEMENTS.flatMap((d) => d.couches.map((c) => L.tileLayer.wms(adresseCategorie(c), { layers: c[2], format: 'image/png', transparent: true, version: '1.3.0', minZoom: 9, maxZoom: 20, bounds: [[d.boite[0], d.boite[1]], [d.boite[2], d.boite[3]]], attribution: CREDIT_CATEGORIES })))).addTo(map) : null;
+}
+
 // Renvoie la carte à placer dans l'écran, vidée des anciens dessins.
-export function plan({ classe = '', auTap = null, auGlisse = null } = {}, ...dessus) {
+export function plan({ classe = '', auTap = null, auGlisse = null, categories: avecCategories = false } = {}, ...dessus) {
   ouvrir();
   surTap = auTap; surGlisse = auGlisse;
   for (const g of groupes.values()) g.clearLayers();
+  montrerCategories(avecCategories);
   setTimeout(() => map.invalidateSize({ animate: false }));
   return h('div', { class: `plan ${classe}`, role: 'region', 'aria-label': 'Carte' }, toile, dessus);
 }
@@ -54,8 +72,8 @@ export function tracer(nom, segments, { classe = 'choisi', bord = true, auClic =
   if (titre) l.bindTooltip(h('span', {}, titre)); // un élément, jamais du texte brut : Leaflet 1.9.4 le lirait comme du HTML
   return l;
 }
-export function repere(nom, point, { classe = '', texte = '', titre = '', auClic = null } = {}) {
-  const icon = L.divIcon({ className: `repere-carte ${classe}`, html: String(texte).replace(/[<>&]/g, ''), iconSize: null });
+export function repere(nom, point, { classe = '', texte = '', titre = '', photo = null, auClic = null } = {}) {
+  const icon = L.divIcon({ className: `repere-carte ${classe}`, html: photo ? h('img', { src: photo, alt: '' }) : String(texte).replace(/[<>&]/g, ''), iconSize: null });
   const m = L.marker([point[0], point[1]], { icon, title: titre, alt: titre, interactive: Boolean(auClic), keyboard: Boolean(auClic) }).addTo(groupe(nom));
   if (auClic) m.on('click', auClic);
   return m;
@@ -77,6 +95,7 @@ export function cadrer(points, cle = null) {
 export function centrer(point, zoom = null) {
   setTimeout(() => { map.invalidateSize({ animate: false }); map.setView([point[0], point[1]], zoom ?? map.getZoom(), { animate: false }); });
 }
+export const metresParPixel = () => 40075017 * Math.cos((map.getCenter().lat * Math.PI) / 180) / 2 ** (map.getZoom() + 8);
 export const zoomActuel = () => map.getZoom();
 export const centre = () => { const c = map.getCenter().wrap(); return [c.lat, c.lng]; };
 export const limites = () => { const b = map.getBounds(); return [[b.getSouth(), b.getWest()], [b.getNorth(), b.getEast()]]; };

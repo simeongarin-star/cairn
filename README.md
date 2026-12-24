@@ -30,6 +30,7 @@ Puis ouvrir http://localhost:8123.
 | les fonds de carte et les sports à trajet | `app/js/config/cartes.js` |
 | les séances de l'assistant de programme | `app/js/config/programme.js` |
 | les espèces de poissons | `app/js/config/peche.js` |
+| les règles et les conseils du coach | `app/js/config/coach.js` |
 | les couleurs (dont celles des rangs), polices, espacements, arrondis | `app/style/variables.css` |
 
 ## Les choix techniques, simplement
@@ -53,6 +54,7 @@ Puis ouvrir http://localhost:8123.
 - **Régularité** : jours actifs par semaine sur les 4 dernières semaines, sans la moins bonne. Une semaine en pause (blessure, examens) ne fait pas baisser la note.
 - **Rang global** : moyenne des positions sur l'échelle E → S, à partir de 3 stats. Chacun choisit l'importance de ses stats : « À bosser » compte double (2 au maximum), « Pas pour moi » enlève la stat du profil et du rang (2 au maximum). La régularité compte pour la moitié.
 - **Valeur d'une stat** : la mesure la plus récente. Le record est affiché à part.
+- **Tests filmés** : la vidéo et la caméra sont lues sur le téléphone, ni gardées ni envoyées. Détente par le temps en l'air ou la hauteur touchée, sprint avec un chrono qui voit passer quelqu'un. L'écran dit la précision et ce qui est estimé.
 
 ## Vie privée
 
@@ -78,6 +80,9 @@ Tous gratuits et sans clé. Ils sont dans `app/js/config/cartes.js` et `app/js/p
 | IGN Géoplateforme | recherche de lieux (France) | le texte cherché |
 | BRouter | trajets et boucles | le départ, l'arrivée |
 | Open-Meteo | météo de pêche | une position arrondie à 10 km |
+| IGN (BD TOPO) | reconnaître la rivière ou le lac | le point touché |
+| Géo-IDE (État) | catégorie de pêche 1 ou 2 | la zone autour du point |
+| equipements.sports.gouv.fr | terrains de basket | la zone cherchée |
 
 BRouter et Waymarked Trails sont tenus par des bénévoles, sans limite d'usage publiée : l'appli envoie une demande à la fois et garde les réponses en mémoire. Les cartes ne sont pas téléchargées pour le hors-ligne : OpenStreetMap l'interdit.
 
@@ -98,6 +103,8 @@ Essai sur le PC : `npm run essai`, code d'invitation `ESSAI-CAIRN`, code de l'am
 Des règles écrites dans `app/js/config/programme.js`, sans intelligence artificielle ni service payant : 48 h entre deux séances de sauts, un jour de repos au moins, une semaine légère sur 4, pas de sauts en contrebas avant la semaine 7, aucun saut en cas de douleur.
 
 Une séance ratée depuis moins de 7 jours peut être déplacée, seulement sur un jour qui respecte ces règles. Sinon, l'appli conseille de la laisser. Une séance se coche avec l'activité lancée depuis le planning, ou avec une activité du même genre le même jour (un match ne coche pas une séance de sauts).
+
+**Coach du jour** (`app/js/logique/coach.js`) : trois questions (douleur, jambes, nuit), puis il garde, allège ou remplace la séance. Il compte les matchs et le club comme des jours de sauts. Les réponses restent sur le téléphone.
 
 ## Sécurité
 

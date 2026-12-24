@@ -1,15 +1,16 @@
 import { STATS } from '../config/seuils.js';
 import { SPORTS } from '../config/sports.js';
+import { EAUX, ACCES, CATEGORIES } from '../config/peche.js';
 import { jourValide, dateHeureValide } from './dates.js';
 
 export const APPLICATION = 'cairn';
 const NOMS_ACCEPTES = [APPLICATION, 'rang-s']; // les sauvegardes faites avant le nom Cairn restent lisibles
-export const FORMAT = 3; // 2 : trajets, spots de pêche et planning. 3 : exercices en secondes. À augmenter si la structure des données change
+export const FORMAT = 4; // 2 : trajets, spots de pêche et planning. 3 : exercices en secondes. 4 : terrains de basket. À augmenter si la structure des données change
 const TAILLE_PHOTO_MAX = 2_000_000;
 
-export const creerSauvegarde = ({ profil, mesures, activites, trajets = [], spots = [], seances = [] }, maintenant = new Date()) => ({
+export const creerSauvegarde = ({ profil, mesures, activites, trajets = [], spots = [], seances = [], terrains = [] }, maintenant = new Date()) => ({
   application: APPLICATION, format: FORMAT, exporteLe: maintenant.toISOString(),
-  donnees: { profil, mesures, activites, trajets, spots, seances },
+  donnees: { profil, mesures, activites, trajets, spots, seances, terrains },
 });
 
 const objet = (x) => x !== null && typeof x === 'object' && !Array.isArray(x);
@@ -33,27 +34,31 @@ const degres = (x, max) => Number.isFinite(x) && Math.abs(x) <= max;
 const lieu = (o) => degres(o.lat, 90) && degres(o.lon, 180);
 const pointValide = (p) => Array.isArray(p) && p.length >= 2 && degres(p[0], 90) && degres(p[1], 180) && nombreOuNul(p[2]) && nombreOuNul(p[3]);
 const traceValide = (t) => liste(t, (seg) => liste(seg, pointValide));
-const priseValide = (p) => objet(p) && texte(p.espece) && facultatif(p.taille, positif) && facultatif(p.poids, positif) && facultatif(p.leurre, texte) && facultatif(p.photo, photoValide);
+const priseValide = (p) => objet(p) && texte(p.espece) && facultatif(p.taille, positif) && facultatif(p.poids, positif) && facultatif(p.leurre, texte) && facultatif(p.photo, photoValide) && facultatif(p.heure, heure);
 const pecheValide = (p) => objet(p) && facultatif(p.spot, identifiant) && facultatif(p.lieu, texte) && facultatif(p.meteo, texte) && liste(p.prises, priseValide);
 const trajetValide = (t) => objet(t) && identifiant(t.id) && texte(t.nom) && SPORTS.some((s) => s.id === t.sport) && positif(t.distance) && facultatif(t.denivele, positif) &&
   liste(t.points, pointValide) && t.points.length > 1 && facultatif(t.indications, (l) => liste(l, (x) => objet(x) && Number.isInteger(x.i) && x.i >= 0 && x.i < t.points.length && Number.isFinite(x.code)));
-const spotValide = (s) => objet(s) && identifiant(s.id) && texte(s.nom) && lieu(s) && facultatif(s.notes, texte);
+const parmi = (liste) => (x) => liste.some(([id]) => id === x);
+const spotValide = (s) => objet(s) && identifiant(s.id) && texte(s.nom) && lieu(s) && facultatif(s.notes, texte) && facultatif(s.eau, parmi(EAUX)) && facultatif(s.acces, parmi(ACCES)) && facultatif(s.categorie, parmi(CATEGORIES));
+const terrainValide = (t) => objet(t) && identifiant(t.id) && texte(t.nom) && lieu(t) && facultatif(t.notes, texte) && facultatif(t.source, identifiant);
 const heure = (x) => /^([01]\d|2[0-3]):[0-5]\d$/.test(x);
 const seanceValide = (s) => objet(s) && identifiant(s.id) && jourValide(s.date) && facultatif(s.heure, heure) && texte(s.titre) && SPORTS.some((x) => x.id === s.sport) &&
   positif(s.duree) && facultatif(s.etapes, (l) => liste(l, texte)) && facultatif(s.exercices, (l) => liste(l, identifiant)) && facultatif(s.genre, texte);
 const creneauValide = (c) => objet(c) && identifiant(c.id) && Number.isInteger(c.jour) && c.jour >= 0 && c.jour <= 6 && texte(c.nom) && heure(c.debut) && heure(c.fin) && facultatif(c.type, texte);
 
 const profilValide = (p) => objet(p) && facultatif(p.pseudo, texte) && facultatif(p.poste, texte) &&
-  facultatif(p.taille, positif) && facultatif(p.poids, positif) && facultatif(p.photo, photoValide) &&
+  facultatif(p.taille, positif) && facultatif(p.allonge, positif) && facultatif(p.pas, positif) && facultatif(p.poids, positif) && facultatif(p.photo, photoValide) &&
   facultatif(p.modeles, (l) => liste(l, identifiant)) && facultatif(p.athletes, (l) => liste(l, athletePerso)) &&
-  facultatif(p.exercices, (l) => liste(l, exoPerso)) && facultatif(p.emploi, (l) => liste(l, creneauValide)) && facultatif(p.vacances, (l) => liste(l, jourValide)) && facultatif(p.coefs, (c) => objet(c) && Object.values(c).every((x) => positif(x) && x <= 10)) && facultatif(p.pauses, (l) => liste(l, jourValide));
+  facultatif(p.exercices, (l) => liste(l, exoPerso)) && facultatif(p.emploi, (l) => liste(l, creneauValide)) && facultatif(p.vacances, (l) => liste(l, jourValide)) && facultatif(p.coefs, (c) => objet(c) && Object.values(c).every((x) => positif(x) && x <= 10)) && facultatif(p.pauses, (l) => liste(l, jourValide)) &&
+  facultatif(p.forme, (l) => liste(l, (f) => objet(f) && jourValide(f.jour) && ['douleur', 'fatigue', 'sommeil'].every((c) => [0, 1, 2].includes(f[c]))));
 const mesureValide = (m) => objet(m) && identifiant(m.id) && STATS.some((s) => s.id === m.stat) &&
   jourValide(m.date) && Number.isFinite(m.valeur) && facultatif(m.details, objet);
 const activiteValide = (a) => objet(a) && identifiant(a.id) && SPORTS.some((s) => s.id === a.sport) &&
   dateHeureValide(a.debut) && positif(a.duree) && facultatif(a.distance, positif) &&
   facultatif(a.denivele, positif) && facultatif(a.notes, texte) &&
   facultatif(a.tirs, (l) => liste(l, tirValide)) && facultatif(a.match, matchValide) && facultatif(a.muscu, muscuValide) &&
-  facultatif(a.trace, traceValide) && facultatif(a.peche, pecheValide) && facultatif(a.secondes, positif) && facultatif(a.vitesseMax, positif) && facultatif(a.titre, texte) && facultatif(a.prevue, identifiant);
+  facultatif(a.trace, traceValide) && facultatif(a.peche, pecheValide) && facultatif(a.secondes, positif) && facultatif(a.vitesseMax, positif) && facultatif(a.titre, texte) && facultatif(a.prevue, identifiant) &&
+  facultatif(a.terrain, identifiant) && facultatif(a.avec, (l) => liste(l, texte) && l.length <= 50);
 
 // On vérifie TOUT avant de toucher aux données : un fichier abîmé ne casse rien.
 export function lireSauvegarde(contenu) {
@@ -62,15 +67,16 @@ export function lireSauvegarde(contenu) {
   if (!objet(s) || !NOMS_ACCEPTES.includes(s.application) || !objet(s.donnees)) return { erreur: 'Ce fichier ne vient pas de Cairn.' };
   if (!Number.isInteger(s.format) || s.format < 1) return { erreur: 'Format de sauvegarde inconnu.' };
   if (s.format > FORMAT) return { erreur: 'Cette sauvegarde vient d’une version plus récente. Mets d’abord l’appli à jour.' };
-  const { profil = null, mesures, activites, trajets = [], spots = [], seances = [] } = s.donnees; // absents du format 1
+  const { profil = null, mesures, activites, trajets = [], spots = [], seances = [], terrains = [] } = s.donnees; // absents du format 1
   if (profil !== null && !profilValide(profil)) return { erreur: 'Le profil de cette sauvegarde est abîmé.' };
   if (!Array.isArray(mesures) || !mesures.every(mesureValide)) return { erreur: 'Les mesures de cette sauvegarde sont abîmées.' };
   if (!Array.isArray(activites) || !activites.every(activiteValide)) return { erreur: 'Le journal de cette sauvegarde est abîmé.' };
   if (!liste(trajets, trajetValide)) return { erreur: 'Les trajets de cette sauvegarde sont abîmés.' };
   if (!liste(spots, spotValide)) return { erreur: 'Les spots de cette sauvegarde sont abîmés.' };
   if (!liste(seances, seanceValide)) return { erreur: 'Le planning de cette sauvegarde est abîmé.' };
+  if (!liste(terrains, terrainValide)) return { erreur: 'Les terrains de cette sauvegarde sont abîmés.' };
   const complets = trajets.map((t) => ({ ...t, denivele: t.denivele ?? null, indications: t.indications ?? [] })); // les écrans comptent dessus
-  return { donnees: { profil, mesures, activites, trajets: complets, spots, seances }, exporteLe: texte(s.exporteLe) ? s.exporteLe : null };
+  return { donnees: { profil, mesures, activites, trajets: complets, spots, seances, terrains }, exporteLe: texte(s.exporteLe) ? s.exporteLe : null };
 }
 
 // Fusion : on garde tout ; si un élément existe des deux côtés, la version modifiée en dernier gagne.
@@ -85,6 +91,6 @@ export function fusionner(actuel, importe) {
     profil: actuel.profil && importe.profil ? plusRecent(actuel.profil, importe.profil) : actuel.profil ?? importe.profil,
     mesures: listes(actuel.mesures, importe.mesures),
     activites: listes(actuel.activites, importe.activites),
-    ...Object.fromEntries(['trajets', 'spots', 'seances'].map((m) => [m, listes(actuel[m] ?? [], importe[m] ?? [])])),
+    ...Object.fromEntries(['trajets', 'spots', 'seances', 'terrains'].map((m) => [m, listes(actuel[m] ?? [], importe[m] ?? [])])),
   };
 }
