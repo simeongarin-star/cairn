@@ -57,6 +57,22 @@
   --message-fond: #191919;
   --message-encre: #ffffff;
   --message-action: #9dc8f7;
+  /* Le décor de la bienvenue */
+  --texte-affiche: 2.5rem;
+  --scene-ciel: #2370cd;
+  --scene-horizon: #a9cff9;
+  --scene-astre: #ffffff;
+  --scene-loin: #7fb1ec;
+  --scene-loin-2: #5691dc;
+  --scene-milieu: #2f6fc2;
+  --scene-colline: #1a549f;
+  --scene-pres: #12407f;
+  --scene-ombre: #0b3a7a;
+  --scene-encre: #ffffff;
+  --scene-pierre: #ffffff;
+  --scene-pierre-ombre: #b4cfee;
+  --scene-lettre: #12407f;
+  --scene-etoiles: 0;
 }
 
 [data-theme="sombre"] {
@@ -83,4 +99,18 @@
   --message-fond: #efefef;
   --message-encre: #191919;
   --message-action: #1757ac;
+  --scene-ciel: #0f2a4f;
+  --scene-horizon: #3c6cab;
+  --scene-astre: #e9f2fd;
+  --scene-loin: #2f5c98;
+  --scene-loin-2: #234a80;
+  --scene-milieu: #193a68;
+  --scene-colline: #11294b;
+  --scene-pres: #0a1c33;
+  --scene-ombre: #061326;
+  --scene-encre: #ffffff;
+  --scene-pierre: #dcebfd;
+  --scene-pierre-ombre: #8fb0d8;
+  --scene-lettre: #143a6b;
+  --scene-etoiles: 0.8;
 }

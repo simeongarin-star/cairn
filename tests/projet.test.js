@@ -38,7 +38,7 @@ test('contraste des textes suffisant dans les deux thèmes', () => {
   const contraste = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m); return (x + 0.05) / (y + 0.05); };
   for (const t of [clair, sombre]) {
     for (const [a, b, min] of [['encre', 'surface', 4.5], ['encre-2', 'surface', 4.5], ['encre-2', 'fond', 4.5], ['encre-2', 'surface-2', 4.5], ['accent', 'surface', 4.5],
-      ['sur-accent', 'accent', 4.5], ['danger', 'surface', 4.5], ['message-action', 'message-fond', 4.5], ['graphique', 'surface', 3], ['bord-champ', 'surface', 3],
+      ['sur-accent', 'accent', 4.5], ['danger', 'surface', 4.5], ['scene-encre', 'scene-ciel', 4.5], ['scene-encre', 'scene-pres', 4.5], ['scene-lettre', 'scene-pierre', 4.5], ['message-action', 'message-fond', 4.5], ['graphique', 'surface', 3], ['bord-champ', 'surface', 3],
       ...[...'edcbas'].map((r) => [`sur-rang-${r}`, `rang-${r}`, 4.5])]) {
       assert.ok(contraste(t[a], t[b]) >= min, `${a} sur ${b} : ${contraste(t[a], t[b]).toFixed(2)}`);
     }

@@ -16,7 +16,7 @@
     try { choix = localStorage.getItem('cairn.theme') ?? 'auto'; } catch { /* stockage bloqué */ }
     const sombre = choix === 'sombre' || (choix !== 'clair' && systeme.matches);
     document.documentElement.dataset.theme = sombre ? 'sombre' : 'clair';
-    const fond = getComputedStyle(document.documentElement).getPropertyValue('--fond').trim();
+    const fond = getComputedStyle(document.documentElement).getPropertyValue(document.body?.classList.contains('en-scene') ? '--scene-ciel' : '--fond').trim();
     if (fond) document.querySelector('meta[name="theme-color"]')?.setAttribute('content', fond);
   };
   window.appliquerTheme();

@@ -161,7 +161,54 @@ body:has(#repos:not(:empty)) #ecran { padding-bottom: calc(var(--touche) * 2 + v
 .encadree body { display: none; }
 
 /* Bienvenue et visite */
-.logo { width: 72px; height: 72px; border-radius: var(--arrondi-carte); }
+.en-scene { background: var(--scene-pres); }
+.en-scene #entete { position: absolute; z-index: 1; inset: 0 0 auto; color: var(--scene-encre); }
+.en-scene #ecran { display: block; max-width: none; padding: 0; }
+.scene { position: relative; display: grid; grid-template: auto minmax(120px, 1fr) auto / minmax(0, 1fr); justify-items: center; min-height: 100dvh; background: var(--scene-ciel); color: var(--scene-encre); overflow: hidden; isolation: isolate; }
+.scene > * { position: relative; grid-column: 1; }
+.scene-texte, .scene-actions { display: grid; gap: var(--e3); width: 100%; max-width: var(--largeur-max); padding: var(--e4); }
+.scene-texte { grid-row: 1; padding-top: calc(var(--touche) + var(--e5) + env(safe-area-inset-top)); }
+.scene-texte h2 { font-size: var(--texte-affiche); line-height: 1.1; text-wrap: balance; }
+.scene-texte p { font-size: var(--texte-moyen); max-width: 24em; }
+.scene-horizon, .scene-decor { grid-row: 2; width: 100%; height: 100%; min-height: 0; contain: size; }
+.scene-horizon { background: linear-gradient(var(--scene-ciel), var(--scene-horizon) 75%); }
+.scene-decor { align-self: end; max-height: 460px; overflow: visible; touch-action: pan-y; }
+.pierre, .oiseau, .mat, .toile, .cairn-ombre, .poussieres circle { transform-box: fill-box; transform-origin: 50% 100%; }
+.scene-loin { fill: var(--scene-loin); }
+.scene-loin-2 { fill: var(--scene-loin-2); }
+.scene-milieu { fill: var(--scene-milieu); }
+.scene-colline { fill: var(--scene-colline); }
+.scene-pres { fill: var(--scene-pres); }
+.scene-ombre { fill: var(--scene-ombre); opacity: 0.16; }
+.scene-astre, .halo, .neige, .nuages { fill: var(--scene-astre); }
+.halo { opacity: 0.16; }
+.neige { opacity: 0.92; }
+.nuages { opacity: 0.3; animation: deriver 70s linear infinite alternate; }
+.etoiles { fill: var(--scene-astre); opacity: var(--scene-etoiles); }
+.vol { animation: voler 26s linear 3s infinite backwards; }
+.oiseau { fill: none; stroke: var(--scene-encre); stroke-width: 1.6; stroke-linecap: round; animation: battre 0.5s ease-in-out infinite alternate; }
+.sentier { fill: none; stroke: var(--scene-encre); stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1; }
+.marcheur { fill: var(--scene-encre); stroke: var(--scene-milieu); stroke-width: 2; opacity: 0; }
+.mat { fill: none; stroke: var(--scene-encre); stroke-width: 2; stroke-linecap: round; }
+.toile { fill: var(--scene-encre); }
+.toile { transform-origin: 0 50%; }
+.cairn-ombre { fill: var(--scene-ombre); opacity: 0.45; }
+.poussieres circle { fill: var(--scene-pierre-ombre); opacity: 0; }
+.pierre { cursor: pointer; }
+.pierre-ombre { fill: var(--scene-pierre-ombre); }
+.pierre-jour { fill: var(--scene-pierre); }
+.pierre text { fill: var(--scene-lettre); font-size: 17px; font-weight: var(--gras); user-select: none; }
+@keyframes deriver { from { transform: translateX(-30px); } to { transform: translateX(50px); } }
+@keyframes voler { from { transform: translate(-460px, 40px); } 45%, to { transform: translate(900px, -60px); } }
+@keyframes battre { from { transform: scaleY(1); } to { transform: scaleY(0.35); } }
+@media (prefers-reduced-motion: reduce) { .nuages, .oiseau, .vol { animation: none; } .vol { opacity: 0; } }
+.scene-actions { grid-row: 3; gap: var(--e2); padding-top: var(--e5); padding-bottom: calc(var(--e4) + env(safe-area-inset-bottom)); text-align: center; }
+.scene-actions::before { content: ''; position: absolute; z-index: -1; inset: -2px -100vw 0; background: var(--scene-pres); }
+.scene-actions .bouton { background: var(--scene-pierre); color: var(--scene-lettre); }
+.scene-actions .lien { color: var(--scene-encre); }
+.scene-actions p { font-size: var(--texte-petit); }
+@media (max-height: 700px) { .scene-texte { padding-top: calc(var(--touche) + var(--e2) + env(safe-area-inset-top)); padding-bottom: 0; } .scene-actions { padding-top: 0; } }
+.en-scene :focus-visible { outline-color: var(--scene-encre); }
 .visite h2:focus { outline: none; }
 .visite-image { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: var(--e2); min-height: 112px; padding: var(--e4); border-radius: var(--arrondi); background: var(--fond); }
 .visite-image .icone { width: 36px; height: 36px; color: var(--accent); }

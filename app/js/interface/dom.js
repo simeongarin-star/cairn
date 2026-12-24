@@ -1,6 +1,6 @@
 // h('p', { class: 'x' }, 'texte') crée un élément. Le texte n'est jamais lu comme du HTML,
 // donc une note ou une sauvegarde piégée ne peut pas exécuter de code.
-const SVG = new Set(['svg', 'path', 'circle', 'polygon', 'line', 'text', 'g', 'title', 'rect', 'polyline', 'defs']);
+const SVG = new Set(['svg', 'path', 'circle', 'polygon', 'line', 'text', 'g', 'title', 'rect', 'polyline', 'defs', 'ellipse']);
 
 export function h(balise, attributs = {}, ...enfants) {
   const el = SVG.has(balise) ? document.createElementNS('http://www.w3.org/2000/svg', balise) : document.createElement(balise);
