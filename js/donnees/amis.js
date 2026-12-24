@@ -115,7 +115,7 @@ export async function partagerFiche(oui) {
 export const partageIci = () => Boolean(reseau.moi?.fiche) && partageDepuisIci() === reseau.moi.id;
 async function envoyerFiche() {
   if (!partageIci() || !etat.profil) return;
-  const f = maFiche(), texte = (x) => JSON.stringify([x.scores, x.rang, x.niveau, x.semaine]);
+  const f = maFiche(), texte = (x) => JSON.stringify([x.scores, x.sources, x.rang, x.niveau, x.semaine]);
   if (texte(f) === texte(reseau.moi.fiche)) return;
   reseau.moi = { ...reseau.moi, fiche: (await appel('PUT', 'moi/fiche', f)).fiche };
 }

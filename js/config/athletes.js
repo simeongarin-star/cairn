@@ -7,7 +7,7 @@ export const METRIQUES = {
   points: { nom: 'Points par match', unite: 'pts', pas: 2, decimales: 1, comment: 'Ajoute un match.' },
   rebonds: { nom: 'Rebonds par match', unite: 'reb', pas: 1, decimales: 1, comment: 'Ajoute un match.' },
   passes: { nom: 'Passes par match', unite: 'pas', pas: 1, decimales: 1, comment: 'Ajoute un match.' },
-  detente: { nom: 'Détente', unite: 'cm', pas: 3, decimales: 1, comment: 'Mesure ta détente dans ton profil.' },
+  detente: { nom: 'Détente avec élan', unite: 'cm', pas: 3, decimales: 1, comment: 'Mesure ta détente avec élan dans ton profil.' },
   vitesseSprint: { nom: 'Vitesse moyenne en sprint', unite: 'km/h', pas: 0.5, decimales: 1, comment: 'Mesure ta vitesse sur 28 m dans ton profil.' },
   vitesseCourse: { nom: 'Vitesse moyenne en course', unite: 'km/h', pas: 0.5, decimales: 1, comment: 'Ajoute une course d’au moins 1 km avec sa distance.' },
 };
@@ -28,9 +28,9 @@ function joueur([id, nom, styles, infos, matchs, points, rebonds, passes, pctLF,
     quoi: `${LIGUES[i.includes('aba') ? 'aba' : i[0]]}, ${matchs.toLocaleString('fr-FR')} matchs, moyennes en carrière`,
     chiffres: { points, rebonds, passes, pctLF, ...(pct3 && { pct3 }) }, exemple, idee };
 }
-// Détentes mesurées aux tests officiels d'avant la draft NBA. Celle de Carter ou de Jordan n'a jamais été mesurée officiellement : on n'invente pas.
+// Détentes avec élan, mesurées aux tests officiels d'avant la draft NBA. Celle de Carter ou de Jordan n'a jamais été mesurée officiellement : on n'invente pas.
 const sauteur = ([id, nom, detente, annee, pays]) => ({ id, nom, sport: 'Basket', styles: ['detente'], infos: ['homme', pays].filter(Boolean), source: annee === 2021 ? 'topendsports.com' : 'fansided.com',
-  quoi: `Détente mesurée aux tests NBA de ${annee}`, chiffres: { detente }, exemple: STYLES[1].exemple, idee: STYLES[1].idee });
+  quoi: `Détente avec élan, mesurée aux tests NBA de ${annee}`, chiffres: { detente }, exemple: STYLES[1].exemple, idee: STYLES[1].idee });
 
 export const ATHLETES = [
   ...JOUEURS.map(joueur),

@@ -1,11 +1,11 @@
-import { STATS } from '../config/seuils.js';
+import { TOUTES_STATS } from '../config/seuils.js';
 import { SPORTS } from '../config/sports.js';
 import { EAUX, ACCES, CATEGORIES } from '../config/peche.js';
 import { jourValide, dateHeureValide } from './dates.js';
 
 export const APPLICATION = 'cairn';
 const NOMS_ACCEPTES = [APPLICATION, 'rang-s']; // les sauvegardes faites avant le nom Cairn restent lisibles
-export const FORMAT = 4; // 2 : trajets, spots de pêche et planning. 3 : exercices en secondes. 4 : terrains de basket. À augmenter si la structure des données change
+export const FORMAT = 5; // 2 : trajets, spots de pêche et planning. 3 : exercices en secondes. 4 : terrains de basket. 5 : détente avec élan. À augmenter si la structure des données change
 const TAILLE_PHOTO_MAX = 2_000_000;
 
 export const creerSauvegarde = ({ profil, mesures, activites, trajets = [], spots = [], seances = [], terrains = [] }, maintenant = new Date()) => ({
@@ -51,7 +51,7 @@ const profilValide = (p) => objet(p) && facultatif(p.pseudo, texte) && facultati
   facultatif(p.modeles, (l) => liste(l, identifiant)) && facultatif(p.athletes, (l) => liste(l, athletePerso)) &&
   facultatif(p.exercices, (l) => liste(l, exoPerso)) && facultatif(p.emploi, (l) => liste(l, creneauValide)) && facultatif(p.vacances, (l) => liste(l, jourValide)) && facultatif(p.coefs, (c) => objet(c) && Object.values(c).every((x) => positif(x) && x <= 10)) && facultatif(p.pauses, (l) => liste(l, jourValide)) &&
   facultatif(p.sports, (l) => liste(l, (x) => SPORTS.some((s) => s.id === x))) && facultatif(p.forme, (l) => liste(l, (f) => objet(f) && jourValide(f.jour) && ['douleur', 'fatigue', 'sommeil'].every((c) => [0, 1, 2].includes(f[c]))));
-const mesureValide = (m) => objet(m) && identifiant(m.id) && STATS.some((s) => s.id === m.stat) &&
+const mesureValide = (m) => objet(m) && identifiant(m.id) && TOUTES_STATS.some((s) => s.id === m.stat) &&
   jourValide(m.date) && Number.isFinite(m.valeur) && facultatif(m.details, objet);
 const activiteValide = (a) => objet(a) && identifiant(a.id) && SPORTS.some((s) => s.id === a.sport) &&
   dateHeureValide(a.debut) && positif(a.duree) && facultatif(a.distance, positif) &&

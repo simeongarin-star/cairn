@@ -28,7 +28,8 @@ export function hauteurTouchee({ sol, cercle, doigts }) {
   return sol > cercle && h > 150 && h < 420 ? Math.round(h) : null;
 }
 // Des ordres de grandeur, pas des calculs exacts. La vidéo : le cercle et les doigts ne sont pas à la même distance de la caméra.
-export const margeToucher = ({ video, estimee }) => (video ? 8 : 2) + (estimee ? 5 : 0);
+export const MARGE_VIDEO = 8;
+export const margeToucher = ({ video, estimee }) => (video ? MARGE_VIDEO : 2) + (estimee ? 5 : 0);
 export const margeSprint = ({ video, pas, estime }) => (video ? 0.1 : 0.2) + (estime ? 0.4 : pas ? 0.1 : 0);
 export const longueurPas = (metres, pas) => (metres > 0 && pas > 0 && metres / pas >= 0.3 && metres / pas <= 1.6 ? metres / pas : null);
 export const pasEstime = (taille) => (taille ? (0.41 * taille) / 100 : null);

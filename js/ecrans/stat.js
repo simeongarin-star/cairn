@@ -8,6 +8,7 @@ import { cartePauses } from './pauses.js';
 import { calculerProfil, phraseManque, phraseCalcul, afficherValeur } from '../logique/profil.js';
 import { METHODES, mesurer, avecErreur, resumeMesure } from '../logique/mesures.js';
 import { rang } from '../logique/rangs.js';
+import { source, saisieEtonnante, commentConfirmer } from '../logique/fiabilite.js';
 import { jourLocal, jourValide } from '../logique/dates.js';
 import { lireNombre, nombre } from '../logique/nombres.js';
 import { dateCourte } from '../interface/textes.js';
@@ -17,9 +18,10 @@ const methodeChoisie = {};
 
 export function ecranStat({ id, rafraichir }) {
   const calcul = calculerProfil(etat, jourLocal());
-  const s = calcul.stats.find((x) => x.stat.id === id);
+  const s = [...calcul.stats, ...calcul.plus].find((x) => x.stat.id === id);
   if (!s) return null;
   const { stat } = s;
+  const paire = { detente: 'elan', elan: 'detente' }[id], autre = paire && [...calcul.stats, ...calcul.plus].find((x) => x.stat.id === paire);
   const limite = (r) => stat.sens === 'bas' ? `${nombre(stat.seuils[r], 2)} ou moins` : `${nombre(stat.seuils[r], 2)} et plus`;
 
   return { titre: stat.nom, retour: '#/profil', contenu: [
@@ -30,14 +32,16 @@ export function ecranStat({ id, rafraichir }) {
           h('p', { class: 'discret' }, s.coef > 0 ? phraseManque(s, etat.profil?.poids) : 'Laissée de côté : elle ne compte pas dans ton rang.'),
           phraseCalcul(s) && h('p', { class: 'discret' }, phraseCalcul(s)),
           s.record !== null && h('p', { class: 'discret' }, `Record : ${afficherValeur(stat, s.record)}`))),
+      source(s, etat.activites, jourLocal()) === 'confirmer' && h('p', { class: 'discret' }, `À prouver. ${s.rang === 'S' ? commentConfirmer(stat) : 'Ce progrès est très rapide : refais le test pour en être sûr.'}`),
       h('p', { class: 'discret' }, stat.aide)),
+    autre && h('a', { class: 'carte avis', href: `#/stat/${paire}` }, autre.valeur === null ? `Mesure aussi ta ${paire === 'elan' ? 'détente avec élan' : 'détente sans élan'}` : `${paire === 'elan' ? 'Avec élan' : 'Sans élan'} : ${afficherValeur(autre.stat, autre.valeur)}`),
     stat.filme && h('a', { class: 'bouton', href: `#/test/${stat.id}` }, 'Faire le test avec la caméra'),
     s.historique.length > 1 && h('section', { class: 'carte' }, h('h2', {}, 'Ma progression'),
       courbe(s.historique.map(({ date, valeur }) => ({ date, valeur })).reverse(), stat.unite, stat.decimales),
       stat.sens === 'bas' && h('p', { class: 'discret' }, 'Plus la courbe descend, plus tu es rapide.')),
     s.historique.length === 1 && h('p', { class: 'discret' }, 'Ta courbe de progression apparaîtra à la 2e mesure.'),
     stat.id === 'regularite' && cartePauses(),
-    stat.methodes.length > 0 && formulaireMesure(stat, rafraichir),
+    stat.methodes.length > 0 && formulaireMesure(s, rafraichir),
     h('section', { class: 'carte' }, h('h2', {}, `Seuils (${stat.unite})`),
       h('table', {}, h('tbody', {}, [...RANGS].reverse().map((r) => h('tr', { class: r === s.rang ? 'actuel' : null },
         h('th', { scope: 'row' }, r), h('td', {}, r === 'E' ? 'en dessous du rang D' : limite(r)), h('td', {}, r === s.rang ? 'ton rang' : '')))))),
@@ -53,10 +57,12 @@ export function ecranStat({ id, rafraichir }) {
   ] };
 }
 
-function formulaireMesure(stat, rafraichir) {
+function formulaireMesure({ stat, historique }, rafraichir) {
   const methode = methodeChoisie[stat.id] ?? stat.methodes[0];
   const champs = METHODES[methode].champs(stat);
   const idMesure = nouvelId(); // préparé d'avance : un double appui n'enregistre pas deux fois
+  const avis = h('p', { class: 'avertissement', role: 'status', hidden: true }), bouton = h('button', { class: stat.filme ? 'bouton secondaire' : 'bouton' }, 'Enregistrer');
+  let verifiee = null; // la saisie étonnante déjà signalée : le deuxième appui l'enregistre
   const formulaire = h('form', { class: 'carte', novalidate: true, onsubmit: async (e) => {
     e.preventDefault();
     const v = Object.fromEntries(new FormData(formulaire));
@@ -66,11 +72,14 @@ function formulaireMesure(stat, rafraichir) {
     if (resultat.erreur) erreurs[champs.at(-1).id] = resultat.erreur;
     if (!jourValide(v.date) || v.date > jourLocal()) erreurs.date = 'Choisis une date, au plus tard aujourd’hui.';
     if (montrerErreurs(formulaire, erreurs)) return;
+    const doute = saisieEtonnante(stat, resultat.valeur, v.date, historique), cle = `${resultat.valeur}|${v.date}`;
+    avis.hidden = !doute || verifiee === cle;
+    if (!avis.hidden) { verifiee = cle; avis.textContent = `${doute} Si c’est juste, appuie encore.`; bouton.textContent = 'Enregistrer quand même'; return; }
     await essayer(async () => {
       const avant = calculerProfil(etat, jourLocal());
       await ajouterMesure({ id: idMesure, stat: stat.id, date: v.date, valeur: resultat.valeur, methode, details });
       const apres = calculerProfil(etat, jourLocal());
-      const rangDe = (c) => c.stats.find((x) => x.stat.id === stat.id).rang;
+      const rangDe = (c) => [...c.stats, ...c.plus].find((x) => x.stat.id === stat.id).rang;
       message([rangDe(apres) !== rangDe(avant) ? `${stat.nom} : rang ${rangDe(apres)}` : 'Mesure enregistrée',
         apres.xp > avant.xp && `+${apres.xp - avant.xp} XP`, apres.niveau > avant.niveau && `niveau ${apres.niveau}`].filter(Boolean).join(' · '));
     });
@@ -80,6 +89,6 @@ function formulaireMesure(stat, rafraichir) {
     METHODES[methode].aide && h('p', { class: 'discret' }, METHODES[methode].aide),
     champs.map((c) => champ(c.nom, saisieNombre(null), { id: c.id })),
     champ('Date', h('input', { type: 'date', value: jourLocal(), max: jourLocal() }), { id: 'date' }),
-    h('button', { class: stat.filme ? 'bouton secondaire' : 'bouton' }, 'Enregistrer'));
+    avis, bouton);
   return formulaire;
 }
