@@ -11,7 +11,7 @@ import { EAUX, ACCES, CATEGORIES, REGLES, LIENS_PECHE, DEPARTEMENTS } from '../c
 import { bilanSpot, ouverture } from '../logique/peche.js';
 import { jourLocal } from '../logique/dates.js';
 import { positionActuelle } from '../plateforme/position.js';
-import { eauIci } from '../plateforme/reseau.js';
+import { eauIci, poissonsIci } from '../plateforme/reseau.js';
 import { galerie } from './carnet.js';
 
 const nomDe = (liste, id) => liste.find(([x]) => x === id)?.[1];
@@ -25,7 +25,7 @@ export function poserSpots(aller) {
     carte.repere('spots', [s.lat, s.lon], { classe: belle ? 'spot avec-photo' : 'spot', photo: belle?.photo, titre: s.nom, auClic: () => aller(adresseSpot(s.id)) });
   }
 }
-function textesOuverture(categorie) {
+export function textesOuverture(categorie) {
   const o = ouverture(categorie, jourLocal()), f = o.fermetureBrochet;
   return [
     categorie === '1' ? (o.ouvert ? `Ouverte jusqu’au ${dateCourte(o.prochaine.fin)}.` : `Fermée. Ouverture le ${dateCourte(o.prochaine.debut)}.`) : 'Ouverte toute l’année.',
@@ -100,16 +100,30 @@ export function ecranSpotModifier({ id, aller }) {
 }
 
 // La carte de pêche : toucher l'eau pour savoir ce que c'est.
-const vue = { point: null, eau: null, etat: '' };
+const vue = { point: null, eau: null, etat: '', poissons: null }; // poissons : null = pas demandé, 'cherche', 'rien', ou la liste
+function blocPoissons() {
+  const p = vue.poissons;
+  if (p === 'cherche') return h('p', { class: 'attente', role: 'status' }, 'Je cherche les poissons recensés…');
+  if (!p || p === 'rien') return p && h('p', { class: 'discret' }, 'Aucun inventaire de poissons à moins de 10 km.');
+  return h('div', { class: 'question' }, h('p', { class: 'fort' }, 'Poissons recensés dans le coin'),
+    h('p', {}, `${p.especes.slice(0, 12).join(', ')}${p.especes.length > 12 ? ` et ${p.especes.length - 12} autres` : ''}.`),
+    h('p', { class: 'discret' }, `Inventaires de l’État dans les cours d’eau à moins de 10 km (${p.de === p.a ? p.a : `${p.de} à ${p.a}`}, Hub’Eau). Pas forcément pile ici, et certaines espèces sont protégées.`));
+}
 export function ecranCartePeche({ aller, rafraichir }) {
   const chercher = async (point) => {
-    Object.assign(vue, { point, eau: null, etat: 'Je regarde quelle eau c’est…' });
+    Object.assign(vue, { point, eau: null, poissons: null, etat: 'Je regarde quelle eau c’est…' });
     rafraichir();
     let r = null, texte = '';
     try { r = await eauIci(point, Math.min(250, Math.max(60, carte.metresParPixel() * 18))); /* la largeur d'un doigt */ if (!r) texte = 'Pas d’eau connue ici. Touche pile sur l’eau, en zoomant si besoin.'; } catch (e) { texte = e.message; }
     if (vue.point !== point) return; // un autre endroit a été touché entre-temps
     Object.assign(vue, { eau: r, etat: texte });
+    if (r && r.eau !== 'mer') vue.poissons = 'cherche';
     if (location.hash === '#/peche/carte') { rafraichir(); carte.montrer(point); }
+    if (vue.poissons !== 'cherche') return;
+    const poissons = await poissonsIci(point).catch(() => null);
+    if (vue.point !== point) return;
+    vue.poissons = poissons ?? 'rien';
+    if (location.hash === '#/peche/carte') rafraichir();
   };
   const zone = carte.plan({ auTap: chercher, categories: true }, h('div', { class: 'carte-boutons bas' }, carte.boutonFond(), boutonPosition())), r = vue.eau;
   poserSpots(aller);
@@ -119,7 +133,8 @@ export function ecranCartePeche({ aller, rafraichir }) {
     vue.etat ? h('p', { class: 'attente', role: 'status' }, vue.etat) : !r && h('p', {}, 'Touche une rivière, un étang ou un lac pour savoir ce que c’est.'),
     r && h('div', { class: 'encadre' }, h('p', { class: 'fort' }, r.nom ?? 'Sans nom connu'),
       h('p', {}, [nomDe(EAUX, r.eau), r.temporaire && 'à sec une partie de l’année', nomDe(CATEGORIES, r.categorie)].filter(Boolean).join(' · ')),
-      h('p', { class: 'discret' }, r.categorie ? `Catégorie publiée par l’État (${r.source.nom}, ${r.source.annee}). Vérifie qu’elle n’a pas changé.` : r.eau !== 'mer' && 'Catégorie pas publiée ici : regarde sur Géopêche.'),
+      h('p', { class: 'discret' }, r.categorie ? `Catégorie publiée par l’État (${r.source.nom}, ${r.source.annee}). Vérifie qu’elle n’a pas changé.` : r.eau !== 'mer' && ['L’État ne publie pas la catégorie ici. ', h('a', { class: 'lien-texte', href: 'https://www.geopeche.com/', target: '_blank', rel: 'noopener' }, 'La chercher sur Géopêche')]),
+      r.eau !== 'mer' && blocPoissons(),
       r.eau === 'etang' && h('p', { class: 'discret' }, 'La carte ne dit pas si un étang est privé. Renseigne-toi avant d’y aller.'),
       h('button', { type: 'button', class: 'bouton', onclick: () => { propose = { lat: vue.point[0], lon: vue.point[1], nom: r.nom ?? '', eau: r.eau, ...(r.categorie && { categorie: r.categorie }) }; aller('#/spot/nouveau'); } }, 'Créer un spot ici')),
     h('details', { class: 'consignes' }, h('summary', {}, 'Où sont les catégories 1 et 2 ?'),

@@ -52,12 +52,12 @@ const FORMES = [
 const PIERRES = [[0, 1.3, 1.14, 0, 1], [1, 1.58, 1.1, 6, -1], [0, 0.98, 0.98, -4, -1], [1, 1.16, 0.96, 4, 1], [0, 0.68, 0.86, -3, 1], [1, 0.76, 0.8, 2, -1]];
 const [CAIRN_X, SOL] = [262, 404];
 
-function cairn() {
+function cairn(acquises = 6) {
   let bas = SOL;
   return PIERRES.map(([forme, l, haut, x, sens], i) => {
     const y = bas - 20 * haut;
     bas -= 40 * haut - 2.5; // posées l'une sur l'autre, sans vide
-    return h('g', { transform: `translate(${CAIRN_X + x} ${y.toFixed(1)})` }, g('pierre',
+    return h('g', { class: i < acquises ? null : 'pas-encore', transform: `translate(${CAIRN_X + x} ${y.toFixed(1)})` }, g('pierre',
       h('path', { class: 'pierre-ombre', d: FORMES[forme], transform: `scale(${l * sens} ${haut})` }),
       h('path', { class: 'pierre-jour', d: FORMES[forme], transform: `translate(-2 ${-3.5 * haut}) scale(${l * sens * 0.94} ${haut * 0.78})` }),
       h('text', { x: -2, y: 2, 'text-anchor': 'middle' }, RANGS[i])));
@@ -86,6 +86,19 @@ export function decor() {
       ...cairn(),
       g('poussieres', ...[-80, -66, -50, 50, 66, 80].map((x) => h('circle', { cx: CAIRN_X + x, cy: SOL - 4, r: 4 })))));
   return svg;
+}
+
+// Le même paysage, calme, pour le profil : une pierre posée par rang atteint, les autres attendent.
+export function panorama(acquises, cadre = '0 80 375 380') {
+  const etoile = (_, i) => h('circle', { cx: Math.round(((i * 0.7549) % 1) * 1800 - 710), cy: Math.round(((i * 0.5698) % 1) * 200 + 30), r: 0.6 + (i % 4) * 0.25 });
+  return h('svg', { class: 'panorama', viewBox: cadre, preserveAspectRatio: 'xMidYMax slice', role: 'img', 'aria-label': acquises ? `Ton cairn : ${acquises} pierre${acquises > 1 ? 's' : ''} sur 6` : 'Ton cairn n’a pas encore de pierre' },
+    g('etoiles', ...Array.from({ length: 90 }, etoile)), h('path', { class: 'nuages', d: nuage(-260, 100, 1) + nuage(470, 130, 0.9) }),
+    h('g', { transform: 'translate(0 128)' }, ...chaine('scene-loin', [[-60, 200], [-5, 172], [40, 204], [100, 178], [150, 206], [205, 144], [250, 178], [304, 126], [352, 172], [430, 142]], 11)),
+    h('g', { transform: 'translate(0 100)' }, ...chaine('scene-loin-2', [[-60, 262], [0, 226], [50, 256], [120, 236], [165, 250], [212, 208], [262, 246], [328, 192], [385, 238], [440, 210]], 29)),
+    h('path', { class: 'scene-colline', d: `M${-BORD} 346H-60C10 326 60 338 130 350C200 360 260 350 320 338C380 328 420 332 470 342H${BORD}V445H${-BORD}Z` }),
+    h('path', { class: 'scene-colline', d: [...foret(-1500, -30), ...SAPINS, ...foret(420, 1800)].map(sapin).join('') }),
+    h('path', { class: 'scene-pres', d: `M${-BORD} 384H-40C40 372 110 392 190 390C270 388 330 372 415 380H${BORD}V460H${-BORD}Z` }),
+    h('ellipse', { class: 'cairn-ombre', cx: CAIRN_X, cy: SOL - 2, rx: 88, ry: 7 }), g('pierres', ...cairn(acquises)));
 }
 
 // ---- Animation ----

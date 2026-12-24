@@ -8,11 +8,12 @@ import * as carte from '../interface/carte.js';
 import { etat, enregistrerTrajet, supprimerTrajet, nouvelId } from '../donnees/magasin.js';
 import { FONDS, SENTIERS, SPORTS_TRAJET, PROFILS } from '../config/cartes.js';
 import { sportParId } from '../config/sports.js';
-import { itineraire, boucle, chercherLieu, sentiersIci, sentier } from '../plateforme/reseau.js';
+import { itineraire, boucle, chercherLieu, sentiersIci, sentier, circuitsIgn, avecAltitudes } from '../plateforme/reseau.js';
 import { positionActuelle } from '../plateforme/position.js';
 import { exporterFichier, tropGros } from '../plateforme/fichiers.js';
 import { choixCarte } from '../plateforme/preferences.js';
 import { sportTrajet, tempsEstime } from '../logique/trajets.js';
+import { fusionner, parLongueur, LONGUEURS } from '../logique/circuits.js';
 import { montee, profilAltitude } from '../logique/geo.js';
 import { filtrer } from '../logique/journal.js';
 import { ecrireGpx, lireGpx } from '../logique/gpx.js';
@@ -22,7 +23,7 @@ import { preparerSortie } from './gps.js';
 
 // Gardé en mémoire tant que l'appli est ouverte.
 const vue = { sport: 'velo', profil: 'trekking', genre: 'boucle', km: 20, depart: null, arrivee: null, cible: 'depart',
-  options: [], index: 0, rotation: 0, occupe: '', circuits: null, typeCircuit: 'hiking', sorties: { sport: '', jours: '' }, lieu: null, moi: null };
+  options: [], index: 0, rotation: 0, occupe: '', circuits: null, typeCircuit: 'hiking', longueur: '', montres: 15, sorties: { sport: '', jours: '' }, lieu: null, moi: null };
 
 export function choisirSport(id) {
   const s = sportTrajet(id);
@@ -176,24 +177,49 @@ function resultat({ rafraichir, patienter }) {
     h('p', { class: 'discret' }, 'Vérifie toujours sur place : un chemin peut être fermé, privé ou dangereux.')];
 }
 
+const RESEAUX = { INT: 'International', NAT: 'National', REG: 'Régional', LOC: 'Local' };
+const detailCircuit = (c) => (c.distance ? [`${nombre(c.distance, 1)} km`, c.boucle && 'boucle', c.trous > 0 && 'tracé incomplet'] : ['Balisé', RESEAUX[c.groupe], c.ref]).filter(Boolean).join(' · ');
 function circuits({ rafraichir, patienter }) {
   const ouvrir = (c) => patienter('J’ouvre le circuit…', async () => {
-    const d = await sentier(vue.typeCircuit, c.id);
+    const d = c.points ? { nom: c.nom, points: await avecAltitudes(c.points), distance: c.distance } : await sentier(vue.typeCircuit, c.id);
     const alts = d.points.map((p) => p[2]);
-    Object.assign(vue, { options: [{ nom: d.nom, sport: SENTIERS.find((s) => s.id === vue.typeCircuit).sport, points: d.points, distance: d.distance, denivele: alts.some(Number.isFinite) ? Math.round(montee(profilAltitude([d.points], Math.max(20, Math.round(d.distance * 10))).map((x) => x.alt), 10)) : null, indications: [], retour: '#/carte/circuits' }], index: 0 });
+    Object.assign(vue, { options: [{ nom: d.nom, sport: SENTIERS.find((s) => s.id === vue.typeCircuit).sport, points: d.points, distance: d.distance, denivele: alts.some(Number.isFinite) ? Math.round(montee(profilAltitude([d.points], Math.max(20, Math.round(d.distance * 10))).map((x) => x.alt), 10)) : null, indications: [], retour: '#/carte/circuits' }], index: 0, demande: null });
     aller('#/carte/resultat');
+    if (c.trous) message('Ce tracé a des morceaux manquants : une ligne droite les remplace. Fie-toi au balisage.');
   });
-  return [entetePanneau('Circuits balisés', '#/carte'),
+  const chercher = (zone) => patienter('Je cherche les circuits…', async () => {
+    const limites = await zone();
+    // Deux sources à la fois ; si l'une ne répond pas, l'autre suffit.
+    const [ign, balises] = await Promise.allSettled([circuitsIgn(vue.typeCircuit, ...limites), sentiersIci(vue.typeCircuit, ...limites)]);
+    if (ign.status === 'rejected' && balises.status === 'rejected') throw balises.reason;
+    vue.circuits = fusionner(ign.value ?? [], balises.value ?? []);
+    vue.montres = 15;
+    carte.changerFond({ sentiers: vue.typeCircuit });
+  });
+  const ici = () => chercher(async () => {
+    if (carte.zoomActuel() < 11) throw new Error('Zoome un peu plus : la zone est trop grande.');
+    return carte.limites();
+  });
+  const autourDeMoi = () => chercher(async () => {
+    vue.moi = await positionActuelle();
+    const { lat, lon } = vue.moi;
+    carte.centrer([lat, lon], 12);
+    return [[lat - 0.09, lon - 0.12], [lat + 0.09, lon + 0.12]];
+  });
+  const liste = parLongueur(vue.circuits ?? [], vue.longueur), montres = liste.slice(0, vue.montres);
+  carte.effacer('trajet');
+  for (const c of montres) if (c.points) carte.tracer('trajet', [c.points], { classe: 'autre', bord: false, auClic: () => ouvrir(c) });
+  return [entetePanneau('Circuits', '#/carte'),
     segments('Type', SENTIERS.map((s) => [s.id, s.nom]), vue.typeCircuit, (typeCircuit) => { Object.assign(vue, { typeCircuit, circuits: null }); rafraichir(); }),
-    h('button', { type: 'button', class: 'bouton', id: 'chercher-circuits', disabled: Boolean(vue.occupe), onclick: () => patienter('Je cherche les circuits…', async () => {
-      if (carte.zoomActuel() < 10) throw new Error('Zoome un peu plus : la zone est trop grande.');
-      vue.circuits = await sentiersIci(vue.typeCircuit, ...carte.limites());
-      carte.changerFond({ sentiers: vue.typeCircuit });
-    }) }, 'Chercher dans cette zone'),
-    vue.circuits && !vue.circuits.length && h('p', { class: 'discret' }, 'Aucun circuit balisé ici. Déplace la carte et recommence.'),
-    vue.circuits?.length > 0 && h('ul', { class: 'liste' }, vue.circuits.map((c) => h('li', {}, h('button', { type: 'button', class: 'ligne', onclick: () => ouvrir(c) },
-      h('span', { class: 'pousse' }, h('span', { class: 'fort bloc' }, c.nom), h('span', { class: 'discret' }, [{ INT: 'International', NAT: 'National', REG: 'Régional', LOC: 'Local' }[c.groupe], c.ref].filter(Boolean).join(' · '))), icone('droite'))))),
-    !vue.circuits && h('p', { class: 'discret' }, 'Déplace la carte sur un endroit, puis lance la recherche.')];
+    h('div', { class: 'deux-boutons' }, h('button', { type: 'button', class: 'bouton', id: 'chercher-circuits', disabled: Boolean(vue.occupe), onclick: ici }, 'Sur cette carte'),
+      h('button', { type: 'button', class: 'bouton secondaire', id: 'circuits-moi', disabled: Boolean(vue.occupe), onclick: autourDeMoi }, 'Autour de moi')),
+    !vue.circuits && h('p', { class: 'discret' }, 'Cherche une ville en haut ou déplace la carte, puis lance la recherche.'),
+    vue.circuits?.some((c) => c.distance) && segments('Longueur', LONGUEURS, vue.longueur, (longueur) => { vue.longueur = longueur; vue.montres = 15; rafraichir(); }),
+    vue.circuits && h('p', { class: 'discret' }, liste.length ? `${pluriel(liste.length, 'circuit')}. Touche un nom, ou un tracé sur la carte.` : 'Aucun circuit ici. Déplace la carte ou change la longueur.'),
+    liste.length > 0 && h('ul', { class: 'liste' }, montres.map((c) => h('li', {}, h('button', { type: 'button', class: 'ligne', onclick: () => ouvrir(c) },
+      h('span', { class: 'pousse' }, h('span', { class: 'fort bloc' }, c.nom), h('span', { class: 'discret' }, detailCircuit(c))), icone('droite'))))),
+    liste.length > vue.montres && h('button', { type: 'button', class: 'bouton secondaire', onclick: () => { vue.montres += 15; rafraichir(); } }, 'En voir plus'),
+    vue.circuits?.length > 0 && h('p', { class: 'discret' }, 'Sources : IGN (BD TOPO) et Waymarked Trails. Vérifie toujours le balisage sur place.')];
 }
 
 function favoris({ rafraichir }) {
@@ -210,7 +236,7 @@ function favoris({ rafraichir }) {
   return [entetePanneau('Mes trajets', '#/carte'),
     !etat.trajets.length && h('p', { class: 'discret' }, 'Garde un trajet proposé ou importe un fichier GPX : il apparaîtra ici.'),
     h('ul', { class: 'liste' }, [...etat.trajets].sort((a, b) => b.modifieLe - a.modifieLe).map((t) => h('li', {}, h('button', { type: 'button', class: 'ligne', onclick: () => { montrerTrajet(t); aller('#/carte/resultat'); } },
-      h('span', { class: 'rang sport' }, icone(t.sport)), h('span', { class: 'pousse' }, h('span', { class: 'fort bloc' }, t.nom),
+      h('span', { class: 'jeton', 'data-sport': t.sport }, icone(t.sport)), h('span', { class: 'pousse' }, h('span', { class: 'fort bloc' }, t.nom),
         h('span', { class: 'discret' }, [`${nombre(t.distance, 1)} km`, t.denivele !== null && `${nombre(t.denivele)} m D+`].filter(Boolean).join(' · '))), icone('droite'))))),
     fichier, h('label', { class: 'bouton secondaire', for: 'import-trajet' }, 'Importer un fichier GPX')];
 }

@@ -7,7 +7,7 @@ import { etat, modifierBrouillon, abandonnerBrouillon, terminerBrouillon, nouvel
 import { calculerProfil } from '../logique/profil.js';
 import { dateHeureLocale, jourLocal } from '../logique/dates.js';
 import { lireNombre } from '../logique/nombres.js';
-import { reseau } from '../donnees/amis.js';
+import { noterBilan } from './bilan-seance.js';
 
 // cle : futur identifiant de l'activité, fixé dès le début. Un double appui n'enregistre qu'une fois.
 export const nouvelleSeance = (id, plus) => modifierBrouillon(id, { cle: nouvelId(), debut: dateHeureLocale(), depart: Date.now(), dernier: Date.now(), ...plus });
@@ -36,15 +36,16 @@ export function formulaireFin(b, { details, retour, aller, plus = null }) {
       const faite = await terminerBrouillon(b.id, { id: b.cle, ...b.original, ...contenu, ...(b.prevue && { prevue: b.prevue }), debut: b.debut, duree, notes: v['fin-notes'].trim() });
       const apres = calculerProfil(etat, jourLocal());
       arreterRepos();
-      aller(retour);
-      const montees = apres.stats.filter((s, i) => s.stat.id !== 'regularite' && s.coef > 0 && s.rang && s.rang !== avant.stats[i].rang).map((s) => `${s.stat.nom} : rang ${s.rang}`);
-      message(['Séance enregistrée', apres.xp > avant.xp && `+${apres.xp - avant.xp} XP`, ...montees, apres.niveau > avant.niveau && `niveau ${apres.niveau}`].filter(Boolean).join(' · '), ...(reseau.moi && !b.original ? ['Publier', () => aller(`#/publier/${encodeURIComponent(faite.id)}`)] : []));
+      if (b.original) { aller(retour); message('Séance modifiée.'); return; }
+      noterBilan(faite, avant, apres, retour);
+      aller(`#/activite/${encodeURIComponent(faite.id)}`);
     });
   } },
     h('h2', {}, 'Terminer'),
     champ('Durée (min)', saisieNombre(minutes, { onchange: garder('duree') }), { id: 'fin-duree' }),
     plus,
     champ('Notes', h('textarea', { rows: 2, maxlength: 1000, value: b.notes ?? '', onchange: garder('notes') }), { id: 'fin-notes', aide: 'Facultatif' }),
+    !b.original && h('p', { class: 'discret' }, 'Elle ira dans ton journal, te donnera de l’XP et mettra tes records à jour.'),
     h('button', { class: 'bouton' }, 'Enregistrer la séance'),
     h('button', { type: 'button', class: 'bouton danger', onclick: () => essayer(async () => {
       const annuler = await abandonnerBrouillon(b.id);

@@ -12,6 +12,7 @@ import { lireNombre } from '../logique/nombres.js';
 import { SPORTS, sportParId } from '../config/sports.js';
 import { tableauZones } from './basket.js';
 import { rouvrir } from './fin-seance.js';
+import { noterBilan, carteBilan } from './bilan-seance.js';
 import { carteTrace } from './sports.js';
 import { cartePeche } from './peche.js';
 import { boutonPublier } from './publier.js';
@@ -48,9 +49,9 @@ export function ecranActivite({ id, aller }) {
       const avant = calculerProfil(etat, jourLocal());
       await enregistrerActivite(nouveau);
       const apres = calculerProfil(etat, jourLocal());
-      aller(retour);
-      message([a.match ? (nouvelle ? 'Match ajouté' : 'Match modifié') : nouvelle ? 'Activité ajoutée' : 'Activité modifiée', nouvelle && apres.xp > avant.xp && `+${apres.xp - avant.xp} XP`,
-        apres.niveau > avant.niveau && `niveau ${apres.niveau}`].filter(Boolean).join(' · '));
+      if (!nouvelle) { aller(retour); message(a.match ? 'Match modifié.' : 'Activité modifiée.'); return; }
+      noterBilan(nouveau, avant, apres, retour);
+      aller(`#/activite/${encodeURIComponent(idFinal)}`);
     });
   } },
     !fige && champ('Sport', sport, { id: 'sport' }),
@@ -73,7 +74,9 @@ export function ecranActivite({ id, aller }) {
     }) }, 'Supprimer'));
 
   const titre = a.match ? (nouvelle ? 'Nouveau match' : 'Modifier le match') : nouvelle ? 'Nouvelle activité' : fige ? 'Séance' : 'Modifier l’activité';
-  return { titre, retour, contenu: [
+  const fini = !nouvelle && carteBilan(a, aller); // juste après avoir enregistré : le résultat d'abord, la fiche plus tard
+  if (fini) return { titre: 'C’est enregistré', retour, sport: a.sport, contenu: [fini, boutonPublier(a), a.trace && carteTrace(a)] };
+  return { titre, retour, sport: a.sport, contenu: [
     !nouvelle && boutonPublier(a),
     a.trace && carteTrace(a),
     a.peche && cartePeche(a, aller),

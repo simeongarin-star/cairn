@@ -50,7 +50,7 @@ const profilValide = (p) => objet(p) && facultatif(p.pseudo, texte) && facultati
   facultatif(p.taille, positif) && facultatif(p.allonge, positif) && facultatif(p.pas, positif) && facultatif(p.poids, positif) && facultatif(p.photo, photoValide) &&
   facultatif(p.modeles, (l) => liste(l, identifiant)) && facultatif(p.athletes, (l) => liste(l, athletePerso)) &&
   facultatif(p.exercices, (l) => liste(l, exoPerso)) && facultatif(p.emploi, (l) => liste(l, creneauValide)) && facultatif(p.vacances, (l) => liste(l, jourValide)) && facultatif(p.coefs, (c) => objet(c) && Object.values(c).every((x) => positif(x) && x <= 10)) && facultatif(p.pauses, (l) => liste(l, jourValide)) &&
-  facultatif(p.forme, (l) => liste(l, (f) => objet(f) && jourValide(f.jour) && ['douleur', 'fatigue', 'sommeil'].every((c) => [0, 1, 2].includes(f[c]))));
+  facultatif(p.sports, (l) => liste(l, (x) => SPORTS.some((s) => s.id === x))) && facultatif(p.forme, (l) => liste(l, (f) => objet(f) && jourValide(f.jour) && ['douleur', 'fatigue', 'sommeil'].every((c) => [0, 1, 2].includes(f[c]))));
 const mesureValide = (m) => objet(m) && identifiant(m.id) && STATS.some((s) => s.id === m.stat) &&
   jourValide(m.date) && Number.isFinite(m.valeur) && facultatif(m.details, objet);
 const activiteValide = (a) => objet(a) && identifiant(a.id) && SPORTS.some((s) => s.id === a.sport) &&

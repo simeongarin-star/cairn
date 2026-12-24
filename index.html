@@ -4,15 +4,16 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <!-- Bloque tout envoi vers un autre site. Seuls les cartes, la météo et deux services de l'État sont autorisés (liste dans README.md). -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; manifest-src 'self'; worker-src 'self'; img-src 'self' data: blob: https://tile.openstreetmap.org https://*.tile.opentopomap.org https://data.geopf.fr https://tile.waymarkedtrails.org https://ogc.geo-ide.developpement-durable.gouv.fr; connect-src 'self' https://brouter.de https://data.geopf.fr https://hiking.waymarkedtrails.org https://cycling.waymarkedtrails.org https://mtb.waymarkedtrails.org https://api.open-meteo.com https://ogc.geo-ide.developpement-durable.gouv.fr https://equipements.sports.gouv.fr; style-src 'self'; media-src blob:; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; manifest-src 'self'; worker-src 'self'; img-src 'self' data: blob: https://tile.openstreetmap.org https://*.tile.opentopomap.org https://data.geopf.fr https://tile.waymarkedtrails.org https://ogc.geo-ide.developpement-durable.gouv.fr; connect-src 'self' https://brouter.de https://data.geopf.fr https://hubeau.eaufrance.fr https://hiking.waymarkedtrails.org https://cycling.waymarkedtrails.org https://mtb.waymarkedtrails.org https://api.open-meteo.com https://ogc.geo-ide.developpement-durable.gouv.fr https://equipements.sports.gouv.fr; style-src 'self'; font-src 'self'; media-src blob:; base-uri 'none'; form-action 'none'">
   <!-- Les services de carte voient seulement le nom du site, jamais la page ouverte. -->
   <meta name="referrer" content="strict-origin-when-cross-origin">
   <title>Cairn</title>
   <meta name="description" content="Suis tes séances et monte en rang.">
-  <meta name="theme-color" content="#f3f4f5">
+  <meta name="theme-color" content="#eaf0f7">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icones/icone-192.png">
   <link rel="apple-touch-icon" href="icones/icone-180.png">
+  <link rel="preload" href="style/polices/gabarito.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="vendor/leaflet/leaflet.css">
   <link rel="stylesheet" href="style/variables.css">
   <link rel="stylesheet" href="style/composants.css">

@@ -18,8 +18,9 @@ export const vueCarte = () => lireJson('vueCarte', { lat: 46.6, lon: 2.4, zoom: 
 export const noterVueCarte = (v) => ecrire('vueCarte', JSON.stringify(v));
 export const choixCarte = () => ({ fond: 'plan', sentiers: '', ...lireJson('choixCarte', {}) });
 export const noterChoixCarte = (c) => ecrire('choixCarte', JSON.stringify(c));
-export const visiteFaite = () => lire('visite') === 'faite';
-export const noterVisite = () => ecrire('visite', 'faite');
+export const premiersPasCaches = () => lire('premiersPas') === 'caches';
+export const cacherPremiersPas = () => ecrire('premiersPas', 'caches');
+export const montrerPremiersPas = () => ecrire('premiersPas', '');
 // Le compte dont les stats sont tenues à jour depuis cet appareil (voir donnees/amis.js).
 export const partageDepuisIci = () => lire('partage');
 export const noterPartageIci = (id) => ecrire('partage', id ?? '');

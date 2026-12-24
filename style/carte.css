@@ -46,6 +46,8 @@ input[type="range"] { padding: 0; border: 0; accent-color: var(--accent); backgr
 .sport-course { --trace: var(--sport-course); }
 .sport-rando { --trace: var(--sport-rando); }
 .sport-marche { --trace: var(--sport-marche); }
+.sport-basket { --trace: var(--sport-basket); }
+.sport-peche { --trace: var(--sport-peche); }
 .toile path.precision { stroke: var(--sport-velo); stroke-width: 1; fill: var(--sport-velo); fill-opacity: 0.12; }
 .repere-carte { width: 18px; height: 18px; margin: -9px 0 0 -9px; border: 3px solid var(--lisere); border-radius: 50%; background: var(--sport-velo); outline: var(--trait) solid var(--bord-champ); }
 .repere-carte.arrivee { border-radius: 2px; background: var(--sport-course); }
@@ -60,7 +62,7 @@ input[type="range"] { padding: 0; border: 0; accent-color: var(--accent); backgr
 
 /* Sports, planning */
 .tuiles { display: grid; grid-template-columns: 1fr 1fr; gap: var(--e3); }
-.tuile { display: grid; gap: var(--e1); align-content: start; padding: var(--e4); background: var(--surface); border: var(--trait) solid var(--bord); border-radius: var(--arrondi-carte); }
+.tuile { display: grid; gap: var(--e1); align-content: start; padding: var(--e4); background: var(--surface); border-radius: var(--arrondi-carte); }
 .tuile .icone { width: 28px; height: 28px; color: var(--accent); }
 .jour-prevu { display: grid; gap: var(--e1); padding: var(--e3) 0; }
 .jour-prevu + .jour-prevu { border-top: var(--trait) solid var(--bord); }
@@ -82,7 +84,7 @@ input[type="range"] { padding: 0; border: 0; accent-color: var(--accent); backgr
 .bascule[aria-checked="true"] { border-color: var(--accent); color: var(--accent); }
 /* Consignes d'une séance, séances à rattraper, importance des stats */
 .consignes[open] > * + * { margin-top: var(--e3); }
-.consignes > summary { min-height: var(--touche); display: flex; align-items: center; justify-content: space-between; font-weight: var(--gras); cursor: pointer; }
+.consignes > summary { min-height: var(--touche); display: flex; align-items: center; justify-content: space-between; font: var(--gras) var(--texte-moyen)/1.2 var(--police-titre); cursor: pointer; }
 .consignes > summary::after { content: '+'; color: var(--accent); font-size: 1.4em; }
 .consignes[open] > summary::after { content: '−'; }
 .ratee { display: grid; gap: var(--e2); padding-bottom: var(--e3); }
