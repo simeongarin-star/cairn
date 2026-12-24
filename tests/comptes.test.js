@@ -12,7 +12,7 @@ import { nettoyerJpeg } from '../serveur/jpeg.mjs';
 const dossier = mkdtempSync(join(tmpdir(), 'cairn-')), port = 20000 + Math.floor(Math.random() * 20000), origine = `http://localhost:${port}`;
 let heure = Date.UTC(2026, 11, 24, 12);
 const journal = [];
-const { serveur, base } = creerApplication({ donnees: join(dossier, 'test.db'), origine, invitation: 'ESSAI-CAIRN', enteteIp: 'x-test-ip', maintenant: () => heure, journal: (x) => journal.push(x) });
+const { serveur, base, limites } = creerApplication({ donnees: join(dossier, 'test.db'), origine, invitation: 'ESSAI-CAIRN', enteteIp: 'x-test-ip', maintenant: () => heure, journal: (x) => journal.push(x) });
 await new Promise((ok) => serveur.listen(port, '127.0.0.1', ok));
 after(() => { serveur.closeAllConnections(); serveur.close(); base.fermer(); rmSync(dossier, { recursive: true, force: true }); });
 
@@ -341,6 +341,40 @@ test('serveur plein : on ne publie plus, mais on peut toujours lire et supprimer
   const p = { cle: 'pleine', sport: 'rando', titre: 't', texte: '', jour: '2026-12-24', stats: { duree: 5 }, trace: null };
   assert.deepEqual(base.publier(chloe.id, p, [], 1000), { serveurPlein: true });
   assert.ok(base.publier(chloe.id, p, [], 5e9).id);
+});
+test('mots de passe : 15 caractères, ni répétés ni évidents', async () => {
+  const { defautMotDePasse } = await import('../serveur/secrets.mjs');
+  for (const x of ['kfzpqwxmtr', 'kX9vTq2Lm7Rb4Z', 'motdepasse12345', 'azertyuiop12345', '123456789012345', 'aaaaaaaaaaaaaaaaa', 'riviereriviereriviere', 'AlbaAlba20262026!', 'bonjour soleil 2012']) assert.ok(await defautMotDePasse(x, 'Alba'), x);
+  for (const x of ['riviere caillou sapin', 'kX9vTq2Lm7Rb4Zp', '83719-40562-77193', '7a93b18840c2651', 'tasse '.repeat(3) + 'nuage']) assert.equal(await defautMotDePasse(x, 'Alba'), null, x);
+});
+test('des milliers de fausses adresses n’effacent pas les essais ratés d’un compte', async () => {
+  await creer('Mona');
+  const essai = async () => (await appeler('POST', '/api/connexion', { ip: nouvelleIp(), corps: { pseudo: 'Mona', motDePasse: 'faux mot de passe' } })).code;
+  const codes = []; for (let i = 0; i < 6; i++) codes.push(...await Promise.all(Array.from({ length: 10 }, essai)));
+  assert.ok(codes.every((x) => x === 401));
+  assert.equal(await essai(), 429);
+  for (let i = 0; i < 25000; i++) limites.permettre(`tout:adresse-${i}`, 1500, 300);
+  assert.equal(await essai(), 429);
+});
+test('une même adresse écrite autrement garde ses limites', async () => {
+  const ecritures = ['5.6.7.8', '::ffff:5.6.7.8', '::FFFF:506:708', '0:0:0:0:0:ffff:5.6.7.8'], codes = [];
+  for (let i = 0; i < 12; i++) codes.push((await appeler('POST', '/api/connexion', { ip: ecritures[i % 4], corps: { pseudo: 'Fantome3', motDePasse: 'faux mot de passe' } })).code);
+  assert.deepEqual([codes[9], codes[10]], [401, 429]);
+});
+test('demande avec un paramètre inconnu ou en double : refusée', async () => {
+  for (const q of ['?admin=1', '?avant=1&avant=2', `?auteur=${bilal.id}&auteur=${alba.id}`]) assert.equal((await appeler('GET', `/api/fil${q}`, { cookie: bilal.cookie })).code, 400, q);
+});
+test('une limite atteinte est notée une fois, sans le pseudo tapé', async () => {
+  const debut = journal.length;
+  for (let i = 0; i < 15; i++) await appeler('POST', '/api/connexion', { ip: '10.99.0.1', corps: { pseudo: 'MonSecretTapeIci', motDePasse: 'faux mot de passe' } });
+  const lignes = journal.slice(debut).filter((x) => x.evenement === 'limite atteinte');
+  assert.deepEqual(lignes.map((x) => [x.limite, x.ip]), [['connexion', '10.99.0.1']]);
+  assert.doesNotMatch(JSON.stringify(journal.slice(debut)), /secrettape/i);
+});
+test('le code d’invitation ne se devine pas en changeant d’adresse', async () => {
+  const codes = await Promise.all(Array.from({ length: 105 }, () => appeler('POST', '/api/inscription', { ip: nouvelleIp(), corps: { invitation: 'MAUVAIS-CODE', pseudo: 'Nora', motDePasse: MDP } }).then((r) => r.code)));
+  assert.deepEqual([codes.filter((x) => x === 429).length >= 5, codes.includes(200)], [true, false]);
+  assert.equal((await appeler('POST', '/api/inscription', { ip: nouvelleIp(), corps: { invitation: 'ESSAI-CAIRN', pseudo: 'Nora', motDePasse: MDP } })).code, 200); // le bon code marche toujours
 });
 test('le journal du serveur ne contient ni mot de passe, ni pseudo, ni code', () => {
   assert.ok(journal.some((x) => x.evenement === 'connexion refusée'));

@@ -44,7 +44,7 @@ export function creerApplication({ donnees, origine, invitation = '', enteteIp =
   const adresse = new URL(origine);
   if (adresse.origin !== origine || (adresse.protocol !== 'https:' && !['localhost', '127.0.0.1'].includes(adresse.hostname))) throw new Error('CAIRN_ORIGINE doit être une adresse https complète, sans / à la fin.');
   if (invitation && nettoyerCode(invitation).length < 8) throw new Error('CAIRN_INVITATION doit faire au moins 8 lettres ou chiffres.');
-  const base = ouvrirBase(donnees, maintenant), limites = new Limites(maintenant), { fichiers, csp } = lireAppli();
+  const base = ouvrirBase(donnees, maintenant), limites = new Limites(maintenant), limitesComptes = new Limites(maintenant), { fichiers, csp } = lireAppli();
   let envois = 0;
   const envoisDe = new Map();
 
@@ -54,8 +54,15 @@ export function creerApplication({ donnees, origine, invitation = '', enteteIp =
     ...(adresse.protocol === 'https:' && { 'Strict-Transport-Security': 'max-age=31536000' }),
   };
   const API = { ...COMMUNS, 'Content-Security-Policy': "default-src 'none'; sandbox; frame-ancestors 'none'", 'Cache-Control': 'no-store' };
-  const freiner = (cle, max, secondes, poids) => { if (!limites.permettre(cle, max, secondes, poids)) throw new Refus(429, 'Trop d’essais. Attends un peu avant de recommencer.'); };
   const noter = (evenement, plus = {}) => journal({ date: new Date(maintenant()).toISOString(), evenement, ...plus });
+  const freinerDans = (compteurs, cle, max, secondes, qui) => {
+    if (compteurs.permettre(cle, max, secondes)) return;
+    if (compteurs.permettre(`note:${cle}`, 1, 15 * MIN)) noter('limite atteinte', { limite: cle.split(':')[0], ...qui }); // une seule ligne par quart d'heure
+    throw new Refus(429, 'Trop d’essais. Attends un peu avant de recommencer.');
+  };
+  const freiner = (cle, max, secondes, qui) => freinerDans(limites, cle, max, secondes, qui);
+  // Les compteurs des vrais comptes sont à part : des milliers de fausses adresses ne peuvent pas les effacer.
+  const freinerCompte = (cle, max, secondes, qui) => freinerDans(limitesComptes, cle, max, secondes, qui);
 
   const biscuit = (jeton, duree) => `${COOKIE}=${jeton}; Path=/; Max-Age=${duree}; HttpOnly; Secure; SameSite=Strict`;
   const connecter = (c, id) => {
@@ -66,7 +73,7 @@ export function creerApplication({ donnees, origine, invitation = '', enteteIp =
   };
   const moiPublic = (m) => ({ id: m.id, pseudo: m.pseudo, codeAmi: m.code_ami, fiche: m.fiche ? JSON.parse(m.fiche) : null });
   const exigerMotDePasse = async (c, v) => {
-    freiner(`mdp:${c.moi.id}`, 10, 15 * MIN);
+    freinerCompte(`mdp:${c.moi.id}`, 10, 15 * MIN, { compte: c.moi.id });
     const actuel = base.compte(c.moi.id)?.mot_de_passe;
     if (!await verifierMotDePasse(lireMotDePasse(v), actuel)) throw new Refus(403, 'Ce n’est pas ton mot de passe actuel.');
     return actuel;
@@ -80,10 +87,13 @@ export function creerApplication({ donnees, origine, invitation = '', enteteIp =
   const ROUTES = [
     ['GET', /^\/api\/etat$/, (c) => ({ inscriptions: Boolean(invitation) && base.nombreComptes() < comptesMax, moi: c.moi && moiPublic(c.moi) }), { libre: true }],
     ['POST', /^\/api\/inscription$/, async (c) => {
-      freiner(`inscription:${c.ip}`, 15, HEURE);
+      freiner(`inscription:${c.ip}`, 15, HEURE, { ip: c.ip });
       champs(c.corps, ['invitation', 'pseudo', 'motDePasse']);
       if (!invitation) throw new Refus(403, 'Les inscriptions sont fermées.');
-      if (!memeTexte(nettoyerCode(texte(c.corps.invitation, 60)), nettoyerCode(invitation))) throw new Refus(403, 'Ce code d’invitation n’est pas le bon.', { champ: 'invitation' });
+      if (!memeTexte(nettoyerCode(texte(c.corps.invitation, 60)), nettoyerCode(invitation))) {
+        freinerCompte('invitation', 100, HEURE); // toutes adresses confondues : on ne peut pas deviner le code en changeant d'adresse
+        throw new Refus(403, 'Ce code d’invitation n’est pas le bon.', { champ: 'invitation' });
+      }
       const nom = lirePseudo(c.corps.pseudo);
       if (base.compteParPseudo(clePseudo(nom))) throw new Refus(409, 'Ce pseudo est déjà pris.', { champ: 'pseudo' });
       const mdp = await bonMotDePasse(c.corps.motDePasse, nom), secours = codeAuHasard(16);
@@ -98,10 +108,11 @@ export function creerApplication({ donnees, origine, invitation = '', enteteIp =
     ['POST', /^\/api\/connexion$/, async (c) => {
       champs(c.corps, ['pseudo', 'motDePasse']);
       const cle = clePseudo(texte(c.corps.pseudo, 80)), mdp = lireMotDePasse(c.corps.motDePasse);
-      freiner(`connexion:${c.ip}`, 40, 15 * MIN);
-      freiner(`connexion:${c.ip}:${cle}`, 10, 15 * MIN);
-      freiner(`connexion::${cle}`, 60, HEURE); // une attaque depuis beaucoup d'adresses
       const compte = base.compteParPseudo(cle);
+      freiner(`connexion:${c.ip}`, 40, 15 * MIN, { ip: c.ip });
+      freiner(`connexion:${c.ip}:${cle}`, 10, 15 * MIN, { ip: c.ip });
+      if (compte) freinerCompte(`connexion:${compte.id}`, 60, HEURE, { compte: compte.id }); // une attaque depuis beaucoup d'adresses
+      else freiner(`connexion::${cle}`, 60, HEURE); // même réponse pour un pseudo qui n'existe pas
       if (!await verifierMotDePasse(mdp, compte?.mot_de_passe)) { noter('connexion refusée', { ip: c.ip }); throw new Refus(401, 'Pseudo ou mot de passe incorrect.'); }
       if (base.compte(compte.id)?.mot_de_passe !== compte.mot_de_passe) throw new Refus(401, 'Pseudo ou mot de passe incorrect.'); // changé pendant le calcul
       limites.oublier(`connexion:${c.ip}:${cle}`);
@@ -112,8 +123,10 @@ export function creerApplication({ donnees, origine, invitation = '', enteteIp =
     ['POST', /^\/api\/secours$/, async (c) => {
       champs(c.corps, ['pseudo', 'code', 'motDePasse']);
       const cle = clePseudo(texte(c.corps.pseudo, 80));
-      freiner(`secours:${c.ip}`, 10, HEURE);
-      freiner(`secours::${cle}`, 20, HEURE);
+      const vise = base.compteParPseudo(cle);
+      freiner(`secours:${c.ip}`, 10, HEURE, { ip: c.ip });
+      if (vise) freinerCompte(`secours:${vise.id}`, 20, HEURE, { compte: vise.id });
+      else freiner(`secours::${cle}`, 20, HEURE);
       const mdp = await bonMotDePasse(c.corps.motDePasse, cle), cache = await cacherMotDePasse(mdp), compte = base.compteParPseudo(cle);
       if (!memeTexte(empreinte(nettoyerCode(texte(c.corps.code, 60))), compte?.secours ?? '') || !compte) { noter('secours refusé', { ip: c.ip }); throw new Refus(401, 'Pseudo ou code de secours incorrect.'); }
       const secours = codeAuHasard(16);
@@ -148,13 +161,13 @@ export function creerApplication({ donnees, origine, invitation = '', enteteIp =
     }],
     ['GET', /^\/api\/moi\/appareils$/, (c) => ({ appareils: base.appareils(c.moi.id, empreinte(c.jeton)) })],
     ['POST', /^\/api\/moi\/appareils\/fermer$/, (c) => { champs(c.corps, []); return { fermes: base.fermerAutres(c.moi.id, empreinte(c.jeton)) }; }],
-    ['POST', /^\/api\/moi\/code$/, (c) => { freiner(`code:${c.moi.id}`, 10, HEURE); const codeAmi = codeAuHasard(10); base.changerCodeAmi(c.moi.id, codeAmi); return { codeAmi }; }],
+    ['POST', /^\/api\/moi\/code$/, (c) => { freinerCompte(`code:${c.moi.id}`, 10, HEURE, { compte: c.moi.id }); const codeAmi = codeAuHasard(10); base.changerCodeAmi(c.moi.id, codeAmi); return { codeAmi }; }],
     ['PUT', /^\/api\/moi\/fiche$/, (c) => { const f = fiche(c.corps); base.noterFiche(c.moi.id, JSON.stringify(f)); return { fiche: f }; }],
     ['DELETE', /^\/api\/moi\/fiche$/, (c) => { base.noterFiche(c.moi.id, null); return {}; }],
     ['GET', /^\/api\/amis$/, (c) => { const l = base.listeAmis(c.moi.id); return { ...l, amis: l.amis.map((a) => ({ ...a, fiche: a.fiche ? JSON.parse(a.fiche) : null })) }; }],
     ['POST', /^\/api\/amis$/, (c) => {
       champs(c.corps, ['code']);
-      freiner(`demande:${c.moi.id}`, 20, HEURE);
+      freinerCompte(`demande:${c.moi.id}`, 20, HEURE, { compte: c.moi.id });
       const r = base.demanderAmi(c.moi.id, nettoyerCode(texte(c.corps.code, 40)));
       if (r === 'inconnu') throw new Refus(404, 'Ce code ami n’existe pas. Vérifie-le avec ton ami.');
       if (r === 'moi') throw new Refus(400, 'C’est ton propre code. Donne-le à tes amis.');
@@ -166,6 +179,8 @@ export function creerApplication({ donnees, origine, invitation = '', enteteIp =
     ['DELETE', /^\/api\/amis\/([^/]+)\/bloquer$/, (c) => { existe(base.debloquer(c.moi.id, identifiant(c.id))); return {}; }],
     ['DELETE', /^\/api\/amis\/([^/]+)$/, (c) => { existe(base.retirerAmi(c.moi.id, identifiant(c.id))); return {}; }],
     ['GET', /^\/api\/fil$/, (c) => {
+      const noms = [...c.recherche.keys()];
+      if (noms.some((n, i) => !['avant', 'auteur'].includes(n) || noms.indexOf(n) !== i)) throw new Refus(400, 'Demande incorrecte.'); // inconnu ou en double
       const avant = c.recherche.get('avant'), auteur = c.recherche.get('auteur');
       if (avant !== null && !/^\d{1,15}$/.test(avant)) throw new Refus(400, 'Demande incorrecte.');
       if (auteur !== null && auteur !== c.moi.id) existe(base.sontAmis(c.moi.id, identifiant(auteur)));
@@ -173,7 +188,7 @@ export function creerApplication({ donnees, origine, invitation = '', enteteIp =
       return { publications: l, suite: l.length === 15 ? l.at(-1).date : null };
     }],
     ['POST', /^\/api\/publications$/, (c) => {
-      freiner(`publier:${c.moi.id}`, 40, JOUR);
+      freinerCompte(`publier:${c.moi.id}`, 40, JOUR, { compte: c.moi.id });
       const { p, photos } = publication(c.corps, new Date(maintenant()).toISOString().slice(0, 10));
       const r = base.publier(c.moi.id, p, photos, placeMax);
       if (r.trop) throw new Refus(413, 'Tu as trop de publications. Supprimes-en une ancienne.');
@@ -195,11 +210,13 @@ export function creerApplication({ donnees, origine, invitation = '', enteteIp =
 
   function adresseDe(req) {
     // Un proxy ajoute la vraie adresse à la fin de la liste. Le début, lui, est écrit par le visiteur : il peut mentir.
-    const propre = (x) => String(x ?? '').split(',').at(-1).trim().replace(/^::ffff:/i, '');
+    const propre = (x) => String(x ?? '').split(',').at(-1).trim();
     const annoncee = enteteIp ? propre(req.headers[enteteIp.toLowerCase()]) : '';
     const ip = isIP(annoncee) ? annoncee : propre(req.socket.remoteAddress);
     if (!isIPv6(ip)) return ip;
-    const [debut, fin] = new URL(`http://[${ip.split('%')[0]}]`).hostname.slice(1, -1).split('::').map((x) => (x ? x.split(':') : []));
+    const simple = new URL(`http://[${ip.split('%')[0]}]`).hostname.slice(1, -1), v4 = simple.match(/^::ffff:([0-9a-f]+):([0-9a-f]+)$/);
+    if (v4) return v4.slice(1).flatMap((x) => { const n = parseInt(x, 16); return [n >> 8, n & 255]; }).join('.'); // une IPv4 écrite en IPv6 reste la même adresse
+    const [debut, fin] = simple.split('::').map((x) => (x ? x.split(':') : []));
     return [...debut, ...(fin ? Array(8 - debut.length - fin.length).fill('0') : []), ...(fin ?? [])].slice(0, 4).join(':'); // une box a tout un bloc IPv6 : on compte le bloc
   }
   async function lireCorps(req, max) {
@@ -220,7 +237,7 @@ export function creerApplication({ donnees, origine, invitation = '', enteteIp =
   }
   async function repondreApi(req, res, url) {
     const c = { ip: adresseDe(req), appareil: nomAppareil(req.headers['user-agent']), entetes: {}, recherche: url.searchParams, jeton: null, moi: null, corps: null, id: null };
-    freiner(`tout:${c.ip}`, 1500, 5 * MIN);
+    freiner(`tout:${c.ip}`, 1500, 5 * MIN, { ip: c.ip });
     verifierProvenance(req);
     const possibles = ROUTES.map((r) => [r, url.pathname.match(r[1])]).filter(([, m]) => m);
     if (!possibles.length) throw new Refus(404, 'Introuvable.');
@@ -230,7 +247,7 @@ export function creerApplication({ donnees, origine, invitation = '', enteteIp =
     const cookies = (req.headers.cookie ?? '').split(';').map((x) => x.trim()).filter((x) => x.startsWith(`${COOKIE}=`)).map((x) => x.slice(COOKIE.length + 1));
     if (cookies.length === 1 && /^[\w-]{43}$/.test(cookies[0])) { c.jeton = cookies[0]; c.moi = base.compteDeSession(empreinte(c.jeton)); }
     if (!libre && !c.moi) throw new Refus(401, 'Connecte-toi pour continuer.');
-    if (c.moi) freiner(`compte:${c.moi.id}:${req.method === 'GET'}`, req.method === 'GET' ? 900 : 200, 5 * MIN);
+    if (c.moi) freinerCompte(`compte:${c.moi.id}:${req.method === 'GET'}`, req.method === 'GET' ? 900 : 200, 5 * MIN, { compte: c.moi.id });
     c.id = m[1] ?? null;
     if (req.method !== 'GET') {
       const gros = corps > CORPS;
@@ -275,5 +292,5 @@ export function creerApplication({ donnees, origine, invitation = '', enteteIp =
   });
   serveur.maxConnections = 300;
   serveur.on('clientError', (e, s) => { if (s.writable) s.end('HTTP/1.1 400 Bad Request\r\nConnection: close\r\n\r\n'); else s.destroy(); });
-  return { serveur, base, limites };
+  return { serveur, base, limites, limitesComptes };
 }

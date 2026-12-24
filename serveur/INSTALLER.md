@@ -10,6 +10,12 @@ Statut : testé sur Windows avec Node 24.15. **L'image Docker et le Raspberry Pi
 - Une adresse en **HTTPS** réservée à Cairn, par exemple `cairn.exemple.fr`. Pas de sous-dossier.
 - Un proxy ou un tunnel qui transmet l'en-tête `Host` d'origine.
 
+## Vérifie d'abord la machine
+
+- **Linux à jour, puis redémarré.** Une faille de décembre 2026, « Dirty Wrap » (CVE-2026-145930), permet de devenir root et parfois de sortir d'un conteneur. Versions corrigées du noyau : 6.1.195, 6.6.165, 6.12.122, 6.18.68, 7.3.9 ou plus récent. Compare avec `uname -r`. Ta distribution peut avoir corrigé une version plus ancienne : regarde son avis. En attendant, `lsmod | grep '^tls'` ne doit rien afficher.
+- **Docker 29.9.3 ou plus récent**, avec runc 1.5.3 (`docker version`, `runc --version`).
+- Les autres sites de la machine sont à jour aussi : s'ils sont piratés, Cairn est touché.
+
 ## Avec Docker
 
 ```sh
@@ -65,7 +71,20 @@ Garde la copie ailleurs, chiffrée : elle contient les photos et les pseudos. Po
 - Un changement de mot de passe ferme toutes les autres connexions, même celles qui étaient en train de s'ouvrir.
 - Stats partagées : seulement le rang de chacune, pas la mesure.
 - Dans Docker, Node tourne avec `--permission` : il ne peut lire que l'appli, écrire que la base, et lancer aucun autre programme.
-- Limites d'essais par adresse et par compte. Champs inconnus et chiffres impossibles refusés.
+- Mots de passe de 15 caractères ou plus, ni évidents, ni répétés, ni déjà fuités.
+- Limites d'essais par adresse et par compte. Les compteurs des comptes sont à part : de fausses adresses ne peuvent pas les effacer. 100 mauvais codes d'invitation par heure au plus, toutes adresses confondues. Champs inconnus et chiffres impossibles refusés.
+
+## Surveiller
+
+```sh
+docker compose logs --since 24h | grep -E 'limite atteinte|connexion refusée|erreur|place du serveur'
+```
+
+Beaucoup de lignes « limite atteinte » : quelqu'un essaie des mots de passe. En cas de piratage : arrête Cairn sans rien supprimer, garde une copie du volume et des journaux, puis change le code d'invitation.
+
+## Données des gens
+
+Pense-bête, pas un avis juridique. La personne qui héberge est responsable des données : pseudos, photos, trajets publiés. N'invite que des gens que tu connais. En France, avant 15 ans, il faut aussi l'accord d'un parent. En cas de fuite, préviens les personnes, et la CNIL sous 72 h si la loi t'y oblige.
 
 Le détail de ce qui a été attaqué et corrigé est dans `AUDIT.md`.
 

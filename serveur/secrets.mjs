@@ -39,15 +39,25 @@ const LETTRES = 'ABCDEFGHJKMNPQRSTVWXYZ23456789'; // sans I, L, O, U, 0 et 1, qu
 export const codeAuHasard = (longueur) => Array.from({ length: longueur }, () => LETTRES[randomInt(LETTRES.length)]).join('');
 export const nettoyerCode = (x) => String(x).toUpperCase().replace(/[^A-Z0-9]/g, '');
 
-const COURANTS = new Set(('1234567890 0123456789 9876543210 azertyuiop qwertyuiop motdepasse motdepasse1 motdepasse123 password12 password123 password1234 azerty1234 azerty12345 azerty123456 '
-  + 'qwerty12345 qwerty123456 iloveyou12 jetaime123 bonjour123 bonjour1234 soleil1234 football123 basketball basketball1 basketball23 michaeljordan lebronjames princesse123 doudou1234 loulou1234 '
-  + 'chouchou123 marseille13 parissaintgermain olympique13 pokemon1234 minecraft123 fortnite123 1q2w3e4r5t 1qaz2wsx3edc abcdefghij abcd123456 aaaaaaaaaa 1111111111 0000000000 123456789a a123456789 administrateur').split(' '));
+// Mots et suites de touches que tout le monde essaie en premier. Ils ne comptent pas dans la solidité d'un mot de passe.
+const FACILES = ('motdepasse password azertyuiop qwertyuiop azerty qwerty qsdfghjklm asdfghjkl wxcvbn zxcvbnm abcdefghijklmnopqrstuvwxyz abcdef iloveyou jetaime bonjour soleil football basketball michaeljordan lebronjames '
+  + 'princesse doudou loulou chouchou marseille paris saintgermain olympique pokemon minecraft fortnite administrateur admin cairn').split(' ').sort((a, b) => b.length - a.length);
+export const LONGUEUR_MIN = 15; // règle du NIST (SP 800-63B-4) quand le mot de passe est la seule protection
+const seRepete = (t) => [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].some((k) => k * 2 <= t.length && t === t.slice(0, k).repeat(Math.ceil(t.length / k)).slice(0, t.length));
+function tropFacile(mdp, pseudo) {
+  const simple = mdp.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase();
+  let reste = simple.replace(/[^\p{L}]/gu, '');
+  const lettres = reste;
+  for (const mot of [pseudo?.normalize('NFKD').replace(/[^\p{L}]/gu, '').toLowerCase(), ...FACILES]) if (mot?.length > 2) reste = reste.replaceAll(mot, '');
+  const varie = reste === lettres && new Set(simple).size >= 9 && !/0123|1234|9876/.test(simple); // tiré au hasard, avec surtout des chiffres
+  return seRepete(simple) || new Set(simple).size < 5 || (new Set(reste).size < 4 && !varie);
+}
 
 export async function defautMotDePasse(mdp, pseudo, { verifierFuites = false } = {}) {
-  const n = [...mdp].length, simple = mdp.toLowerCase();
-  if (n < 10) return 'Ton mot de passe doit faire au moins 10 caractères.';
+  const n = [...mdp].length;
+  if (n < LONGUEUR_MIN) return `Ton mot de passe doit faire au moins ${LONGUEUR_MIN} caractères. Le plus simple : 3 ou 4 mots au hasard.`;
   if (n > 128) return 'Ton mot de passe est trop long (128 caractères au maximum).';
-  if (COURANTS.has(simple) || new Set(simple).size < 4 || (pseudo && simple.includes(pseudo.toLowerCase()) && n < pseudo.length + 8) || simple.includes('cairn') && n < 13) return 'Ce mot de passe est trop facile à deviner. Essaie 3 ou 4 mots au hasard.';
+  if (tropFacile(mdp, pseudo)) return 'Ce mot de passe est trop facile à deviner. Essaie 3 ou 4 mots au hasard.';
   if (verifierFuites) {
     // Service gratuit Have I Been Pwned : on envoie 5 caractères d'une empreinte, jamais le mot de passe.
     try {

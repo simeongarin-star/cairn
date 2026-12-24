@@ -42,3 +42,12 @@ test('un trajet sans dénivelé importé ne casse pas la liste', () => {
   const t = { id: 't', nom: 'T', sport: 'velo', distance: 1, points: [[1, 1], [1, 2]] };
   assert.equal(lireSauvegarde(sauvegarde({ trajets: [t] })).donnees.trajets[0].denivele, null);
 });
+test('petit serveur d’essai : une adresse mal formée ne le fait pas planter, un autre nom est refusé', async () => {
+  const { spawn } = await import('node:child_process'), { fileURLToPath } = await import('node:url'), { connect } = await import('node:net'), { once } = await import('node:events');
+  const p = spawn(process.execPath, [fileURLToPath(new URL('../outils/serveur.mjs', import.meta.url))], { env: { ...process.env, PORT: '8157' } });
+  try {
+    await once(p.stdout, 'data');
+    const demander = (chemin, hote = 'localhost:8157') => new Promise((ok, ko) => { const s = connect(8157, '127.0.0.1'); let t = ''; s.on('data', (d) => { t += d; }); s.on('close', () => ok(t.slice(9, 12))); s.on('error', ko); s.write(`GET ${chemin} HTTP/1.1\r\nHost: ${hote}\r\nConnection: close\r\n\r\n`); });
+    assert.deepEqual([await demander('//'), await demander('/..%2fpackage.json'), await demander('/', 'pirate.exemple'), await demander('/')], ['404', '404', '404', '200']);
+  } finally { p.kill(); }
+});
