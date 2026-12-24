@@ -15,7 +15,7 @@ const voir = () => h('button', { type: 'button', class: 'lien', onclick: (e) => 
   for (const c of champs) c.type = montrer ? 'text' : 'password';
   e.target.textContent = montrer ? 'Cacher le mot de passe' : 'Voir le mot de passe';
 } }, 'Voir le mot de passe');
-const AIDE_MDP = 'Au moins 10 caractères. Le plus simple : 3 ou 4 mots au hasard. N’utilise pas le mot de passe d’un autre site.';
+const AIDE_MDP = 'Au moins 15 caractères. Le plus simple : 3 ou 4 mots au hasard. N’utilise pas le mot de passe d’un autre site.';
 
 // Formulaire commun : vérifie que tout est rempli, envoie, et place l'erreur du serveur sous le bon champ.
 function formulaire(champs, bouton, envoyer, ...plus) {
