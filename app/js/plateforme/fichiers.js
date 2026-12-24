@@ -1,7 +1,15 @@
-// À remplacer par les plugins Filesystem et Share quand l'appli sera emballée avec Capacitor.
+// Dans l'APK, le partage et l'enregistrement passent par Android (outils/android/java/Pont.java).
+import { android, dansApk } from './android.js';
 
 // Renvoie false si l'utilisateur a annulé.
 export async function exporterFichier(nom, texte, type = 'application/json') {
+  if (dansApk) {
+    const fini = new Promise((ok) => addEventListener('cairn-fichier', (e) => ok(e.detail), { once: true }));
+    if (!android('enregistrer', nom, texte, type)) throw new Error('Réinstalle la dernière APK de Cairn.');
+    const reponse = await fini;
+    if (reponse === 'erreur') throw new Error('Android n’a pas pu écrire le fichier.');
+    return reponse === 'fait';
+  }
   const fichier = new File([texte], nom, { type });
   const tactile = matchMedia('(pointer: coarse)').matches;
   if (tactile && navigator.canShare?.({ files: [fichier] })) {
@@ -19,12 +27,14 @@ export async function exporterFichier(nom, texte, type = 'application/json') {
   return true;
 }
 
+export const copierTexte = (texte) => navigator.clipboard.writeText(texte);
 // Ouvre le menu de partage du téléphone. S'il n'y en a pas, copie le texte. Renvoie ce qui a été fait.
 export async function partagerTexte(texte) {
+  if (android('partager', texte)) return 'partage';
   if (navigator.share && matchMedia('(pointer: coarse)').matches) {
     try { await navigator.share({ text: texte }); return 'partage'; } catch (e) { if (e.name === 'AbortError') return 'annule'; }
   }
-  await navigator.clipboard.writeText(texte);
+  await copierTexte(texte);
   return 'copie';
 }
 

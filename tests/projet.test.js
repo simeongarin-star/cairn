@@ -44,3 +44,28 @@ test('contraste des textes suffisant dans les deux thèmes', () => {
     }
   }
 });
+test('l’appli continue de marcher avec une APK trop vieille', async () => {
+  const recu = [];
+  globalThis.CairnAndroid = { dire: (x) => recu.push(x), partager() { throw new Error('Method not found'); } };
+  const { android, dansApk } = await import('../app/js/plateforme/android.js');
+  const avertir = console.warn;
+  console.warn = () => {};
+  assert.deepEqual([dansApk, android('dire', 'ok'), android('partager', 'x'), android('inconnu')], [true, true, false, false]);
+  console.warn = avertir;
+  delete globalThis.CairnAndroid;
+  assert.deepEqual(recu, ['ok']);
+  // Une demande directe, sans protection, viderait l'écran le jour où l'APK et l'appli n'ont pas la même version.
+  for (const f of fichiers.filter((x) => x.endsWith('.js') && !/plateforme\/(android|theme)\.js$/.test(x))) assert.doesNotMatch(lire(f), /CairnAndroid/, f);
+});
+test('l’APK demande le minimum et n’ouvre que Cairn en https', () => {
+  const source = (f) => readFileSync(new URL(`../outils/android/${f}`, import.meta.url), 'utf8');
+  const manifeste = source('AndroidManifest.xml'), java = source('java/Pont.java'), ecran = source('java/Ecran.java');
+  assert.deepEqual([...manifeste.matchAll(/permission\.([A-Z_]+)"/g)].map((m) => m[1]).sort(), ['ACCESS_COARSE_LOCATION', 'ACCESS_FINE_LOCATION', 'CAMERA', 'INTERNET', 'VIBRATE']);
+  assert.match(manifeste, /allowBackup="false"/);
+  assert.match(manifeste, /usesCleartextTraffic="false"/);
+  assert.match(source('fabriquer.mjs'), /'https:\/\/simeongarin-star\.github\.io\/cairn\/'/);
+  assert.match(ecran, /setAllowFileAccess\(false\)/);
+  const promises = [...java.matchAll(/@JavascriptInterface public void (\w+)/g)].map((m) => m[1]);
+  const voulues = fichiers.filter((x) => /^js\/.*\.js$/.test(x)).flatMap((f) => [...lire(f).matchAll(/\bandroid\('(\w+)'/g)].map((m) => m[1]));
+  for (const nom of voulues) assert.ok(promises.includes(nom), nom);
+});

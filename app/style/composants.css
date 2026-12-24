@@ -36,6 +36,10 @@ a { color: inherit; text-decoration: none; }
 .carte { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--e3); padding: var(--e4); background: var(--surface); border: var(--trait) solid var(--bord); border-radius: var(--arrondi-carte); }
 .vide { padding-block: var(--e5); }
 .avis { border-color: var(--accent); }
+.pas-a-pas { display: grid; gap: var(--e4); }
+.pas-a-pas li { display: flex; gap: var(--e3); }
+.pas-a-pas .icone { color: var(--accent); }
+.adresse { overflow-wrap: anywhere; }
 .encadre { display: grid; gap: var(--e3); padding: var(--e3); border: var(--trait) solid var(--bord-champ); border-radius: var(--arrondi); }
 
 /* Boutons */

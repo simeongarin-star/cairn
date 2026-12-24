@@ -40,7 +40,7 @@ Puis ouvrir http://localhost:8123.
 - **IndexedDB** : une base de données intégrée au navigateur. Tout reste sur le téléphone.
 - **Service worker** (`sw.js`) : garde une copie de l'appli pour l'ouvrir sans réseau.
 - **Logique séparée des écrans** : les calculs de `js/logique/` ne connaissent pas l'affichage. On peut les tester seuls et changer tout le look sans les toucher.
-- **`js/plateforme/`** : regroupe ce qui dépend du téléphone (fichiers, stockage, GPS, voix, réseau). Pour Capacitor, c'est la partie à adapter ; le dossier web à lui donner est `app`.
+- **`js/plateforme/`** : regroupe ce qui dépend du téléphone (fichiers, stockage, GPS, voix, réseau). C'est aussi là que passe le lien avec l'APK (`android.js`).
 
 ## Les calculs
 
@@ -64,7 +64,7 @@ Aucune donnée personnelle n'est écrite dans le code. Sans compte, le profil et
 
 - **Leaflet** (`app/vendor/leaflet`) dessine la carte. C'est la seule bibliothèque extérieure ; elle est copiée dans l'appli.
 - **Une seule carte** passe d'un écran à l'autre (`js/interface/carte.js`).
-- **GPS** (`js/donnees/enregistreur.js`) : chaque position est enregistrée tout de suite. Si l'appli se ferme, la sortie reprend à la réouverture. Écran verrouillé, le navigateur coupe le GPS : c'est la limite d'une PWA, que Capacitor enlèverait.
+- **GPS** (`js/donnees/enregistreur.js`) : chaque position est enregistrée tout de suite. Si l'appli se ferme, la sortie reprend à la réouverture. Écran verrouillé, le GPS s'arrête, dans le navigateur comme dans l'APK.
 - **Filtres** (`js/logique/gps.js`) : une position à plus de 30 m près, un saut impossible ou un tremblement à l'arrêt sont ignorés.
 - **Boucles** : BRouter demande un rayon, pas une longueur. L'appli essaie, corrige, puis retire les culs-de-sac.
 - **Temps estimé** : la médiane des 10 dernières sorties. 100 m de montée comptent comme 2 km à vélo et 1 km à pied.
@@ -85,6 +85,14 @@ Tous gratuits et sans clé. Ils sont dans `app/js/config/cartes.js` et `app/js/p
 | equipements.sports.gouv.fr | terrains de basket | la zone cherchée |
 
 BRouter et Waymarked Trails sont tenus par des bénévoles, sans limite d'usage publiée : l'appli envoie une demande à la fois et garde les réponses en mémoire. Les cartes ne sont pas téléchargées pour le hors-ligne : OpenStreetMap l'interdit.
+
+## Installer l'appli
+
+- **iPhone** : dans Safari, Partager puis « Sur l'écran d'accueil ». L'appli l'explique elle-même (`#/installer`), et le propose avant le profil : une fois installée, elle ne voit pas les données notées dans Safari.
+- **Android sans APK** : dans Chrome, « Installer l'application ».
+- **Android avec l'APK** : `outils/android` est une petite enveloppe qui ouvre l'appli en ligne. L'appli se garde elle-même hors ligne et se met à jour seule : l'APK ne change que si l'enveloppe change. Elle n'ouvre que Cairn (les autres liens vont dans le navigateur), et ne demande que la caméra et la position.
+
+Fabriquer l'APK : `node outils/android/fabriquer.mjs`, avec les outils Android et la clé de signature dans `C:\Cairn-Android`. **La clé ne va jamais dans le dépôt.** Sans elle, impossible de mettre à jour une APK déjà installée : garde une copie du dossier `cle`.
 
 ## Comptes et amis
 

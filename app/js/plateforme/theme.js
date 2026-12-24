@@ -16,8 +16,11 @@
     try { choix = localStorage.getItem('cairn.theme') ?? 'auto'; } catch { /* stockage bloqué */ }
     const sombre = choix === 'sombre' || (choix !== 'clair' && systeme.matches);
     document.documentElement.dataset.theme = sombre ? 'sombre' : 'clair';
-    const fond = getComputedStyle(document.documentElement).getPropertyValue(document.body?.classList.contains('en-scene') ? '--scene-ciel' : '--fond').trim();
+    const couleur = (nom) => getComputedStyle(document.documentElement).getPropertyValue(nom).trim(), scene = document.body?.classList.contains('en-scene');
+    const fond = couleur(scene ? '--scene-ciel' : '--fond');
     if (fond) document.querySelector('meta[name="theme-color"]')?.setAttribute('content', fond);
+    // Dans l'APK, les barres du téléphone prennent la couleur du haut et du bas de l'écran.
+    if (fond) try { window.CairnAndroid?.colorer(fond, couleur(scene ? '--scene-pres' : document.getElementById('onglets')?.hidden === false ? '--surface' : '--fond')); } catch { /* APK d'une autre version */ }
   };
   window.appliquerTheme();
   addEventListener('load', window.appliquerTheme);

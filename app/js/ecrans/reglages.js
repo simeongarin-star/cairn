@@ -7,6 +7,8 @@ import { creerSauvegarde, lireSauvegarde } from '../logique/sauvegarde.js';
 import { jourLocal } from '../logique/dates.js';
 import { commencerVisite } from './accueil.js';
 import { exporterFichier, stockageDurable, tropGros } from '../plateforme/fichiers.js';
+import { dansApk } from '../plateforme/android.js';
+import { installee } from '../plateforme/installation.js';
 import { themeChoisi, choisirTheme, derniereSauvegarde, noterSauvegarde } from '../plateforme/preferences.js';
 
 const compter = (n, mot) => `${n} ${mot}${n > 1 ? 's' : ''}`;
@@ -24,7 +26,7 @@ export function ecranReglages({ rafraichir }) {
   const date = derniereSauvegarde();
   const etatStockage = h('p', { class: 'discret' }, '');
   stockageDurable().then((ok) => {
-    etatStockage.textContent = ok ? 'Le navigateur protège tes données contre le nettoyage automatique.'
+    etatStockage.textContent = dansApk ? 'Si tu désinstalles Cairn, tes données partent avec. Sauvegarde souvent.' : ok ? 'Le navigateur protège tes données contre le nettoyage automatique.'
       : 'Le navigateur peut effacer tes données s’il manque de place. Installe l’appli et sauvegarde souvent.';
   });
   const lancer = (mode) => essayer(async () => {
@@ -54,7 +56,8 @@ export function ecranReglages({ rafraichir }) {
       etatStockage),
     etat.profil && h('section', { class: 'carte' }, h('h2', {}, 'Découvrir l’appli'),
       h('a', { class: 'bouton secondaire', href: '#/visite', onclick: commencerVisite }, 'Revoir la visite')),
-    h('section', { class: 'carte' }, h('h2', {}, 'Installer l’appli'),
-      h('p', {}, 'Android : menu ⋮ de Chrome, puis « Installer l’application ». iPhone : dans Safari, bouton Partager, puis « Sur l’écran d’accueil ».')),
+    !installee() && h('section', { class: 'carte' }, h('h2', {}, 'Installer l’appli'),
+      h('p', {}, 'Sur ton écran d’accueil, en plein écran et sans réseau.'),
+      h('a', { class: 'bouton secondaire', href: '#/installer' }, 'Voir comment faire')),
   ] };
 }

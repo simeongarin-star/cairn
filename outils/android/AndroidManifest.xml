@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- L'enveloppe Android de Cairn. Elle ouvre l'appli en ligne, qui se garde elle-même hors ligne. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="io.github.simeongarinstar.cairn">
+  <uses-permission android:name="android.permission.INTERNET" />
+  <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+  <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+  <uses-permission android:name="android.permission.CAMERA" />
+  <uses-permission android:name="android.permission.VIBRATE" />
+  <uses-feature android:name="android.hardware.camera" android:required="false" />
+  <uses-feature android:name="android.hardware.location.gps" android:required="false" />
+  <queries><intent><action android:name="android.intent.action.TTS_SERVICE" /></intent></queries>
+  <!-- allowBackup non : les données de l'appli ne partent pas dans la sauvegarde Google. -->
+  <application android:label="Cairn" android:icon="@mipmap/icone" android:theme="@style/Cairn"
+    android:allowBackup="false" android:dataExtractionRules="@xml/rien" android:usesCleartextTraffic="false" android:enableOnBackInvokedCallback="true">
+    <meta-data android:name="android.webkit.WebView.MetricsOptOut" android:value="true" />
+    <activity android:name=".Ecran" android:exported="true" android:launchMode="singleTask" android:screenOrientation="portrait"
+      android:windowSoftInputMode="adjustResize"
+      android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|density|fontScale|locale|layoutDirection">
+      <intent-filter>
+        <action android:name="android.intent.action.MAIN" />
+        <category android:name="android.intent.category.LAUNCHER" />
+      </intent-filter>
+    </activity>
+  </application>
+</manifest>

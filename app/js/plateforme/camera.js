@@ -9,7 +9,7 @@ export async function ouvrirCamera(video, rapide = false) {
   const essais = [...(rapide ? [{ min: 100, ideal: 240 }, { min: 50, ideal: 60 }] : []), { ideal: 60 }];
   for (const frameRate of essais) try { nouveau = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: 'environment', width: { ideal: 1280 }, height: { ideal: 720 }, frameRate } }); break; } catch (e) {
     if (e.name === 'OverconstrainedError' && frameRate.min) continue;
-    throw new Error(e.name === 'NotAllowedError' ? 'La caméra est bloquée. Autorise-la dans les réglages du navigateur.' : 'Impossible d’ouvrir la caméra. Ferme les autres applis qui l’utilisent.');
+    throw new Error(e.name === 'NotAllowedError' ? 'La caméra est bloquée. Autorise-la dans les réglages du téléphone ou du navigateur.' : 'Impossible d’ouvrir la caméra. Ferme les autres applis qui l’utilisent.');
   }
   if (!video.isConnected) { nouveau.getTracks().forEach((t) => t.stop()); return false; } // l'écran a été quitté pendant la demande
   flux = nouveau;
