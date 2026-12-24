@@ -2,19 +2,24 @@
 import { h } from '../interface/dom.js';
 import { icone } from '../interface/icones.js';
 import { pastille } from '../interface/rang.js';
+import { animerDecor, decor } from '../interface/scene.js';
 import { etat } from '../donnees/magasin.js';
 import { RANGS, STATS_MIN_POUR_RANG_GLOBAL } from '../config/seuils.js';
 import { SPORTS } from '../config/sports.js';
 import { noterVisite } from '../plateforme/preferences.js';
 import { amisPossibles } from '../donnees/amis.js';
 
-export const ecranBienvenue = () => ({ titre: 'Cairn', sansOnglets: true, contenu: h('section', { class: 'carte vide' },
-  h('img', { class: 'logo', src: 'icones/icone-192.png', alt: '' }),
-  h('h2', {}, 'Bienvenue'),
-  h('p', {}, 'Suis tes séances, monte en rang et trouve des trajets.'),
-  h('p', { class: 'discret' }, 'Commence par ton profil : il sert à calculer tes rangs. Il reste sur ton téléphone.'),
-  h('a', { class: 'bouton', href: '#/profil/modifier' }, 'Créer mon profil'),
-  h('a', { class: 'bouton secondaire', href: '#/reglages' }, 'J’ai déjà une sauvegarde')) });
+export function ecranBienvenue() {
+  const scene = h('section', { class: 'scene' },
+    h('div', { class: 'scene-horizon' }), decor(),
+    h('div', { class: 'scene-texte' }, h('h2', {}, 'Pose ta première pierre'), h('p', {}, 'Suis tes séances, monte du rang\u00a0E au rang\u00a0S et trouve des trajets.')),
+    h('div', { class: 'scene-actions' },
+      h('a', { class: 'bouton', href: '#/profil/modifier' }, 'Créer mon profil'),
+      h('a', { class: 'lien', href: '#/reglages' }, 'J’ai déjà une sauvegarde'),
+      h('p', {}, 'Ton profil sert à calculer tes rangs. Il reste sur ton téléphone.')));
+  requestAnimationFrame(() => scene.isConnected && animerDecor(scene)); // une fois l'écran affiché
+  return { titre: 'Cairn', sansOnglets: true, scene: true, contenu: scene };
+}
 
 const rangee = (...x) => h('div', { class: 'visite-image', 'aria-hidden': 'true' }, x);
 const etapes = () => [

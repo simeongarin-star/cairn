@@ -78,6 +78,8 @@ function afficher() {
 }
 function montrer(vue, onglet) {
   document.body.classList.toggle('plein', Boolean(vue.plein));
+  document.body.classList.toggle('en-scene', Boolean(vue.scene));
+  window.appliquerTheme?.(); // la barre du téléphone prend la couleur du haut de l'écran
   document.getElementById('onglets').hidden = Boolean(vue.sansOnglets) || !etat.profil;
   document.title = vue.titre === 'Cairn' ? vue.titre : `${vue.titre} · Cairn`;
   document.getElementById('entete').replaceChildren(...[
