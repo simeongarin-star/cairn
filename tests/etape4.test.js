@@ -103,3 +103,45 @@ test('le coach protège : douleur, fatigue, sauts la veille, club', () => {
 test('chaque exercice du programme a son conseil de geste', () => {
   for (const s of Object.values(SEANCES)) for (const lieu of ['salle', 'maison']) for (const e of (s.toujours ?? s[lieu])({ series: 3 }).exercices ?? []) assert.ok(GESTES[e], e);
 });
+
+// Le matériel permis et les règles d'un département
+{
+  const { materiel, reglesIci, cleCours, lireSites, lireCategorie } = await import('../app/js/logique/peche.js');
+  const { REGLES_LOCALES } = await import('../app/js/config/peche-locale.js');
+  const cuillere = (c, j) => materiel(c, j).liste.find(([n]) => n.startsWith('Cuillère'))[1];
+  test('la cuillère suit la catégorie et l’ouverture du brochet', () => {
+    assert.equal(cuillere('2', '2026-12-25'), 'oui');
+    assert.equal(cuillere('2', '2026-03-01'), 'non');
+    assert.equal(cuillere('2', '2026-04-24'), 'non');
+    assert.equal(cuillere('2', '2026-04-25'), 'oui');
+    assert.deepEqual([materiel('1', '2026-12-25').ferme, materiel('1', '2026-12-25').reprise], [true, '2027-03-13']);
+    assert.equal(materiel('1', '2026-05-01').ferme, false);
+    assert.equal(materiel('1', '2026-05-01').liste.find(([n]) => n === 'Asticots')[1], 'non');
+    assert.deepEqual([materiel('1', '2026-05-01').lignes, materiel('2', '2026-05-01').lignes], [1, 4]);
+  });
+  test('la Dore a ses règles, une autre rivière n’en hérite pas', () => {
+    const r = (nom, eau = 'riviere', categorie = '1') => reglesIci(REGLES_LOCALES[63], { nom, eau, categorie });
+    assert.equal(cleCours('Rivière la Dore'), cleCours('La Dore'));
+    assert.deepEqual(['Rivière la Dore', 'Rivière de Gérardmer', "rivière l'Ance"].map((n) => lireEau([], [{ nature: 'Ecoulement naturel' }], [n]).nom), ['La Dore', 'Rivière de Gérardmer', "L'Ance"]);
+    assert.deepEqual([r('la Dore').sansTuer.length, r('la Dore').reserves.length], [3, 4]);
+    assert.match(r('Rivière la Durolle').tailles[0], /Gouttenoire/);
+    assert.deepEqual([r('la Credogne').sansTuer, r('la Credogne').tailles[0]], [[], 'Truite : 20 cm']);
+    assert.equal(r(null).reserves.length, 0);
+    assert.equal(r('Étang de Cartier', 'etang', null).etang.includes('leurres'), true);
+    assert.equal(reglesIci(undefined, { nom: 'la Dore', eau: 'riviere' }), null);
+  });
+  test('chaque règle locale est complète', () => {
+    for (const d of Object.values(REGLES_LOCALES)) for (const [cle, genre, ou, quoi] of d.cours) {
+      assert.equal(cleCours(cle), cle);
+      assert.ok(['sans-tuer', 'reserve', 'bon'].includes(genre) && ou, ou);
+      assert.equal(Boolean(quoi), genre !== 'reserve', ou);
+    }
+  });
+  test('les sites de pêche ont un vrai nom', () => {
+    const f = (equip_nom, inst_nom, lat) => ({ equip_nom, inst_nom, new_name: 'Annecy', equip_coordonnees: { lat, lon: 6.1 }, equip_acc_libre: 'true', aps_name: ['Pêche sportive à la mouche et au lancer'] });
+    const l = lireSites([f('Site de pêche', 'ÉTANG DES PINS', 45.1), f('Site de pêche', 'SITE DE PÊCHE', 45.2), { equip_nom: 'x' }]);
+    assert.deepEqual(l.map((x) => x.nom), ['Étang des Pins', 'Site de pêche (Annecy)']);
+    assert.equal(l[0].lancer && l[0].libre, true);
+  });
+  test('la catégorie se lit aussi dans le fichier de l’Orne', () => assert.equal(lireCategorie("cat_pisci = '2'"), '2'));
+}

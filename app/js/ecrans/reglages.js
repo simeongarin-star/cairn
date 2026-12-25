@@ -6,6 +6,7 @@ import { etat, importer } from '../donnees/magasin.js';
 import { creerSauvegarde, lireSauvegarde } from '../logique/sauvegarde.js';
 import { jourLocal } from '../logique/dates.js';
 import { commencerVisite } from './accueil.js';
+import { demanderPosition } from './position.js';
 import { exporterFichier, stockageDurable, tropGros } from '../plateforme/fichiers.js';
 import { dansApk } from '../plateforme/android.js';
 import { installee } from '../plateforme/installation.js';
@@ -54,6 +55,9 @@ export function ecranReglages({ rafraichir }) {
         h('button', { type: 'button', class: 'bouton danger', onclick: () => lancer('remplacer') }, 'Remplacer toutes mes données'),
         h('button', { type: 'button', class: 'lien', onclick: () => { enAttente = null; rafraichir(); } }, 'Annuler')),
       etatStockage),
+    etat.profil && h('section', { class: 'carte' }, h('h2', {}, 'Ma position'),
+      h('p', {}, 'Pour ouvrir les cartes autour de toi et suivre tes sorties. Pour la couper, passe par les réglages du téléphone.'),
+      h('button', { type: 'button', class: 'bouton secondaire', onclick: () => demanderPosition() }, 'Activer ma position')),
     etat.profil && h('section', { class: 'carte' }, h('h2', {}, 'Découvrir l’appli'),
       h('a', { class: 'bouton secondaire', href: '#/visite', onclick: commencerVisite }, 'Revoir la visite')),
     !installee() && h('section', { class: 'carte' }, h('h2', {}, 'Installer l’appli'),

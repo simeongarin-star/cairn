@@ -64,13 +64,66 @@ export function lireEau(surfaces, troncons, noms) {
   const s = surfaces[0] ?? troncons[0];
   if (!s) return null;
   const nature = (s.nature ?? '').toLowerCase(), nom = s.cpx_toponyme_de_plan_d_eau || surfaces.map((x) => x.cpx_toponyme_de_plan_d_eau).find(Boolean) || s.cpx_toponyme_de_cours_d_eau || noms.find(Boolean) || null;
+  const court = nom?.replace(/^(?:rivi[èe]re|fleuve) (?=l[ae] |les |l['’])/i, ''); // « Rivière la Dore » : la Dore
   const eau = s.salinite === true ? 'mer' : nature === 'lac' ? 'lac' : /canal|conduit/.test(nature) ? 'canal' : /ecoulement|écoulement/.test(nature) || !surfaces.length ? 'riviere' : 'etang';
-  return { nom: nom && nom[0].toLocaleUpperCase('fr') + nom.slice(1), eau, temporaire: s.persistance === 'Intermittent' };
+  return { nom: court ? court[0].toLocaleUpperCase('fr') + court.slice(1) : null, eau, temporaire: s.persistance === 'Intermittent' };
 }
 // Deux cours d'eau de catégories différentes tout près l'un de l'autre : on ne devine pas.
 export function lireCategorie(texte) {
-  const vues = new Set([...texte.matchAll(/\bcategorie\s*=\s*'([12])'/gi)].map((m) => m[1]));
+  const vues = new Set([...texte.matchAll(/\bcat(?:egorie|_pisci)\s*=\s*'([12])'/gi)].map((m) => m[1]));
   return vues.size === 1 ? [...vues][0] : null;
+}
+
+// Le matériel permis ce jour-là. verdict : 'oui', 'non' ou 'presque'. Règles nationales : Code de l'environnement, articles R436-23 et R436-32 à R436-35.
+export function materiel(categorie, jour) {
+  const o = ouverture(categorie, jour);
+  if (categorie === '1') return { ferme: !o.ouvert, reprise: o.prochaine.debut, lignes: 1, liste: [
+    ['Cuillère et autres leurres', 'oui', 'Tant que la truite est ouverte.'],
+    ['Mouche artificielle', 'oui', '3 mouches au plus sur la ligne.'],
+    ['Ver, maïs, pâte', 'oui', ''],
+    ['Vif ou poisson mort', 'presque', 'Jamais une espèce protégée ou qui a une taille minimale, comme la truite.'],
+    ['Asticots', 'non', 'Interdits en 1re catégorie, sauf dans certains lacs.'],
+    ['Œufs de poisson', 'non', 'Interdits partout.'],
+  ] };
+  const fin = o.brochet ? null : o.fermetureBrochet.fin;
+  return { ferme: false, reprise: null, brochet: fin, lignes: 4, liste: [
+    ['Cuillère et autres leurres', fin ? 'non' : 'oui', fin ? 'Le brochet est fermé : tout leurre qui peut en prendre un est interdit.' : 'Le brochet est ouvert.'],
+    ['Vif ou poisson mort', fin ? 'non' : 'presque', fin ? 'Interdit tant que le brochet est fermé.' : 'Jamais une espèce protégée ou qui a une taille minimale, comme le brochet.'],
+    ['Mouche artificielle', fin ? 'presque' : 'oui', fin ? 'Petites mouches seulement : un gros streamer peut prendre un brochet.' : '3 mouches au plus par ligne.'],
+    ['Ver, maïs, pâte', 'oui', ''],
+    ['Asticots', 'oui', ''],
+    ['Œufs de poisson', 'non', 'Interdits partout.'],
+  ] };
+}
+
+// « Rivière la Dore » et « la Dore » sont la même rivière.
+const simple = (t) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/’/g, "'").toLowerCase();
+export const cleCours = (nom) => simple(nom ?? '').replace(/\([^)]*\)/g, ' ').replace(/\b[ld]'/g, ' ').replace(/\b(riviere|fleuve|ruisseau|torrent|le|la|les|de|du|des)\b/g, ' ').replace(/\s+/g, ' ').trim();
+// Ce que le département ajoute aux règles nationales, pour l'eau touchée. null = rien de recopié pour ce département.
+export function reglesIci(locales, { nom, categorie, eau }, site = null) {
+  if (!locales) return null;
+  const cle = cleCours(nom), courante = eau === 'riviere' || eau === 'canal' || eau === 'lac', noms = simple([nom, site?.nom, site?.ville].filter(Boolean).join(' '));
+  const ici = courante && cle ? locales.cours.filter(([c]) => c === cle) : [];
+  const truite = (courante && locales.truiteIci[cle]) || (categorie && locales.truite[categorie]);
+  const lac = eau === 'riviere' ? null : locales.etangs.find(([motif]) => new RegExp(motif).test(noms));
+  return { annee: locales.annee, nom: locales.nom, site: locales.site, quotas: locales.quotas, tailles: [truite, ...locales.tailles].filter(Boolean),
+    aSavoir: ici.filter(([, g]) => g === 'bon').map(([, , ou, quoi]) => [ou, quoi]), sansTuer: ici.filter(([, g]) => g === 'sans-tuer').map(([, , ou, quoi]) => [ou, quoi]), reserves: ici.filter(([, g]) => g === 'reserve').map(([, , ou]) => [ou]),
+    etang: lac?.[1] ?? null, categorieEtang: lac?.[2] ?? null };
+}
+
+// Les étangs, lacs et rives recensés comme sites de pêche. Les noms tout faits (« Site de pêche ») ne disent rien : on prend l'autre.
+const VIDE = /^(les? |la |l')?(sites?|zone|plans? d'eau|lieu|base nautique|parcours|(aire|base) de loisirs|site mixte|etangs?|lac)( (de|du) (peche|plan d'eau|loisirs?))?$/;
+const beau = (brut) => { const t = brut.replace(/\bEtang/g, 'Étang'); return t === t.toUpperCase() ? t.toLocaleLowerCase('fr').replace(/(^|[\s'’-])(\p{L})/gu, (_, a, b) => a + b.toLocaleUpperCase('fr')).replace(/ (De|Du|Des|La|Le|Les|Et|D’|D'|L')(?=[\s\p{L}])/gu, (x) => x.toLowerCase()) : t[0].toLocaleUpperCase('fr') + t.slice(1); };
+export function lireSites(fiches) {
+  const m = new Map();
+  for (const f of fiches) {
+    const { lat, lon } = f.equip_coordonnees ?? {};
+    if (!Number.isFinite(lat) || !Number.isFinite(lon)) continue;
+    const ville = String(f.new_name ?? ''), noms = [f.equip_nom, f.inst_nom].filter(Boolean).map((x) => String(x).trim()).filter((x) => x && !VIDE.test(simple(x)));
+    const cle = `${lat.toFixed(4)},${lon.toFixed(4)}`, types = [f.aps_name].flat().join(' ');
+    if (!m.has(cle)) m.set(cle, { cle, nom: beau(noms[0] ?? `Site de pêche${ville && ` (${ville})`}`).slice(0, 60), ville, lat, lon, libre: f.equip_acc_libre === 'true', lancer: /mouche et au lancer/i.test(types) });
+  }
+  return [...m.values()].sort((a, b) => a.nom.localeCompare(b.nom, 'fr'));
 }
 
 // Inventaires de poissons : du plus souvent trouvé au plus rare. null = aucun inventaire dans le coin.

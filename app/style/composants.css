@@ -470,3 +470,35 @@ body:has(#onglets:not([hidden])) #messages:not(:empty) { padding-bottom: 32px; }
 .atouts li { display: flex; align-items: center; gap: var(--e3); font-size: 1.0625rem; }
 .atouts .icone { box-sizing: content-box; width: 20px; height: 20px; padding: 7px; border-radius: 46% 54% 50% 50% / 56% 52% 48% 44%; background: var(--scene-pierre); color: var(--scene-lettre); }
 .scene-actions .secondaire { background: var(--voile); color: var(--scene-encre); }
+
+/* La question posée à l'arrivée */
+.boite { width: min(100% - var(--e4) * 2, 400px); max-width: none; max-height: calc(100dvh - var(--e5) * 2); margin: auto; padding: var(--e5); overflow: auto; border: 0; border-radius: var(--arrondi-carte); background: var(--surface); color: var(--encre); box-shadow: var(--ombre-barre); }
+.boite[open] { display: grid; gap: var(--e3); }
+.boite::backdrop { background: var(--fond-boite); }
+.boite h2 { font-size: var(--texte-grand); text-align: center; }
+.boite-pierre { justify-self: center; width: 76px; height: 68px; }
+.boite-pierre .icone { width: 34px; height: 34px; }
+.boite-liste { display: grid; gap: var(--e3); }
+.boite-liste li { display: flex; align-items: center; gap: var(--e3); }
+.boite-liste .icone { color: var(--accent); }
+.boite .lien { justify-self: center; padding-inline: var(--e5); }
+.boite.part { opacity: 0; }
+@media (prefers-reduced-motion: no-preference) {
+  .boite[open] { animation: monter var(--entree) var(--elan); }
+  .boite.part { transition: opacity var(--sortie) ease-in; }
+}
+
+/* Ce qu'on a le droit d'utiliser au bord de l'eau : une icône et un mot, jamais la couleur seule */
+.fiche-eau, .materiel { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--e3); }
+.nom-eau { font-size: var(--texte-moyen); }
+.materiel h3 { margin: 0; }
+.verdict { display: grid; place-items: center; width: 34px; height: 30px; flex: none; border-radius: var(--galet); background: var(--surface-2); color: var(--encre); }
+.ligne .verdict .icone { width: 20px; height: 20px; color: inherit; stroke-width: 2.8; }
+.verdict.oui { background: var(--ton-rando); color: var(--sur-accent); }
+.verdict.non { background: var(--danger); color: var(--sur-accent); }
+.verdict.presque { box-shadow: inset 0 0 0 2px var(--bord-champ); }
+.legende { display: flex; flex-wrap: wrap; gap: var(--e1) var(--e4); }
+.etat-peche { display: flex; align-items: center; gap: var(--e2); font-weight: var(--gras); }
+.etat-peche .icone { width: 20px; height: 20px; }
+.etat-peche.ouvert .icone { color: var(--ton-rando); }
+.etat-peche.ferme .icone { color: var(--danger); }

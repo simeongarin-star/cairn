@@ -7,7 +7,9 @@ export function suivrePosition(surPosition, surErreur) {
   const id = navigator.geolocation.watchPosition((p) => surPosition(lire(p)), (e) => surErreur(PROBLEMES[e.code] ?? PROBLEMES[2]), { enableHighAccuracy: true, maximumAge: 1000, timeout: 20000 });
   return () => navigator.geolocation.clearWatch(id);
 }
+// 'granted', 'denied', 'prompt', ou '' quand le navigateur ne le dit pas.
+export const accordPosition = async () => { try { return (await navigator.permissions.query({ name: 'geolocation' })).state; } catch { return ''; } };
 export const positionActuelle = () => new Promise((ok, echec) => {
   if (!navigator.geolocation) { echec(new Error('Ce navigateur n’a pas de GPS.')); return; }
-  navigator.geolocation.getCurrentPosition((p) => ok(lire(p)), (e) => echec(new Error(PROBLEMES[e.code] ?? PROBLEMES[2])), { enableHighAccuracy: true, maximumAge: 15000, timeout: 20000 });
+  navigator.geolocation.getCurrentPosition((p) => ok(lire(p)), (e) => echec(Object.assign(new Error(PROBLEMES[e.code] ?? PROBLEMES[2]), { refus: e.code === 1 })), { enableHighAccuracy: true, maximumAge: 15000, timeout: 20000 });
 });
