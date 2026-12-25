@@ -12,6 +12,8 @@ import { lireNombre, duree } from '../logique/nombres.js';
 import { nouvelleSeance } from './fin-seance.js';
 import { commencerGuidee, listeEtapes } from './consignes.js';
 import { preparerSortie } from './gps.js';
+import { vuesSuivi } from '../interface/vues.js';
+import { raccourcis } from '../interface/bandeau.js';
 
 const JOURS = ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi', 'Dimanche'];
 const vue = { decalage: 0 };
@@ -27,9 +29,10 @@ export function ecranPlanning({ rafraichir }) {
   const changer = (d) => { vue.decalage = d; rafraichir(); };
   const libre = vacances().includes(p.debut);
   const semaine = etat.seances.filter((s) => s.date >= p.debut && s.date <= p.fin), faites = semaine.filter((s) => estFaite(s, etat.activites)).length;
-  return { titre: 'Planning', contenu: [
-    vue.decalage === 0 && etat.profil && h('a', { class: 'bouton', href: '#/coach' }, 'Je m’entraîne aujourd’hui ?'),
-    h('div', { class: 'deux-boutons' }, h('a', { class: 'bouton secondaire', href: '#/planning/programme' }, 'Créer un programme'), h('a', { class: 'bouton secondaire', href: '#/prevue/nouvelle' }, 'Ajouter')),
+  return { titre: 'Suivi', action: { href: '#/prevue/nouvelle', nom: 'Ajouter une séance au planning', icone: 'plus' }, contenu: [
+    vuesSuivi(),
+    !etat.seances.some((s) => s.date >= aujourdhui) && h('section', { class: 'carte' }, h('h2', {}, 'Un programme à ta mesure'), h('p', { class: 'discret' }, 'Dis ton objectif et tes jours libres : l’appli place tes séances autour de tes cours, avec assez de repos.'),
+      h('a', { class: 'bouton', href: '#/planning/programme' }, 'Créer mon programme')),
     etat.brouillons.guidee && h('a', { class: 'bouton', href: '#/guidee' }, 'Reprendre ma séance en cours'),
     vue.decalage === 0 && carteRatees(aujourdhui),
     h('section', { class: 'carte' },
@@ -39,17 +42,18 @@ export function ecranPlanning({ rafraichir }) {
         h('button', { type: 'button', id: 'semaine-apres', class: 'rond', 'aria-label': 'Semaine suivante', onclick: () => changer(vue.decalage + 1) }, icone('droite'))),
       h('p', { class: 'discret' }, semaine.length ? `${pluriel(faites, 'séance')} ${faites > 1 ? 'faites' : 'faite'} sur ${semaine.length}${semaine.some((s) => s.allegee) ? ' · semaine légère, c’est voulu' : ''}` : 'Rien de prévu cette semaine.'),
       etat.profil && emploi().length > 0 && h('button', { type: 'button', id: 'vacances', class: 'bascule', role: 'switch', 'aria-checked': String(libre), onclick: () => basculer(p.debut) }, h('span', {}, 'Semaine de vacances'), h('span', { class: 'fort' }, libre ? 'Oui' : 'Non')),
-      h('div', {}, JOURS.map((_, i) => {
+      (semaine.length > 0 || emploi().length > 0) && h('div', {}, JOURS.map((_, i) => {
         const date = ajouterJours(p.debut, i);
         const lignes = [...emploi().filter((c) => c.jour === i && !(libre && c.type === 'cours')).map((c) => ({ ...c, cours: true })), ...semaine.filter((s) => s.date === date)].sort(parHeure);
-        return h('div', { class: `jour-prevu${date === aujourdhui ? ' aujourdhui' : ''}` }, h('h3', {}, `${dateLongue(date)}${date === aujourdhui ? ', aujourd’hui' : ''}`),
+        return h('div', { class: `jour-prevu${date === aujourdhui ? ' aujourdhui' : ''}${lignes.length ? '' : ' repos'}` }, h('h3', {}, date === aujourdhui ? 'Aujourd’hui' : dateLongue(date)),
           !lignes.length && h('p', { class: 'discret' }, 'Repos'),
           lignes.map((s) => (s.cours ? h('p', { class: 'discret' }, `${hh(s.debut)} – ${hh(s.fin)} · ${s.nom}`)
             : h('a', { class: 'seance-prevue', href: `#/prevue/${encodeURIComponent(s.id)}` }, h('span', { class: 'jeton', 'data-sport': s.sport }, icone(s.sport)),
               h('span', { class: 'pousse' }, h('span', { class: 'fort bloc' }, s.titre), h('span', { class: 'discret' }, [s.heure && hh(s.heure), duree(s.duree)].filter(Boolean).join(' · '))),
               estFaite(s, etat.activites) ? h('span', { class: 'fait' }, 'Fait') : icone('droite')))));
       }))),
-    h('a', { class: 'bouton secondaire', href: '#/planning/emploi' }, 'Mon emploi du temps')] };
+    h('section', { class: 'carte serree' }, raccourcis([['coeur', 'muscu', 'Coach du jour', 'Trois questions pour savoir si tu forces ou pas', '#/coach'],
+      ['planning', 'velo', 'Mon programme', 'Le créer, le changer ou l’arrêter', '#/planning/programme'], ['journal', 'autre', 'Mon emploi du temps', 'Tes cours et ton club, pour trouver les bons moments', '#/planning/emploi']]))] };
 }
 
 // Les séances ratées de la semaine : à déplacer si c'est possible sans danger, sinon à laisser.

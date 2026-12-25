@@ -40,6 +40,14 @@ export function ecranMeteoPeche({ id, aller, rafraichir }) {
   return { titre: 'Météo de pêche', retour: spot ? `#/spot/${encodeURIComponent(id)}` : '#/peche', contenu };
 }
 
+// Une heure = une colonne : plus elle est haute, meilleur est le moment.
+function colonneHeure(x, creneaux) {
+  const h1 = Number(x.quand.slice(11, 13)), barre = h('span', {}), niveau = x.danger ? 'Orage' : niveauNote(x.note);
+  barre.style.height = `${x.danger ? 0 : x.note}%`;
+  const top = !x.danger && creneaux.some((c) => h1 >= c.de && h1 < c.a);
+  return h('li', { class: top ? 'top' : null }, h('span', {}, `${h1} h`), h('span', { class: 'colonne', 'aria-hidden': 'true' }, barre), h('span', {}, niveau), h('span', { class: 'discret' }, `${nombre(x.air)} °C`), x.pluie > 0 && h('span', { class: 'discret' }, 'Pluie'));
+}
+
 function resultats(m, { maintenant, eau, rafraichir, spot }) {
   const liste = (n) => { const x = ajouterJours(jourLocal(), n); return heuresPeche(m, x, eauEstimee(m.jours, x, eau), vue.cible, maintenant); };
   const choisi = vue.jour ?? (liste(0).length ? 0 : 1), jour = ajouterJours(jourLocal(), choisi), heures = liste(choisi);
@@ -52,7 +60,7 @@ function resultats(m, { maintenant, eau, rafraichir, spot }) {
   return [
     ferme && h('p', { class: 'avertissement fort' }, ferme),
     ici && h('section', { class: 'carte' }, h('h2', {}, 'Maintenant'),
-      h('p', { class: 'fort' }, !ouvert ? 'Il fait nuit : la pêche est fermée.' : now.danger ? 'N’y va pas : orage.' : `${niveauNote(now.note)} moment pour pêcher`),
+      h('p', { class: 'fort' }, !ouvert ? 'Il fait nuit : la pêche est fermée.' : now.danger ? 'N’y va pas : orage.' : `Moment ${niveauNote(now.note).toLowerCase()} pour pêcher`),
       ouvert && h('p', { class: 'discret' }, phrase(now.raisons)),
       h('dl', { class: 'chiffres' }, chiffre('Air', `${nombre(ici.air)} °C`), tEau !== null && chiffre('Eau (estimée)', `${tEau} °C`), chiffre('Vent', `${nombre(ici.vent)} km/h`), chiffre('Pluie', ici.pluie ? `${nombre(ici.pluie, 1)} mm` : 'Non'), pression && chiffre('Pression', pression[0].toUpperCase() + pression.slice(1)))),
     h('section', { class: 'carte' }, h('h2', {}, 'Meilleurs moments'),
@@ -60,8 +68,7 @@ function resultats(m, { maintenant, eau, rafraichir, spot }) {
       h('p', { class: 'discret' }, [dateLongue(jour), j?.lever && `soleil de ${heure(j.lever)} à ${heure(j.coucher)}`].filter(Boolean).join(', ')),
       creneaux.length ? h('ul', { class: 'liste' }, creneaux.map((c) => h('li', { class: 'ligne' }, h('span', { class: 'pousse' }, h('span', { class: 'fort bloc' }, `${c.de} h à ${c.a} h`), h('span', { class: 'discret' }, phrase(c.raisons))), h('span', { class: 'valeur' }, c.niveau))))
         : h('p', {}, heures.length ? 'Aucun bon créneau ce jour-là.' : 'C’est fini pour aujourd’hui. Regarde demain.'),
-      heures.length > 0 && h('ul', { class: 'barres heures' }, heures.map((x) => h('li', {}, h('span', {}, `${Number(x.quand.slice(11, 13))} h`), h('span', { class: 'piste-pleine' }, h('span', { class: 'barre', largeur: `${x.note}%` })),
-        h('span', { class: 'valeur' }, `${x.danger ? 'Orage' : niveauNote(x.note)} · ${nombre(x.air)} °C${x.pluie ? ', pluie' : ''}`))))),
+      heures.length > 0 && h('ul', { class: 'bande-heures glisse' }, heures.map((x) => colonneHeure(x, creneaux)))),
     h('details', { class: 'consignes carte' }, h('summary', {}, 'Comment c’est calculé ?'),
       h('p', {}, 'La note regarde la lumière, les nuages, le vent, la pluie et la température de l’eau. C’est une aide pour choisir, pas une promesse.'),
       !INERTIE[eau] ? h('p', {}, 'La température de l’eau n’est pas affichée ici : un lac ou la mer sont trop profonds pour la calculer avec l’air.') : h('p', {}, `La température de l’eau est calculée avec l’air des 60 derniers jours, pas mesurée. En rivière, compte environ 2 °C d’erreur, parfois plus de 5.`),

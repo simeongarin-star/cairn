@@ -17,10 +17,10 @@
     const sombre = choix === 'sombre' || (choix !== 'clair' && systeme.matches);
     document.documentElement.dataset.theme = sombre ? 'sombre' : 'clair';
     const couleur = (nom) => getComputedStyle(document.body ?? document.documentElement).getPropertyValue(nom).trim(), classe = (x) => document.body?.classList.contains(x), scene = classe('en-scene');
-    const fond = couleur(scene || classe('au-profil') ? '--scene-ciel' : classe('a-bandeau') ? '--plein' : '--fond');
+    const fond = couleur(scene || classe('au-paysage') ? '--scene-ciel' : classe('a-bandeau') ? '--plein' : '--fond');
     if (fond) document.querySelector('meta[name="theme-color"]')?.setAttribute('content', fond);
     // Dans l'APK, les barres du téléphone prennent la couleur du haut et du bas de l'écran.
-    if (fond) try { window.CairnAndroid?.colorer(fond, couleur(scene ? '--scene-pres' : document.getElementById('onglets')?.hidden === false ? '--surface' : '--fond')); } catch { /* APK d'une autre version */ }
+    if (fond) try { window.CairnAndroid?.colorer(fond, couleur(scene ? '--scene-pres' : '--fond')); } catch { /* APK d'une autre version */ }
   };
   window.appliquerTheme();
   addEventListener('load', window.appliquerTheme);

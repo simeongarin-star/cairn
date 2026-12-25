@@ -26,31 +26,31 @@ export function ecranBienvenue() {
   return { titre: 'Cairn', sansOnglets: true, scene: true, contenu: scene };
 }
 
-const ou = (onglet, nom, texte) => h('p', { class: 'visite-ou' }, icone(onglet), h('span', {}, h('span', { class: 'fort' }, `Onglet ${nom} : `), texte));
+const ou = (onglet, nom, texte) => h('p', { class: 'visite-ou' }, icone(onglet), h('span', {}, h('span', { class: 'fort' }, `${nom} : `), texte));
 
 const etapes = (choisis, basculer) => [
   { titre: `Salut ${etat.profil.pseudo} !`, contenu: [
     h('p', {}, 'Je te montre Cairn en une minute. D’abord, quels sports tu fais ?'),
     h('div', { class: 'visite-sports', role: 'group', 'aria-label': 'Tes sports' }, SPORTS.map((s) => h('button', { type: 'button', class: 'puce', id: `mon-sport-${s.id}`, 'data-sport': s.id, 'aria-pressed': String(choisis.has(s.id)), onclick: () => basculer(s.id) }, icone(s.id), s.nom))),
-    h('p', { class: 'discret' }, 'Ils seront en premier dans l’onglet Sports. Les autres restent disponibles.')] },
+    h('p', { class: 'discret' }, 'Ils seront en premier sur l’accueil. Les autres restent disponibles.')] },
   { titre: 'Tu montes de rang, de E à S', dessin: 'rangs', contenu: [h('p', { class: 'six-rangs' }, RANGS.map((r) => pastille(r))),
     h('p', {}, `Tu as 6 stats : détente, shoot, force, vitesse, endurance et régularité. Chacune a son rang. À chaque rang global gagné, une pierre se pose sur ton cairn. Il apparaît dès que ${STATS_MIN_POUR_RANG_GLOBAL} stats sont mesurées.`),
-    ou('profil', 'Profil', 'touche une stat pour la mesurer, même avec la caméra.')] },
+    ou('profil', 'Onglet Profil', 'touche une stat pour la mesurer, même avec la caméra.')] },
   { titre: 'Chaque séance compte', dessin: 'seance', contenu: [
     h('p', {}, 'Tu lances ta séance, tu notes tes tirs, tes séries ou tes prises, puis tu enregistres. Elle va dans ton journal, te donne de l’XP et met tes rangs et tes records à jour.'),
-    ou('sports', 'Sports', 'choisis ton sport, puis lance-toi.')] },
+    ou('jouer', 'La pierre Démarrer', 'au milieu en bas, sur tous les écrans.')] },
   { titre: 'Trouve où aller', dessin: 'carte', contenu: [
     h('p', {}, 'Des circuits de rando dans toute la France, des boucles à la distance que tu veux, et le guidage par GPS avec la voix. Pour la pêche : la météo, les cours d’eau et tes spots secrets.'),
-    ou('carte', 'Carte', '« Circuits ici » ou « Créer un trajet ».')] },
+    ou('carte', 'Onglet Carte', '« Circuits » ou « Créer un trajet », en haut.')] },
   { titre: 'Un programme à ta mesure', dessin: 'planning', contenu: [
     h('p', {}, 'L’assistant place tes séances autour des cours et du club, avec assez de repos. Le coach te dit si aujourd’hui c’est une bonne idée de forcer.'),
-    ou('planning', 'Planning', '« Créer un programme ».')] },
+    ou('suivi', 'Onglet Suivi', 'ton journal et ton planning, côte à côte.')] },
   amisPossibles() && { titre: 'Tes amis, si tu veux', dessin: 'amis', contenu: [
     h('p', {}, 'Publie une sortie ou une prise avec des photos, et vois celles de tes amis. Le compte est facultatif, et rien ne part sans que tu appuies sur Publier.'),
-    ou('amis', 'Amis', 'crée un compte avec le code d’invitation.')] },
+    ou('amis', 'Onglet Accueil', 'touche « Mes amis », juste sous l’affiche.')] },
   { titre: 'Tes données restent chez toi', dessin: 'donnees', contenu: [
     h('p', {}, 'Ton journal n’existe que sur ce téléphone. Fais une sauvegarde de temps en temps : l’appli te le rappelle.'),
-    ou('profil', 'Profil', 'les réglages sont en haut à droite. Tu peux y revoir cette visite.')] },
+    ou('reglages', 'Onglet Profil', 'les réglages sont en haut à droite. Tu peux y revoir cette visite.')] },
 ].filter(Boolean);
 
 let numero = 0;
@@ -60,7 +60,7 @@ export function ecranVisite({ aller, rafraichir }) {
   const choisis = new Set(etat.profil.sports ?? []);
   const basculer = (id) => essayer(() => enregistrerProfil({ sports: choisis.has(id) ? [...choisis].filter((x) => x !== id) : [...choisis, id] }));
   const liste = etapes(choisis, basculer), n = Math.min(numero, liste.length - 1), e = liste[n], derniere = n === liste.length - 1;
-  const finir = () => { numero = 0; aller('#/profil'); };
+  const finir = () => { numero = 0; aller('#/accueil'); };
   const bouger = (x) => { numero = x; rafraichir(); scrollTo(0, 0); document.getElementById('visite-titre')?.focus({ preventScroll: true }); };
   return { titre: 'Découvrir Cairn', sansOnglets: true, contenu: [
     h('div', { class: 'visite-avance', role: 'img', 'aria-label': `Étape ${n + 1} sur ${liste.length}` }, liste.map((_, i) => h('span', { class: i <= n ? 'faite' : '' }))),

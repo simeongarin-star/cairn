@@ -11,6 +11,8 @@ import { ecranProfil } from './ecrans/profil.js';
 import { ecranProfilModifier } from './ecrans/profil-modifier.js';
 import { ecranStat } from './ecrans/stat.js';
 import { ecranTest } from './ecrans/tests-filmes.js';
+import { ecranAujourdhui } from './ecrans/aujourdhui.js';
+import { enCours } from './ecrans/lancer.js';
 import { ecranJournal } from './ecrans/journal.js';
 import { ecranActivite } from './ecrans/activite.js';
 import { ecranBasket, ecranShoot } from './ecrans/basket.js';
@@ -34,6 +36,7 @@ import { retrouver } from './donnees/enregistreur.js';
 
 // Chaque adresse (#/…) correspond à un écran : le bouton retour du téléphone marche tout seul.
 const ROUTES = [
+  [/^#\/accueil$/, ecranAujourdhui, 'accueil'],
   [/^#\/profil$/, ecranProfil, 'profil'],
   [/^#\/profil\/modifier$/, ecranProfilModifier, 'profil'],
   [/^#\/stat\/([^/]+)$/, ecranStat, 'profil'],
@@ -64,28 +67,30 @@ const ROUTES = [
   [/^#\/spot\/([^/]+)$/, ecranSpot, 'sports'],
   [/^#\/carte(?:\/([a-z]+))?$/, ecranCarte, 'carte'],
   [/^#\/gps$/, ecranGps, 'carte'],
-  [/^#\/planning$/, ecranPlanning, 'planning'],
-  [/^#\/coach$/, ecranCoach, 'planning'],
-  [/^#\/planning\/programme$/, ecranProgramme, 'planning'],
-  [/^#\/planning\/emploi$/, ecranEmploi, 'planning'],
-  [/^#\/prevue\/([^/]+)$/, ecranSeancePrevue, 'planning'],
-  [/^#\/guidee$/, ecranGuidee, 'planning'],
+  [/^#\/planning$/, ecranPlanning, 'journal'],
+  [/^#\/coach$/, ecranCoach, 'journal'],
+  [/^#\/planning\/programme$/, ecranProgramme, 'journal'],
+  [/^#\/planning\/emploi$/, ecranEmploi, 'journal'],
+  [/^#\/prevue\/([^/]+)$/, ecranSeancePrevue, 'journal'],
+  [/^#\/guidee$/, ecranGuidee, 'journal'],
   [/^#\/reglages$/, ecranReglages, 'profil'],
   [/^#\/installer$/, ecranInstaller, 'profil'],
   [/^#\/visite$/, ecranVisite, 'profil'],
-  [/^#\/amis$/, ecranAmis, 'amis'],
-  [/^#\/publication\/([^/]+)$/, ecranPublication, 'amis'],
-  [/^#\/compte(?:\/([a-z]+))?$/, ecranCompte, 'amis'],
-  [/^#\/ami\/([^/]+)$/, ecranAmi, 'amis'],
-  [/^#\/publier\/([^/]+)$/, ecranPublier, 'amis'],
+  [/^#\/amis$/, ecranAmis, 'accueil'],
+  [/^#\/publication\/([^/]+)$/, ecranPublication, 'accueil'],
+  [/^#\/compte(?:\/([a-z]+))?$/, ecranCompte, 'accueil'],
+  [/^#\/ami\/([^/]+)$/, ecranAmi, 'accueil'],
+  [/^#\/publier\/([^/]+)$/, ecranPublier, 'accueil'],
 ];
 // Les écrans d'un sport prennent sa couleur.
 const COULEURS = [[/^#\/(basket|shoot|terrain)/, 'basket'], [/^#\/(muscu|seance|exercice)/, 'muscu'], [/^#\/(peche|spot|prise)/, 'peche']];
-const ONGLETS = [['profil', 'Profil'], ['sports', 'Sports'], ['carte', 'Carte'], ['planning', 'Planning'], ['journal', 'Journal']];
-const AMIS = ['amis', 'Amis']; // seulement si l'appli est sur un serveur avec des comptes
+// Cinq onglets, avec la pierre « Démarrer » au milieu. « Suivi » réunit le journal et le planning ; les amis sont dans l'accueil.
+const ONGLETS = [['accueil', 'Accueil', 'accueil'], ['carte', 'Carte', 'carte'], ['sports', 'Démarrer', 'jouer'], ['journal', 'Suivi', 'suivi'], ['profil', 'Profil', 'profil']];
+const SUR_PLACE = ['#/amis', '#/planning']; // on y va par un bouton en haut de l'écran : pas de glissement
+const moment = (x = new Date().getHours()) => (x < 5 || x >= 21 ? 'nuit' : x < 9 ? 'aube' : x < 18 ? 'jour' : 'soir');
 const SANS_PROFIL = /^#\/(profil\/modifier|reglages|installer)$/; // tout le reste attend que le profil existe
 
-const lireId = (x) => { try { return x && decodeURIComponent(x); } catch { return ''; } }; // adresse abîmée : on revient au profil
+const lireId = (x) => { try { return x && decodeURIComponent(x); } catch { return ''; } }; // adresse abîmée : on revient à l'accueil
 const aller = (adresse) => { location.hash = adresse; };
 
 function afficher() {
@@ -99,13 +104,14 @@ function afficher() {
     montrer(vue, onglet);
     return;
   }
-  location.replace('#/profil');
+  location.replace('#/accueil');
 }
 function montrer(vue, onglet) {
   document.body.classList.toggle('plein', Boolean(vue.plein));
   document.body.classList.toggle('en-scene', Boolean(vue.scene));
   document.body.classList.toggle('a-bandeau', Boolean(vue.bandeau));
-  document.body.classList.toggle('au-profil', vue.bandeau === 'profil');
+  document.body.classList.toggle('au-paysage', vue.bandeau === 'scene');
+  if (vue.bandeau === 'scene') document.body.dataset.moment = moment(); else delete document.body.dataset.moment; // le ciel suit l'heure
   const sport = vue.sport ?? COULEURS.find(([motif]) => motif.test(location.hash))?.[1];
   if (sport) document.body.dataset.sport = sport; else delete document.body.dataset.sport;
   document.getElementById('onglets').hidden = Boolean(vue.sansOnglets) || !etat.profil;
@@ -123,7 +129,7 @@ function montrer(vue, onglet) {
 let chemin = [], finAnimation = 0;
 function animer(ancien) {
   const ici = location.hash, ecran = document.getElementById('ecran');
-  const sens = ici === ancien || ici === chemin.at(-2) ? 'vient' : ONGLETS.some(([id]) => ici === `#/${id}`) ? 'change' : 'va';
+  const sens = ici === ancien || ici === chemin.at(-2) ? 'vient' : SUR_PLACE.includes(ici) || ONGLETS.some(([id]) => ici === `#/${id}`) ? 'change' : 'va';
   if (sens === 'vient') { chemin.pop(); if (chemin.at(-1) !== ici) chemin = [ici]; } else chemin = sens === 'change' ? [ici] : [...chemin.slice(-20), ici];
   ecran.classList.remove('va', 'vient', 'change');
   void ecran.offsetWidth; // sans ça, la même animation ne repart pas
@@ -134,9 +140,11 @@ function animer(ancien) {
 let retourPrevu = null;
 let ongletActif = null;
 function dessinerOnglets() {
-  document.getElementById('onglets').replaceChildren(...[...ONGLETS, ...(amisPossibles() ? [AMIS] : [])].map(([id, nom]) =>
-    h('a', { href: `#/${id}`, 'aria-current': id === ongletActif ? 'page' : null }, icone(id),
-      id === 'amis' && demandesRecues() > 0 && h('span', { class: 'point', role: 'img', 'aria-label': 'Nouvelle demande' }), nom)));
+  const reprise = etat.profil && enCours();
+  document.getElementById('onglets').replaceChildren(...ONGLETS.map(([id, nom, dessin]) => (id === 'sports'
+    ? h('a', { class: 'demarrer', href: reprise ? reprise.href : '#/sports', 'aria-current': id === ongletActif ? 'page' : null }, h('span', { class: 'galet' }, icone(dessin)), reprise ? 'Reprendre' : nom)
+    : h('a', { href: `#/${id}`, 'aria-current': id === ongletActif ? 'page' : null }, icone(dessin),
+      id === 'accueil' && amisPossibles() && demandesRecues() > 0 && h('span', { class: 'point', role: 'img', 'aria-label': 'Nouvelle demande d’ami' }), nom))));
 }
 
 // Ce que dit le serveur après une connexion avec le compte partagé.
@@ -162,7 +170,7 @@ async function demarrer() {
     return;
   }
   abonner(rafraichir);
-  abonnerAmis(() => { if (/^#\/(amis|ami\/|compte|publication\/|profil$|activite\/)/.test(location.hash) && !document.activeElement?.matches('input, textarea')) rafraichir(); else dessinerOnglets(); });
+  abonnerAmis(() => { if (/^#\/(amis|ami\/|compte|publication\/|profil$|accueil$|activite\/)/.test(location.hash) && !document.activeElement?.matches('input, textarea')) rafraichir(); else dessinerOnglets(); });
   addEventListener('hashchange', () => { const retour = retourPrevu; afficher(); animer(retour); scrollTo(0, 0); document.querySelector('h1')?.focus({ preventScroll: true }); });
   if (await retrouver()) location.replace('#/gps'); // une sortie GPS était en cours
   afficher();

@@ -1,6 +1,7 @@
 // Enregistrement d'une sortie et navigation.
 import { h } from '../interface/dom.js';
-import { segments } from '../interface/champs.js';
+import { choixSport } from '../interface/champs.js';
+import { panneau } from '../interface/panneau.js';
 import { icone } from '../interface/icones.js';
 import { essayer, message } from '../interface/message.js';
 import { altitude } from '../interface/altitude.js';
@@ -9,15 +10,16 @@ import { etat } from '../donnees/magasin.js';
 import * as gps from '../donnees/enregistreur.js';
 import { SPORTS_TRAJET, PROFILS } from '../config/cartes.js';
 import { sportParId } from '../config/sports.js';
-import { resumer, vitesseActuelle, enSegments } from '../logique/gps.js';
+import { resumer, vitesseActuelle, enSegments, pasAnnonce, texteAnnonce } from '../logique/gps.js';
 import { preparer, situer, metresLisibles } from '../logique/navigation.js';
 import { texteIndication, angleIndication, raccorder, vitessePerso } from '../logique/trajets.js';
 import { distance } from '../logique/geo.js';
 import { nombre, duree } from '../logique/nombres.js';
 import { itineraire } from '../plateforme/reseau.js';
-import { dire, seTaire } from '../plateforme/voix.js';
+import { dire as parler, seTaire } from '../plateforme/voix.js';
 import { voixActive, activerVoix } from '../plateforme/preferences.js';
 import { formulaireFin } from './fin-seance.js';
+import { choisirSport } from './carte.js';
 import { consignes } from './consignes.js';
 
 const projet = { sport: 'velo', trajet: null, prevue: null };
@@ -32,9 +34,21 @@ const chrono = (ms) => { const s = Math.floor(ms / 1000), m = Math.floor(s / 60)
 gps.ecouter(() => {
   const b = etat.brouillons.gps, p = gps.direct.derniere;
   if (b?.trajet && b.repriseLe && p) guider(b, p);
+  if (b?.repriseLe && p) annoncer(b);
   dessiner();
 });
 setInterval(() => { if (ecran) ecrireChiffres(); }, 1000);
+
+let derniereVoix = 0, annonce = null;
+const dire = (texte) => { derniereVoix = Date.now(); parler(texte); };
+// Tous les kilomètres, la voix dit où tu en es. Une direction passe toujours avant : l'annonce attend son tour.
+function annoncer(b) {
+  const palier = Math.floor(resumer(gps.direct.points).distance / 1000 / pasAnnonce(b.sport)) * pasAnnonce(b.sport);
+  if (annonce?.cle !== b.cle) annonce = { cle: b.cle, palier }; // nouvelle sortie, ou appli rouverte en route
+  if (palier <= annonce.palier || Date.now() - derniereVoix < 8000 || (b.trajet && situation?.prochaine?.dans < 100)) return;
+  annonce.palier = palier;
+  dire(texteAnnonce(palier, gps.tempsActif(b), b.sport));
+}
 
 function guider(b, p) {
   if (nav?.trajet !== b.trajet) nav = { trajet: b.trajet, prep: preparer(b.trajet), i: 0, rejoint: false, dit: new Set(), alerte: 0, fini: false };
@@ -128,12 +142,14 @@ export function ecranGps({ aller, rafraichir }) {
   if (!b) {
     const t = projet.trajet;
     if (t) { poserTrajet(t); carte.cadrer(t.points, `sortie|${t.nom}|${t.points.length}`); }
-    return { titre: 'Sortie', plein: true, sansOnglets: true, contenu: [zone, h('section', { class: 'panneau' },
-      h('div', { class: 'panneau-titre' }, h('a', { class: 'rond', href: t ? '#/carte/resultat' : '#/carte', 'aria-label': 'Retour' }, icone('gauche')), h('h2', {}, t ? t.nom : 'Nouvelle sortie')),
-      segments('Sport', SPORTS_TRAJET.map((s) => [s.id, s.nom]), projet.sport, (sport) => { projet.sport = sport; projet.prevue = null; rafraichir(); }), // autre sport : ce n'est plus la séance prévue
+    return { titre: 'Sortie', plein: true, sansOnglets: true, sport: projet.sport, contenu: [zone, panneau('Nouvelle sortie',
+      h('div', { class: 'panneau-titre' }, h('a', { class: 'rond', href: t ? '#/carte/resultat' : '#/sports', 'aria-label': 'Retour' }, icone('gauche')), h('h2', {}, t ? t.nom : 'Prêt à partir ?')),
+      choixSport(SPORTS_TRAJET.map((s) => [s.id, s.nom]), projet.sport, (sport) => { projet.sport = sport; projet.prevue = null; rafraichir(); }), // autre sport : ce n'est plus la séance prévue
       consignes(projet.prevue, { classe: 'encadre' }),
-      h('p', { class: 'avertissement' }, 'Garde l’appli ouverte et l’écran allumé pendant la sortie. Si tu verrouilles le téléphone, le GPS s’arrête.'),
-      h('button', { type: 'button', class: 'bouton haut', id: 'demarrer', onclick: () => essayer(async () => { suivre = true; nav = null; situation = null; await gps.demarrer(projet.sport, t, projet.prevue); projet.prevue = null; if (t) dire('J’attends ta position.'); }) }, 'Démarrer'),
+      !t && h('div', { class: 'choix-guide' }, h('p', { class: 'fort' }, icone('son'), 'Tu veux que la voix te guide ?'),
+        h('div', { class: 'deux-boutons' }, h('a', { class: 'bouton secondaire', href: '#/carte/circuits' }, 'Un circuit'), h('a', { class: 'bouton secondaire', href: '#/carte/trajet', onclick: () => choisirSport(projet.sport) }, 'Un trajet'))),
+      h('p', { class: 'discret' }, 'Garde l’appli ouverte et l’écran allumé pendant la sortie. Si tu verrouilles le téléphone, le GPS s’arrête.'),
+      h('button', { type: 'button', class: 'bouton haut depart-gps', id: 'demarrer', onclick: () => essayer(async () => { suivre = true; nav = null; situation = null; await gps.demarrer(projet.sport, t, projet.prevue); projet.prevue = null; if (t) dire('J’attends ta position.'); }) }, icone('jouer'), 'C’est parti'),
       t && h('button', { type: 'button', class: 'lien', onclick: () => { projet.trajet = null; rafraichir(); } }, 'Partir sans trajet'))] };
   }
   const chiffres = Object.fromEntries(['temps', 'distance', 'vitesse', 'moyenne', 'max', 'montee'].map((c) => [c, h('dd', {}, '–')]));
@@ -143,9 +159,9 @@ export function ecranGps({ aller, rafraichir }) {
   if (gps.direct.reprise) { gps.direct.reprise = false; message('L’appli s’était fermée : ta sortie continue, rien n’est perdu.'); }
   const ligne = (nom, cle) => h('div', {}, h('dt', { class: 'discret' }, nom), chiffres[cle]);
   setTimeout(dessiner);
-  return { titre: 'Sortie en cours', plein: true, sansOnglets: true, contenu: [b.trajet && guide, zone, h('section', { class: 'panneau' },
+  return { titre: 'Sortie en cours', plein: true, sansOnglets: true, sport: b.sport, contenu: [b.trajet && guide, zone, panneau('Ta sortie',
     h('div', { class: 'entre' }, h('h2', {}, `${sportParId(b.sport).nom}${b.repriseLe ? '' : ' en pause'}`),
-      b.trajet && h('button', { type: 'button', class: 'rond', id: 'voix', 'aria-pressed': String(voixActive()), 'aria-label': voixActive() ? 'Couper la voix' : 'Activer la voix', onclick: () => { activerVoix(!voixActive()); seTaire(); rafraichir(); } }, icone(voixActive() ? 'son' : 'muet'))),
+      h('button', { type: 'button', class: 'rond', id: 'voix', 'aria-pressed': String(voixActive()), 'aria-label': voixActive() ? 'Couper la voix' : 'Activer la voix', onclick: () => { activerVoix(!voixActive()); seTaire(); rafraichir(); } }, icone(voixActive() ? 'son' : 'muet'))),
     h('dl', { class: 'chiffres direct' }, ligne('Temps', 'temps'), ligne('Distance', 'distance'), ligne('Vitesse', 'vitesse'), ligne('Moyenne', 'moyenne'), ligne('Max', 'max'), ligne('Montée', 'montee')),
     signal,
     consignes(b.prevue, { ouvert: false, classe: 'encadre' }),

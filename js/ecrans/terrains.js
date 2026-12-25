@@ -1,5 +1,6 @@
 // Les terrains de basket : où je joue, quand et avec qui. Rien de tout ça ne quitte le téléphone.
 import { h } from '../interface/dom.js';
+import { panneau } from '../interface/panneau.js';
 import { champ, choix, montrerErreurs } from '../interface/champs.js';
 import { icone } from '../interface/icones.js';
 import { occuper } from '../interface/boutons.js';
@@ -69,7 +70,7 @@ export function ecranTerrains({ aller, rafraichir }) {
   }) }, 'Chercher dans cette zone');
   const infos = (x) => [x.ville, x.nombre > 1 && `${x.nombre} terrains`, x.sol, x.libre && 'accès libre', x.eclaire && 'éclairé', x.couvert && 'couvert'].filter(Boolean).join(' · ');
   const x = vue.trouves?.find((t) => t.cle === vue.choisi);
-  return { titre: 'Terrains', plein: true, contenu: [zone, h('section', { class: 'panneau', 'aria-label': 'Terrains' },
+  return { titre: 'Terrains', plein: true, contenu: [zone, panneau('Terrains',
     h('div', { class: 'panneau-titre' }, h('a', { class: 'rond', href: '#/basket', 'aria-label': 'Retour' }, icone('gauche')), h('h2', {}, 'Terrains de basket')),
     x && h('div', { class: 'encadre' }, h('p', { class: 'fort' }, x.nom), h('p', { class: 'discret' }, infos(x)),
       garde(x) ? h('a', { class: 'bouton secondaire', href: adresse(garde(x).id) }, 'Voir ma fiche')

@@ -57,3 +57,10 @@ export function versTrace(points) {
   const t0 = points[0]?.t ?? 0;
   return enSegments(points).map((seg) => simplifier(seg.map((p) => [arrondi(p.lat, 5), arrondi(p.lon, 5), Number.isFinite(p.alt) ? Math.round(p.alt) : null, Math.round((p.t - t0) / 1000)])));
 }
+
+// Ce que la voix annonce tous les kilomètres (tous les 5 à vélo) : la distance, le temps, puis l'allure ou la vitesse.
+export const pasAnnonce = (sport) => (sport === 'velo' ? 5 : 1);
+const enMots = (ms) => { const s = Math.round(ms / 1000), hh = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, r = s % 60, mot = (n, x) => `${n === 1 ? 'une' : n} ${x}${n > 1 ? 's' : ''}`;
+  return [hh && mot(hh, 'heure'), m && mot(m, 'minute'), !hh && r && (m ? r : mot(r, 'seconde'))].filter(Boolean).join(' '); };
+export const texteAnnonce = (km, ms, sport) => `${km} kilomètre${km > 1 ? 's' : ''} en ${enMots(ms)}. ${sport === 'course'
+  ? `Allure moyenne : ${enMots(ms / km)} au kilomètre.` : `Moyenne : ${String(Math.round((km / (ms / 3600000)) * 10) / 10).replace('.', ',')} kilomètres heure.`}`;

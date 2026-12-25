@@ -13,14 +13,14 @@ import { aimer, supprimerPublication } from '../donnees/amis.js';
 export const avatar = (pseudo) => h('span', { class: 'avatar', 'aria-hidden': 'true' }, [...pseudo][0].toUpperCase());
 const chiffre = (nom, v) => h('div', {}, h('dt', { class: 'discret' }, nom), h('dd', {}, v));
 
-export function chiffresPublies(s) {
+export function chiffresPublies(s, combien = 9) {
   const heures = (s.secondes ?? s.duree * 60) / 3600;
-  return h('dl', { class: 'chiffres' },
+  return h('dl', { class: 'chiffres' }, [
     s.distance > 0 && chiffre('Distance', `${nombre(s.distance, 2)} km`), chiffre('Temps', duree(s.duree)),
     s.denivele > 0 && chiffre('Montée', `${nombre(s.denivele)} m`), s.distance > 0 && chiffre('Moyenne', `${nombre(s.distance / heures, 1)} km/h`), s.vitesseMax > 0 && chiffre('Max', `${nombre(s.vitesseMax, 1)} km/h`),
     s.match && [['Points', 'points'], ['Rebonds', 'rebonds'], ['Passes', 'passes']].map(([nom, c]) => s.match[c] !== undefined && chiffre(nom, nombre(s.match[c]))),
     s.tirs && chiffre('Tirs', `${s.tirs.marques} sur ${s.tirs.tentes}`), s.tirs && chiffre('Réussite', `${nombre((100 * s.tirs.marques) / s.tirs.tentes)} %`),
-    s.prises && chiffre('Prises', nombre(s.prises.length)));
+    s.prises && chiffre('Prises', nombre(s.prises.length))].flat().filter(Boolean).slice(0, combien));
 }
 // Absent des publications d'avant : on ne dit rien.
 const origine = (s) => (typeof s.gps === 'boolean' ? h('p', { class: 'discret' }, s.gps ? 'Suivi au GPS' : 'Distance tapée à la main') : null);
@@ -55,10 +55,10 @@ export function cartePublication(p, { carte = null, detail = false, aller = null
   return h('article', { class: 'carte' },
     h('div', { class: 'identite' }, avatar(p.auteur.pseudo), h('div', { class: 'pousse' },
       p.aMoi ? h('span', { class: 'fort bloc' }, `${p.auteur.pseudo} (toi)`) : h('a', { class: 'fort bloc', href: `#/ami/${encodeURIComponent(p.auteur.id)}` }, p.auteur.pseudo),
-      h('span', { class: 'discret' }, `${sportParId(p.sport).nom} · ${dateCourte(p.jour)}`)), icone(p.sport)),
+      h('span', { class: 'discret' }, `${sportParId(p.sport).nom} · ${dateCourte(p.jour)}`)), h('span', { class: 'jeton', 'data-sport': p.sport }, icone(p.sport))),
     detail ? h('h2', {}, p.titre) : h('h2', {}, h('a', { href: lien }, p.titre)),
     p.texte && h('p', { class: 'texte-libre' }, p.texte),
-    chiffresPublies(p.stats), origine(p.stats),
+    chiffresPublies(p.stats, detail ? 9 : 3), detail && origine(p.stats),
     p.photos.length > 0 && h('div', { class: 'photos', tabindex: p.photos.length > 1 ? 0 : null, role: p.photos.length > 1 ? 'group' : null, 'aria-label': p.photos.length > 1 ? 'Photos, à faire défiler' : null },
       p.photos.map((f, i) => h('img', { src: adressePhoto(f.id), width: f.largeur, height: f.hauteur, loading: detail ? null : 'lazy', alt: `Photo ${i + 1} de ${p.auteur.pseudo}` }))),
     carte ?? (p.trace && h('a', { href: lien, 'aria-label': 'Voir le trajet sur la carte' }, dessinTrace(p.trace, p.sport))),
