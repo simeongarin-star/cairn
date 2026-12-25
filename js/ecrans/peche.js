@@ -41,7 +41,7 @@ export function ecranPeche({ aller }) {
     bandeau('peche', 'Note tes prises, garde tes spots secrets et trouve les bonnes heures.', h('button', { type: 'button', class: 'bouton', onclick: () => essayer(async () => { if (!b) await nouvelleSeance('peche', { prises: [] }); aller('#/peche/sortie'); }) }, b ? `Reprendre ma sortie (${pluriel(b.prises.length, 'prise')})` : 'Commencer une sortie')),
     h('section', { class: 'carte' }, h('h2', {}, 'Avant de partir'), raccourcis([
       ['planning', 'velo', 'Météo de pêche', 'Les meilleures heures, selon le poisson visé', '#/peche/meteo'],
-      ['carte', 'rando', 'Carte de pêche', 'Rivières et étangs : ce que tu as le droit d’utiliser', '#/peche/carte'],
+      ['carte', 'rando', 'Carte de pêche', 'Catégories en couleur, étangs et poissons trouvés', '#/peche/carte'],
       ['journal', 'basket', 'Matériel et règles', `1re catégorie : ${ouverture('1', jourLocal()).ouvert ? 'ouverte' : 'fermée'}. Brochet : ${ouverture('2', jourLocal()).brochet ? 'ouvert' : 'fermé'}`, '#/peche/regles']])),
     !sorties.length && !b && h('section', { class: 'carte' }, h('h2', {}, 'Comment ça marche'), h('ol', { class: 'etapes' }, [
       'Appuie sur « Commencer une sortie » en arrivant au bord de l’eau.', 'À chaque poisson, note l’espèce. La taille, le poids et la photo sont facultatifs.', 'Enregistre à la fin : tes prises vont dans ton carnet, et l’appli trouve tes records, tes meilleures heures et tes meilleurs leurres.',

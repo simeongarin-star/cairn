@@ -45,6 +45,7 @@ import { ecranCouper } from './ecrans/couper.js';
 import { ecranPlanning, ecranProgramme, ecranEmploi, ecranSeancePrevue } from './ecrans/planning.js';
 import { ecranCalendrier } from './ecrans/calendrier.js';
 import { ecranCoach } from './ecrans/coach.js';
+import { ecranCoordination } from './ecrans/coordination.js';
 import { ecranLancer, ecranWidgets, suivreWidgets } from './ecrans/widgets.js';
 import { retrouver } from './donnees/enregistreur.js';
 
@@ -87,6 +88,7 @@ const ROUTES = [
   [/^#\/gps$/, ecranGps, 'carte'],
   [/^#\/planning$/, ecranPlanning, 'journal'],
   [/^#\/coach$/, ecranCoach, 'journal'],
+  [/^#\/coordination(?:\/(detente|basket))?$/, ecranCoordination, 'sports'],
   [/^#\/planning\/programme$/, ecranProgramme, 'journal'],
   [/^#\/planning\/emploi$/, ecranEmploi, 'journal'],
   [/^#\/planning\/calendrier$/, ecranCalendrier, 'journal'],
@@ -108,7 +110,7 @@ const ROUTES = [
   [/^#\/couper\/([^/]+)$/, ecranCouper, 'journal'],
 ];
 // Les écrans d'un sport prennent sa couleur.
-const COULEURS = [[/^#\/(basket|shoot|terrain)/, 'basket'], [/^#\/(muscu|seance|exercice)/, 'muscu'], [/^#\/(peche|spot|prise)/, 'peche']];
+const COULEURS = [[/^#\/(basket|shoot|terrain|coordination)/, 'basket'], [/^#\/(muscu|seance|exercice)/, 'muscu'], [/^#\/(peche|spot|prise)/, 'peche']];
 // Cinq onglets, avec la pierre « Démarrer » au milieu. « Suivi » réunit le journal et le planning ; les amis sont dans l'accueil.
 const ONGLETS = [['accueil', 'Accueil', 'accueil'], ['carte', 'Carte', 'carte'], ['sports', 'Démarrer', 'jouer'], ['journal', 'Suivi', 'suivi'], ['profil', 'Profil', 'profil']];
 const SUR_PLACE = ['#/amis', '#/planning']; // on y va par un bouton en haut de l'écran : pas de glissement

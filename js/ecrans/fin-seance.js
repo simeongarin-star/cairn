@@ -3,7 +3,7 @@ import { h } from '../interface/dom.js';
 import { champ, saisieNombre, montrerErreurs } from '../interface/champs.js';
 import { essayer, message } from '../interface/message.js';
 import { arreterRepos } from '../interface/repos.js';
-import { etat, modifierBrouillon, abandonnerBrouillon, terminerBrouillon, nouvelId } from '../donnees/magasin.js';
+import { etat, modifierBrouillon, abandonnerBrouillon, terminerBrouillon, supprimerSeance, nouvelId } from '../donnees/magasin.js';
 import { calculerProfil } from '../logique/profil.js';
 import { dateHeureLocale, jourLocal } from '../logique/dates.js';
 import { lireNombre } from '../logique/nombres.js';
@@ -48,7 +48,8 @@ export function formulaireFin(b, { details, retour, aller, plus = null }) {
     !b.original && h('p', { class: 'discret' }, 'Elle ira dans ton journal, te donnera de l’XP et mettra tes records à jour.'),
     h('button', { class: 'bouton' }, 'Enregistrer la séance'),
     h('button', { type: 'button', class: 'bouton danger', onclick: () => essayer(async () => {
-      const annuler = await abandonnerBrouillon(b.id);
+      const libre = etat.seances.find((s) => s.id === b.prevue && s.libre); // lancée sur un coup de tête : elle ne reste pas au planning
+      const remettre = libre && await supprimerSeance(libre.id), rouvrir = await abandonnerBrouillon(b.id), annuler = async () => { await remettre?.(); await rouvrir(); };
       arreterRepos();
       aller(retour);
       message(b.original ? 'Modifications abandonnées.' : 'Séance abandonnée.', 'Annuler', annuler);

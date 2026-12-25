@@ -46,7 +46,7 @@ export function creerProgramme({ objectif, jours, semaines, lieu, douleur, vacan
   const seances = [], sansPlace = new Set(), lundi = debutSemaine(debut);
   for (let s = 0; s < semaines; s++) {
     const allegee = (s + 1) % REGLES.allegeeToutesLes === 0;
-    const c = { allegee, series: allegee || s < 2 ? 2 : 3, contrebas: s + 1 >= REGLES.contrebasDes && !allegee, variante: Math.floor(s / 2) };
+    const c = { allegee, series: allegee || s < 2 ? 2 : 3, contrebas: s + 1 >= REGLES.contrebasDes && !allegee, variante: Math.floor(s / 2), semaine: s + 1 };
     for (const [j, genre] of plan) {
       const date = ajouterJours(lundi, s * 7 + j);
       if (date < debut) continue;

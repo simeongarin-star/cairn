@@ -74,6 +74,18 @@ input[type="range"] { padding: 0; border: 0; accent-color: var(--accent); backgr
 .repere-carte.moi { width: 22px; height: 22px; margin: -11px 0 0 -11px; }
 .repere-carte.etang { background: var(--sport-peche); }
 .repere-carte.spot { background: var(--sport-rando); }
+/* Relevés de poissons : la catégorie se lit au chiffre, pas seulement à la couleur */
+.repere-carte.releve { display: grid; place-items: center; width: 30px; height: 30px; margin: -15px 0 0 -15px; background: var(--encre-carte); color: var(--sur-cat); font: var(--gras) 0.9375rem/1 var(--police-titre); }
+.repere-carte.cat-1 { background: var(--cat-1); }
+.repere-carte.cat-2 { background: var(--cat-2); }
+.repere-carte.choisi { outline: 3px solid var(--accent); outline-offset: 2px; }
+.repere-carte.grappe { width: 42px; height: 42px; margin: -21px 0 0 -21px; border: 0; outline: 0; background: none; }
+.bulle { display: grid; place-items: center; width: 42px; height: 42px; border-radius: 50%; background: conic-gradient(var(--cat-1) 0 var(--un), var(--cat-2) var(--un) var(--deux), var(--sport-peche) var(--deux) var(--eau), var(--encre-carte) var(--eau)); box-shadow: 0 0 0 2px var(--sur-cat), var(--ombre-carte); }
+.bulle span { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: var(--sur-cat); color: var(--encre-bulle); font: var(--gras) 0.8125rem/1 var(--police-titre); }
+.puce-cat { display: inline-grid; place-items: center; width: 22px; height: 22px; margin-right: var(--e1); border-radius: 50%; background: var(--encre-carte); color: var(--sur-cat); font: var(--gras) 0.8125rem/1 var(--police-titre); }
+.puce-cat.cat-1 { background: var(--cat-1); }
+.puce-cat.cat-2 { background: var(--cat-2); }
+.puce-cat.etang { background: var(--sport-peche); }
 .pastille-sport { display: inline-block; width: 14px; height: 4px; margin-right: var(--e1); vertical-align: middle; border-radius: 2px; background: var(--trace); }
 .viseur { position: absolute; z-index: 500; top: 50%; left: 50%; width: 32px; height: 32px; margin: -16px 0 0 -16px; border: 3px solid var(--sport-course); border-radius: 50%; outline: 2px solid var(--lisere); pointer-events: none; }
 .courbe .aire { fill: var(--graphique); fill-opacity: 0.12; }
@@ -158,3 +170,11 @@ input[type="range"] { padding: 0; border: 0; accent-color: var(--accent); backgr
 .rail.serre .fiche[aria-pressed="true"] { outline: 3px solid var(--accent); outline-offset: -1px; }
 .rail.serre .fiche > .discret { font-size: var(--texte-petit); }
 .repere-carte.numero { display: grid; place-items: center; width: 30px; height: 30px; margin: -15px 0 0 -15px; background: var(--accent); color: var(--sur-accent); font-weight: var(--gras); }
+
+/* Pêche : les poissons trouvés, et la catégorie en gros dans la fiche */
+.etiquette-poisson { padding: 6px var(--e3); border-radius: var(--arrondi); background: var(--surface-2); font-size: var(--texte-petit); font-weight: var(--gras); }
+.etiquette-poisson.voulu { background: var(--accent); color: var(--sur-accent); }
+.categorie-eau { display: flex; align-items: center; gap: var(--e1); margin-top: var(--e2); }
+.encadre.moment { gap: var(--e1); border-color: var(--bord); background: var(--surface-2); }
+.panneau .legende { padding: 0; list-style: none; }
+.panneau .legende li { display: inline-flex; align-items: center; }

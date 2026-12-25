@@ -9,7 +9,7 @@ import { progresTirs, parZone, compter, tirsDuJeu, moyennesMatchs, zoneTir, ZONE
 import { filtrer, trierRecentes } from '../logique/journal.js';
 import { jourLocal, ajouterJours } from '../logique/dates.js';
 import { nombre, duree } from '../logique/nombres.js';
-import { bandeau } from '../interface/bandeau.js';
+import { bandeau, raccourcis } from '../interface/bandeau.js';
 import { nouvelleSeance, formulaireFin } from './fin-seance.js';
 import { consignes, seancePrevue } from './consignes.js';
 import { carteGuide } from './guide.js';
@@ -54,6 +54,7 @@ export function ecranBasket({ rafraichir, aller }) {
     h('div', { class: 'deux-boutons' },
       h('a', { class: 'bouton secondaire', href: '#/activite/match' }, 'Ajouter un match'),
       h('a', { class: 'bouton secondaire', href: '#/stat/detente' }, 'Test de détente'))),
+    h('section', { class: 'carte serree' }, raccourcis([['chrono', 'basket', 'Coordination au ballon', 'Mains, regard et pieds, 5 minutes guidées', '#/coordination/basket'], ['chrono', 'rando', 'Coordination pour sauter', 'Rythme, équilibre, élan et réception', '#/coordination/detente']])),
     h('section', { class: 'carte' }, h('h2', {}, 'Mes terrains'),
       etat.terrains.length ? h('ul', { class: 'liste' }, etat.terrains.map((t) => { const n = basket.filter((a) => a.terrain === t.id).length;
         return h('li', {}, h('a', { class: 'ligne', href: `#/terrain/${encodeURIComponent(t.id)}` }, h('span', { class: 'pousse' }, h('span', { class: 'fort bloc' }, t.nom), h('span', { class: 'discret' }, n ? pluriel(n, 'séance') : 'Pas encore joué')), icone('droite'))); }))

@@ -23,7 +23,7 @@ const PlanGarde = L.TileLayer.extend({ createTile(coords, fini) {
 } });
 let garde = null; // le zoom le plus précis gardé pour le trajet suivi, ou null
 const toile = h('div', { class: 'toile' });
-let map = null, fond = null, sentiers = null, surTap = null, surGlisse = null, dernierCadre = null;
+let map = null, fond = null, sentiers = null, surTap = null, surGlisse = null, surBouge = null, dernierCadre = null;
 const groupes = new Map();
 
 function ouvrir() {
@@ -34,7 +34,7 @@ function ouvrir() {
   L.control.zoom({ position: 'bottomright', zoomInTitle: 'Zoomer', zoomOutTitle: 'Dézoomer' }).addTo(map);
   map.on('click', (e) => surTap?.([e.latlng.lat, e.latlng.wrap().lng]));
   map.on('dragstart', () => surGlisse?.());
-  map.on('moveend', () => { const c = map.getCenter().wrap(); noterVueCarte({ lat: +c.lat.toFixed(5), lon: +c.lng.toFixed(5), zoom: map.getZoom() }); });
+  map.on('moveend', () => { const c = map.getCenter().wrap(); noterVueCarte({ lat: +c.lat.toFixed(5), lon: +c.lng.toFixed(5), zoom: map.getZoom() }); surBouge?.(); });
   globalThis.ResizeObserver && new ResizeObserver(() => map.invalidateSize({ animate: false })).observe(toile);
   appliquer();
 }
@@ -43,7 +43,7 @@ function appliquer() {
   fond?.remove();
   fond = garde ? new PlanGarde(f.url, { attribution: f.credit, maxNativeZoom: navigator.onLine === false ? garde : f.zoomMax, maxZoom: 20 }).addTo(map).bringToBack() : L.tileLayer(f.url, { attribution: f.credit, maxNativeZoom: f.zoomMax, maxZoom: 20, subdomains: 'abc' }).addTo(map).bringToBack();
   sentiers?.remove();
-  sentiers = c.sentiers ? L.tileLayer(`https://tile.waymarkedtrails.org/${c.sentiers}/{z}/{x}/{y}.png`, { attribution: CREDIT_SENTIERS, maxNativeZoom: 18, maxZoom: 20 }).addTo(map) : null;
+  sentiers = c.sentiers && !pourPecher ? L.tileLayer(`https://tile.waymarkedtrails.org/${c.sentiers}/{z}/{x}/{y}.png`, { attribution: CREDIT_SENTIERS, maxNativeZoom: 18, maxZoom: 20 }).addTo(map) : null;
 }
 // Pendant une sortie : prend la carte gardée du trajet, s'il y en a une.
 export function prendreCarteGardee(zoom = null) { if (zoom === garde) return; garde = zoom && Math.min(zoom, ZOOMS.at(-1)); if (map) appliquer(); }
@@ -59,6 +59,9 @@ export function boutonFond() {
 
 // Les traits des catégories de pêche. Chaque département n'est demandé que si la carte le montre.
 let categories = null;
+// Sur la carte de pêche, pas de sentiers : leurs couleurs se confondraient avec celles des catégories.
+let pourPecher = false;
+function sansSentiers(oui) { if (oui !== pourPecher) { pourPecher = oui; appliquer(); } }
 // Le serveur de l'État refuse trop de demandes à la fois : de grandes images, et jusqu'à quatre essais.
 const reessayer = ({ tile }) => { const n = Number(tile.dataset.essai ?? 0) + 1; if (n < 5) { tile.dataset.essai = n; setTimeout(() => { tile.src = `${tile.src.replace(/&essai=\d$/, '')}&essai=${n}`; }, 300 + Math.random() * 900); } };
 function montrerCategories(oui) {
@@ -69,10 +72,11 @@ function montrerCategories(oui) {
 }
 
 // Renvoie la carte à placer dans l'écran, vidée des anciens dessins.
-export function plan({ classe = '', auTap = null, auGlisse = null, categories: avecCategories = false } = {}, ...dessus) {
+export function plan({ classe = '', auTap = null, auGlisse = null, auBouger = null, categories: avecCategories = false } = {}, ...dessus) {
   ouvrir();
-  surTap = auTap; surGlisse = auGlisse;
+  surTap = auTap; surGlisse = auGlisse; surBouge = auBouger;
   for (const g of groupes.values()) g.clearLayers();
+  sansSentiers(avecCategories);
   montrerCategories(avecCategories);
   setTimeout(() => map.invalidateSize({ animate: false }));
   return h('div', { class: `plan ${classe}`, role: 'region', 'aria-label': 'Carte' }, toile, dessus);
@@ -94,11 +98,19 @@ export function tracer(nom, segments, { classe = 'choisi', bord = true, auClic =
   return l;
 }
 export function repere(nom, point, { classe = '', texte = '', titre = '', photo = null, auClic = null } = {}) {
-  const icon = L.divIcon({ className: `repere-carte ${classe}`, html: photo ? h('img', { src: photo, alt: '' }) : String(texte).replace(/[<>&]/g, ''), iconSize: null });
+  const icon = L.divIcon({ className: `repere-carte ${classe}`, html: photo ? h('img', { src: photo, alt: '' }) : texte instanceof Element ? texte : String(texte).replace(/[<>&]/g, ''), iconSize: null });
   const m = L.marker([point[0], point[1]], { icon, title: titre, alt: titre, interactive: Boolean(auClic), keyboard: Boolean(auClic) }).addTo(groupe(nom));
   if (auClic) m.on('click', auClic);
   return m;
 }
+// Plusieurs endroits au même point : une bulle avec leur nombre, et autour la part de 1re et de 2e catégorie. La toucher rapproche la carte.
+export function bulle(nom, g) {
+  const rond = h('span', { class: 'bulle' }, h('span', {}, String(g.lieux.length)));
+  rond.style.setProperty('--un', `${g.un * 100}%`); rond.style.setProperty('--deux', `${(g.un + g.deux) * 100}%`); rond.style.setProperty('--eau', `${(g.un + g.deux + g.eau) * 100}%`);
+  const b = L.latLngBounds(g.lieux.map((l) => [l.lat, l.lon]));
+  return repere(nom, [g.lat, g.lon], { classe: 'grappe', texte: rond, titre: `${g.lieux.length} endroits, touche pour zoomer`, auClic: () => { const z = map.getBoundsZoom(b, false, L.point(60, 60)); map.setView(b.getCenter(), Math.min(18, Math.max(z, map.getZoom() + 1)), { animate: false }); } });
+}
+export const enPixels = ({ lat, lon }) => { const p = map.project([lat, lon]); return [p.x, p.y]; };
 export function maPosition(p) {
   const g = groupe('moi');
   g.clearLayers();

@@ -1,11 +1,12 @@
 // Les seuls échanges avec l'extérieur, toujours à ta demande : un trajet, une recherche, un sentier, la météo,
-// l'eau que tu touches sur la carte (et les poissons recensés autour) ou les terrains de basket d'une zone. Ton profil, ton journal et la liste de tes spots ne partent jamais.
+// l'eau que tu touches sur la carte ou les terrains de basket et les étangs de la zone affichée. Ton profil, ton journal et la liste de tes spots ne partent jamais.
 import { urlTrajet, urlBoucle, lireBrouter, sansCulDeSac, rayonDepart, rayonCorrige, assembler, sansDetour } from '../logique/trajets.js';
 import { depuisMercator, versMercator } from '../logique/geo.js';
-import { lireEau, lireCategorie, lirePoissons, lireSites } from '../logique/peche.js';
+import { lireEau, lireCategorie, lireSites } from '../logique/peche.js';
 import { lireCircuits, echantillon, poserAltitudes } from '../logique/circuits.js';
 import { lireMeteo } from '../logique/meteo-peche.js';
 import { regrouperTerrains } from '../logique/terrains.js';
+import { lireLieu, lirePlans } from '../logique/releves.js';
 import { DEPARTEMENTS, adresseCategorie } from '../config/peche.js';
 
 export class ErreurReseau extends Error {}
@@ -196,8 +197,21 @@ export async function sitesPeche([s, o], [n, e]) {
     where: `in_bbox(equip_coordonnees,${[Math.floor(s * 100), Math.floor(o * 100), Math.ceil(n * 100), Math.ceil(e * 100)].map((x) => x / 100).join(',')}) and (equip_type_name like 'pêche' or aps_name like 'eau douce' or aps_name like 'mouche')` });
   return lireSites((await demander(`https://equipements.sports.gouv.fr/api/explore/v2.1/catalog/datasets/data-es/records?${q}`, 15)).results ?? []);
 }
-// Les poissons trouvés par les services de l'État (OFB) dans les cours d'eau à moins de 10 km, depuis 10 ans. Position arrondie à 1 km.
-export async function poissonsIci([lat, lon]) {
-  const j = await demander(`https://hubeau.eaufrance.fr/api/v1/etat_piscicole/observations?latitude=${lat.toFixed(2)}&longitude=${lon.toFixed(2)}&distance=10&size=5000&fields=nom_commun_taxon,date_operation&date_operation_min=${new Date().getFullYear() - 10}-01-01&format=json`, 20);
-  return lirePoissons(j.data ?? []);
+// Les lacs et étangs qui ont un nom sur la carte de l'IGN. Le cadre est arrondi à 1 km.
+export const PLANS_MAX = 200;
+export async function plansEau([s, o], [n, e]) {
+  const boite = [Math.floor(s * 100), Math.floor(o * 100), Math.ceil(n * 100), Math.ceil(e * 100)].map((x) => x / 100).join(',');
+  const j = await demander(`https://data.geopf.fr/wfs/ows?SERVICE=WFS&VERSION=2.0.0&REQUEST=GetFeature&TYPENAMES=BDTOPO_V3:plan_d_eau&OUTPUTFORMAT=application/json&COUNT=${PLANS_MAX}&PROPERTYNAME=cleabs,nature,toponyme,geometrie&CQL_FILTER=${encodeURIComponent(`BBOX(geometrie,${boite}) AND toponyme IS NOT NULL`)}`, 20);
+  return lirePlans(j.features ?? []);
+}
+// Les relevés de poissons de toute la France sont dans l'appli (donnees/poissons.json) : chercher un poisson ne dit à personne où tu regardes.
+let releves = null;
+export function relevesFrance() {
+  releves ??= (async () => {
+    const r = await fetch(new URL('../../donnees/poissons.json', import.meta.url));
+    if (!r.ok) throw new ErreurReseau('Les relevés de poissons ne se chargent pas. Réessaie.');
+    const j = await r.json();
+    return { date: j.date, lieux: j.lieux.map(lireLieu) };
+  })().catch((e) => { releves = null; throw e; });
+  return releves;
 }
