@@ -39,7 +39,7 @@ const pecheValide = (p) => objet(p) && facultatif(p.spot, identifiant) && facult
 const trajetValide = (t) => objet(t) && identifiant(t.id) && texte(t.nom) && SPORTS.some((s) => s.id === t.sport) && positif(t.distance) && facultatif(t.denivele, positif) &&
   liste(t.points, pointValide) && t.points.length > 1 && facultatif(t.indications, (l) => liste(l, (x) => objet(x) && Number.isInteger(x.i) && x.i >= 0 && x.i < t.points.length && Number.isFinite(x.code)));
 const parmi = (liste) => (x) => liste.some(([id]) => id === x);
-const spotValide = (s) => objet(s) && identifiant(s.id) && texte(s.nom) && lieu(s) && facultatif(s.notes, texte) && facultatif(s.eau, parmi(EAUX)) && facultatif(s.acces, parmi(ACCES)) && facultatif(s.categorie, parmi(CATEGORIES));
+const spotValide = (s) => objet(s) && identifiant(s.id) && texte(s.nom) && lieu(s) && facultatif(s.notes, texte) && facultatif(s.eau, parmi(EAUX)) && facultatif(s.acces, parmi(ACCES)) && facultatif(s.categorie, parmi(CATEGORIES)) && facultatif(s.departement, identifiant) && facultatif(s.cours, texte);
 const terrainValide = (t) => objet(t) && identifiant(t.id) && texte(t.nom) && lieu(t) && facultatif(t.notes, texte) && facultatif(t.source, identifiant);
 const heure = (x) => /^([01]\d|2[0-3]):[0-5]\d$/.test(x);
 const seanceValide = (s) => objet(s) && identifiant(s.id) && jourValide(s.date) && facultatif(s.heure, heure) && texte(s.titre) && SPORTS.some((x) => x.id === s.sport) &&
@@ -58,7 +58,7 @@ const activiteValide = (a) => objet(a) && identifiant(a.id) && SPORTS.some((s) =
   facultatif(a.denivele, positif) && facultatif(a.notes, texte) &&
   facultatif(a.tirs, (l) => liste(l, tirValide)) && facultatif(a.match, matchValide) && facultatif(a.muscu, muscuValide) &&
   facultatif(a.trace, traceValide) && facultatif(a.peche, pecheValide) && facultatif(a.secondes, positif) && facultatif(a.vitesseMax, positif) && facultatif(a.titre, texte) && facultatif(a.prevue, identifiant) &&
-  facultatif(a.terrain, identifiant) && facultatif(a.avec, (l) => liste(l, texte) && l.length <= 50);
+  facultatif(a.terrain, identifiant) && facultatif(a.avec, (l) => liste(l, texte) && l.length <= 50) && facultatif(a.photos, (l) => liste(l, photoValide) && l.length <= 10);
 
 // On vérifie TOUT avant de toucher aux données : un fichier abîmé ne casse rien.
 export function lireSauvegarde(contenu) {

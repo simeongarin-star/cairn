@@ -7,11 +7,12 @@ import { courbe } from '../interface/courbe.js';
 import { dateCourte, resumeActivite, pluriel } from '../interface/textes.js';
 import { etat, modifierBrouillon, enregistrerProfil, nouvelId } from '../donnees/magasin.js';
 import { EXERCICES, REPOS } from '../config/exercices.js';
-import { exerciceParId, historiqueExercice, bilanExercice, meilleureSerie, valeurSerie, texteSerie, texteSeries, erreursSerie } from '../logique/muscu.js';
+import { exerciceParId, historiqueExercice, bilanExercice, meilleureSerie, valeurSerie, texteSerie, texteSeries, erreursSerie, prochaineSerie } from '../logique/muscu.js';
 import { trierRecentes } from '../logique/journal.js';
 import { lireNombre, nombre } from '../logique/nombres.js';
 import { dureeRepos, choisirDureeRepos } from '../plateforme/preferences.js';
 import { consigneExercice } from '../logique/programme.js';
+import { jourLocal } from '../logique/dates.js';
 import { bandeau } from '../interface/bandeau.js';
 import { nouvelleSeance, formulaireFin } from './fin-seance.js';
 import { consignes, seancePrevue } from './consignes.js';
@@ -129,7 +130,10 @@ function formulaireCreation(rafraichir) {
 function carteActive(e, i) {
   const b = etat.brouillons.muscu, exo = exercice(e.exo);
   const bilan = bilanExercice(exo, historiqueExercice(etat.activites, e.exo, b.original?.id));
-  const modele = e.series.at(-1) ?? bilan.derniere?.series[0]; // propose la dernière série faite
+  const jour = b.debut?.slice(0, 10) ?? jourLocal(), forme = etat.profil?.forme?.find((f) => f.jour === jour), seance = seancePrevue(b.prevue);
+  const doux = Boolean(seance?.allegee || forme && (forme.douleur > 0 || forme.fatigue === 2 || forme.sommeil === 2));
+  const propose = b.original ? null : prochaineSerie(exo, bilan.derniere, { consigne: consigneExercice(seance?.etapes, exo.nom), doux, jour });
+  const modele = e.series.at(-1) ?? propose?.serie ?? bilan.derniere?.series[0]; // la série déjà faite aujourd'hui passe avant la proposition
   const ecrire = (series) => {
     const exercices = etat.brouillons.muscu.exercices.map((x, n) => (n === i ? { ...x, series } : x));
     return modifierBrouillon('muscu', { exercices, dernier: Date.now() });
@@ -155,6 +159,7 @@ function carteActive(e, i) {
   return h('section', { class: 'carte' }, h('h2', {}, exo.nom),
     h('div', {},
       prevu(b, exo) && h('p', { class: 'fort' }, prevu(b, exo)),
+      propose && h('div', { class: 'encadre serre' }, h('p', { class: 'fort' }, `Aujourd’hui : ${texteSerie(exo, propose.serie)}`), h('p', { class: 'discret' }, `${propose.raison}${exo.type === 'charge' ? ' Garde 2 répétitions de réserve.' : ''}`)),
       h('p', { class: 'discret' }, bilan.derniere ? `Dernière fois (${dateCourte(bilan.derniere.date)}) : ${texteSeries(exo, bilan.derniere.series)}` : 'Première fois : commence léger et soigne le geste.'),
       bilan.record && h('p', { class: 'discret' }, `Record : ${texteSerie(exo, bilan.record.mieux.serie)}${exo.type === 'charge' ? ` (max estimé ${nombre(bilan.record.mieux.valeur, 1)} kg)` : ''}`)),
     e.series.length > 0 && h('ol', { class: 'liste series' }, e.series.map((s, n) => h('li', {},

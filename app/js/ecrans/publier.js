@@ -36,7 +36,7 @@ export function ecranPublier({ id, aller, rafraichir }) {
   if (!a) return null;
   if (projet?.id !== id) {
     projet = { id, titre: nomActivite(a).slice(0, 60), texte: '', trajet: false, trace: tracePublique(a.trace), ajoutees: [],
-      photos: (a.peche?.prises ?? []).filter((p) => p.photo).map((p) => ({ image: p.photo, nom: p.espece, choisie: false })) };
+      photos: [...(a.photos ?? []).map((image, i) => ({ image, nom: `Photo ${i + 1}`, choisie: false })), ...(a.peche?.prises ?? []).filter((p) => p.photo).map((p) => ({ image: p.photo, nom: p.espece, choisie: false }))] };
   }
   const p = projet, choisies = () => p.photos.filter((x) => x.choisie), stats = statsPubliques(a, etat.profil?.exercices);
   const fichier = h('input', { type: 'file', accept: 'image/*', multiple: true, id: 'photos', class: 'invisible', onchange: () => essayer(async () => {
@@ -85,7 +85,7 @@ export function ecranPublier({ id, aller, rafraichir }) {
       ? [segments('Trajet', [['non', 'Sans le trajet'], ['oui', 'Avec le trajet']], p.trajet ? 'oui' : 'non', (v) => { p.trajet = v === 'oui'; rafraichir(); }), zone,
         p.trajet && h('p', { class: 'discret' }, 'Voilà ce que tes amis verront. Le début et la fin sont coupés pour cacher ton adresse.')]
       : h('p', { class: 'discret' }, 'Ce trajet est trop court pour être montré sans dévoiler ton point de départ.')),
-    h('h3', {}, 'Les chiffres publiés'), chiffresPublies(stats), detailsPublies(stats),
+    h('h3', {}, 'Les chiffres publiés'), chiffresPublies(stats, 9, a.sport), detailsPublies(stats),
     h('p', { class: 'discret' }, 'Seuls tes amis voient tes publications. Tes notes et ton poids restent sur ton téléphone.'),
     envoyer);
   return { titre: 'Publier', retour: `#/activite/${encodeURIComponent(id)}`, contenu: formulaire };

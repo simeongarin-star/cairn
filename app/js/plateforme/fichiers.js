@@ -10,22 +10,26 @@ export async function exporterFichier(nom, texte, type = 'application/json') {
     if (reponse === 'erreur') throw new Error('Android n’a pas pu écrire le fichier.');
     return reponse === 'fait';
   }
-  const fichier = new File([texte], nom, { type });
+  return await donner(new File([texte], nom, { type })) !== 'annule';
+}
+// La feuille de partage du téléphone, sinon un téléchargement. Renvoie 'partage', 'annule' ou 'telechargee'.
+async function donner(fichier) {
   const tactile = matchMedia('(pointer: coarse)').matches;
   if (tactile && navigator.canShare?.({ files: [fichier] })) {
-    try { await navigator.share({ files: [fichier] }); return true; } catch (e) {
-      if (e.name === 'AbortError') return false;
+    try { await navigator.share({ files: [fichier] }); return 'partage'; } catch (e) {
+      if (e.name === 'AbortError') return 'annule';
       // Partage refusé par le téléphone : on passe au téléchargement classique.
     }
   }
   const url = URL.createObjectURL(fichier);
-  const lien = Object.assign(document.createElement('a'), { href: url, download: nom });
+  const lien = Object.assign(document.createElement('a'), { href: url, download: fichier.name });
   document.body.append(lien);
   lien.click();
   lien.remove();
   setTimeout(() => URL.revokeObjectURL(url), 10000);
-  return true;
+  return 'telechargee';
 }
+export const partagerImage = (nom, blob) => donner(new File([blob], nom, { type: blob.type }));
 
 export const copierTexte = (texte) => navigator.clipboard.writeText(texte);
 // Ouvre le menu de partage du téléphone. S'il n'y en a pas, copie le texte. Renvoie ce qui a été fait.

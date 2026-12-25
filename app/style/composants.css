@@ -16,7 +16,7 @@ button, a, label, select { touch-action: manipulation; }
 button { cursor: pointer; }
 a { color: inherit; text-decoration: none; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.invisible { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.invisible { position: absolute; width: 1px; height: 1px; overflow: hidden; opacity: 0; }
 .invisible:focus-visible + label { outline: 2px solid var(--accent); outline-offset: 2px; }
 .discret { color: var(--encre-2); font-size: var(--texte-petit); }
 .bloc { display: block; }
@@ -161,7 +161,7 @@ td:last-child { text-align: right; }
 button.ligne { border: 0; background: none; }
 #repos:not(:empty) { justify-self: center; width: calc(100% - var(--e3) * 2); max-width: 460px; margin-bottom: 32px; border-radius: var(--arrondi-carte); box-shadow: var(--ombre-barre); display: flex; align-items: center; justify-content: center; gap: var(--e2); padding: var(--e1) var(--e4); background: var(--accent); color: var(--sur-accent); font-weight: var(--gras); }
 #repos .temps { min-width: 4em; font-size: var(--texte-grand); font-variant-numeric: tabular-nums; text-align: center; }
-#repos button { min-height: calc(var(--touche) - var(--e2)); padding: 0 var(--e3); border: var(--trait) solid currentColor; border-radius: var(--arrondi); background: none; }
+#repos button { white-space: nowrap; min-height: calc(var(--touche) - var(--e2)); padding: 0 var(--e3); border: var(--trait) solid currentColor; border-radius: var(--arrondi); background: none; }
 body:has(#repos:not(:empty)) #ecran { padding-bottom: calc(var(--sous-barre) + var(--touche) + var(--e5) * 3); }
 .courbe { width: 100%; display: block; touch-action: pan-y; }
 .courbe .axe { stroke: var(--bord); stroke-width: 1; }
@@ -502,3 +502,29 @@ body:has(#onglets:not([hidden])) #messages:not(:empty) { padding-bottom: 32px; }
 .etat-peche .icone { width: 20px; height: 20px; }
 .etat-peche.ouvert .icone { color: var(--ton-rando); }
 .etat-peche.ferme .icone { color: var(--danger); }
+
+/* Emploi du temps, séries de tirs, chrono par morceaux, temps par kilomètre, photos et image à partager */
+.grille-notes { display: grid; grid-template-columns: repeat(6, 1fr); gap: var(--e1); }
+.grille-notes button { min-height: var(--touche); padding: 0; border: var(--trait) solid var(--bord-champ); border-radius: var(--arrondi); background: none; font: 700 var(--texte)/1 var(--police-titre); }
+.grille-notes button:active { background: var(--accent); color: var(--sur-accent); }
+.encadre.serre { gap: var(--e1); margin-bottom: var(--e2); }
+.morceau { display: flex; align-items: center; gap: var(--e3); padding: var(--e3) var(--e4); border-radius: var(--arrondi); background: var(--surface-2); }
+.morceau.vite { background: var(--accent); color: var(--sur-accent); }
+.morceau.vite :is(.discret, .lien) { color: inherit; }
+.grand-chrono { font: 800 var(--texte-grand)/1 var(--police-titre); font-variant-numeric: tabular-nums; }
+.boutons-ronds { display: flex; }
+.par-km { display: grid; gap: var(--e2); }
+.par-km .barres.zones li { grid-template-columns: 4.5em 1fr 3.5em; }
+.barre.douce { opacity: 0.45; }
+.photo-grande { display: block; width: 100%; border-radius: var(--arrondi); }
+.mini-photo { flex: none; width: 52px; height: 52px; border-radius: var(--arrondi); object-fit: cover; }
+.story { display: block; width: min(100%, 300px); aspect-ratio: 9 / 16; margin-inline: auto; border-radius: var(--arrondi-carte); background: var(--surface-2); box-shadow: var(--ombre-carte); }
+.verrou { position: fixed; z-index: 1000; inset: 0; display: grid; align-content: space-between; justify-items: center; padding: calc(var(--e5) * 2 + env(safe-area-inset-top)) var(--e5) calc(var(--e5) * 2 + env(safe-area-inset-bottom)); background: var(--poche); color: var(--sur-poche); touch-action: none; user-select: none; -webkit-user-select: none; overscroll-behavior: none; }
+.verrou-chiffres { display: grid; gap: var(--e5); margin: 0; text-align: center; }
+.verrou-chiffres dt { font-size: var(--texte); opacity: 0.75; }
+.verrou-chiffres dd { margin: 0; font: 800 3.25rem/1.05 var(--police-titre); font-variant-numeric: tabular-nums; }
+.verrou-bas { display: grid; justify-items: center; gap: var(--e3); }
+.verrou-aide { margin: 0; opacity: 0.75; }
+.verrou-bouton { display: grid; place-items: center; width: 88px; height: 88px; padding: 0; border: 3px solid var(--poche-bord); border-radius: 50%; background: var(--poche-bouton); color: var(--sur-poche); touch-action: none; -webkit-touch-callout: none; }
+.verrou-bouton .icone { width: 32px; height: 32px; }
+.verrou-bouton.tenu { border-color: var(--sur-poche); background: var(--poche-tenu); transition: background 1500ms linear, border-color 1500ms linear; }

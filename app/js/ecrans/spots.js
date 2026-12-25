@@ -70,12 +70,14 @@ export function ecranSpotModifier({ id, aller }) {
   const zone = carte.plan({}, h('span', { class: 'viseur', 'aria-hidden': 'true' }), h('div', { class: 'carte-boutons bas' }, carte.boutonFond(), boutonPosition()));
   if (s.lat !== undefined) carte.centrer([s.lat, s.lon], Math.max(15, carte.zoomActuel()));
   const nom = h('input', { type: 'text', maxlength: 60, autocomplete: 'off', value: s.nom });
+  let trouve = {}; // le département et le nom de l'eau : ils servent à vérifier la taille des poissons
   const eau = choix([['', 'Je ne sais pas'], ...EAUX], s.eau), acces = choix([['', 'Je ne sais pas'], ...ACCES], s.acces), categorie = choix([['', 'Je ne sais pas'], ...CATEGORIES], s.categorie);
   const reconnaitre = h('button', { type: 'button', class: 'bouton secondaire', onclick: () => occuper(reconnaitre, async () => {
     try {
       const r = await eauIci(carte.centre());
       if (!r) { message('Pas d’eau connue ici. Mets le cercle pile sur l’eau.'); return; }
       eau.value = r.eau;
+      trouve = { departement: r.departement ?? undefined, cours: r.nom ?? undefined };
       if (r.categorie) categorie.value = r.categorie;
       if (!nom.value.trim() && r.nom) nom.value = r.nom;
       message(`${r.nom ?? nomDe(EAUX, r.eau)}${r.categorie ? `, ${nomDe(CATEGORIES, r.categorie)}` : ' : catégorie pas publiée ici'}.`);
@@ -87,7 +89,7 @@ export function ecranSpotModifier({ id, aller }) {
     if (montrerErreurs(formulaire, nomFinal ? {} : { 'spot-nom': 'Donne un nom à ce spot.' })) return;
     const [lat, lon] = carte.centre().map((x) => Math.round(x * 1e5) / 1e5), { eau: _e, acces: _a, categorie: _c, ...reste } = s;
     await essayer(async () => {
-      await enregistrerSpot({ ...reste, id: idFinal, nom: nomFinal, notes: v['spot-notes'].trim(), lat, lon, ...(v['spot-eau'] && { eau: v['spot-eau'] }), ...(v['spot-acces'] && { acces: v['spot-acces'] }), ...(v['spot-categorie'] && v['spot-eau'] !== 'mer' && { categorie: v['spot-categorie'] }) });
+      await enregistrerSpot({ ...reste, ...trouve, id: idFinal, nom: nomFinal, notes: v['spot-notes'].trim(), lat, lon, ...(v['spot-eau'] && { eau: v['spot-eau'] }), ...(v['spot-acces'] && { acces: v['spot-acces'] }), ...(v['spot-categorie'] && v['spot-eau'] !== 'mer' && { categorie: v['spot-categorie'] }) });
       propose = null;
       aller(adresseSpot(idFinal)); message('Spot enregistré sur ton téléphone.');
     });

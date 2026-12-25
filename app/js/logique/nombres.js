@@ -6,6 +6,13 @@ export function lireNombre(texte) {
 }
 export const nombre = (n, decimales = 0) =>
   n.toLocaleString('fr-FR', { minimumFractionDigits: 0, maximumFractionDigits: decimales });
+// En course on parle en minutes par kilomètre, ailleurs en km/h.
+export function allure(kmh) {
+  if (!(kmh >= 2)) return '–'; // plus de 30 min au kilomètre : à l'arrêt
+  const s = Math.round(3600 / kmh);
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}\u00a0/km`;
+}
+export const vitesse = (kmh, sport) => (sport === 'course' ? allure(kmh) : `${nombre(kmh, 1)}\u00a0km/h`);
 export function duree(minutes) {
   const total = Math.round(minutes);
   const h = Math.floor(total / 60), m = total % 60;

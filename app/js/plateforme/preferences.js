@@ -29,6 +29,11 @@ export const choisirObjectif = (n) => ecrire('objectif', String(n));
 // La demande de position à l'arrivée : 'oui', 'non' (refusée au téléphone), ou la date du dernier « Plus tard ».
 export const reponsePosition = () => lire('position');
 export const noterPosition = (x) => ecrire('position', x);
+// Le département dont on vérifie les tailles de poissons, choisi à la dernière sortie pêche.
+export const reglesPeche = () => lire('reglesPeche') ?? '';
+export const choisirReglesPeche = (d) => ecrire('reglesPeche', d);
+export const rappelCalendrier = () => lire('rappelCalendrier') ?? '30';
+export const choisirRappelCalendrier = (x) => ecrire('rappelCalendrier', x);
 export const voixActive = () => lire('voix') !== 'non';
 export const activerVoix = (oui) => ecrire('voix', oui ? 'oui' : 'non');
 export const ancienneBaseReprise = () => lire('ancienneBase') === 'reprise';

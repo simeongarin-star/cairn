@@ -9,6 +9,15 @@ export const LIMITES = {
   gene: 3,           // une gêne notée 3 fois en 7 jours : il faut la montrer
   gardes: 60,        // réponses gardées
 };
+// Ce qui fatigue vraiment les jambes : le coach n'enchaîne pas dessus. Repères prudents, à ajuster ici.
+export const JAMBES = {
+  seriesMuscu: 5,                                   // séries d'exercices du groupe « Jambes » dans la séance
+  sorties: {                                        // à partir de cette durée (min), cette distance (km) ou cette montée (m)
+    course: { duree: 60, distance: 10, denivele: 400 }, velo: { duree: 120, distance: 50, denivele: 800 },
+    rando: { duree: 180, distance: 15, denivele: 600 }, marche: { duree: 180, distance: 15, denivele: 600 },
+  },
+  genres: ['force', 'dunk', 'complet', 'rythme', 'longue'], // séances du programme qui les font beaucoup travailler
+};
 export const BIEN_SAUTER = [
   'Atterris sans bruit, genoux au-dessus des pieds, jamais vers l’intérieur.',
   'Chaque saut à fond, puis une vraie pause. Enchaîner fatigue sans faire sauter plus haut.',

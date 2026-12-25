@@ -4,17 +4,20 @@ import { icone } from '../interface/icones.js';
 import { essayer } from '../interface/message.js';
 import { etat } from '../donnees/magasin.js';
 import { SPORTS, sportParId } from '../config/sports.js';
+import { jeton } from '../interface/seance.js';
 import { nouvelleSeance } from './fin-seance.js';
 import { preparerSortie } from './gps.js';
 
 // Séances commencées et pas encore enregistrées : [adresse, nom, sport].
 const EN_COURS = { gps: ['#/gps', 'Ta sortie GPS'], shoot: ['#/shoot', 'Ta séance de shoot', 'basket'], muscu: ['#/seance', 'Ta séance de muscu', 'muscu'], peche: ['#/peche/sortie', 'Ta sortie pêche', 'peche'], guidee: ['#/guidee', 'Ta séance guidée'] };
-export function enCours() {
-  const cle = Object.keys(EN_COURS).find((x) => etat.brouillons[x]);
-  if (!cle) return null;
-  const [href, nom, sport] = EN_COURS[cle];
-  return { href, nom, sport: sportParId(sport ?? etat.brouillons[cle].sport).id };
+// La sortie GPS qui tourne d'abord, puis la dernière touchée.
+export function toutesEnCours() {
+  const moment = (b) => (b.id === 'gps' && b.repriseLe ? Infinity : b.dernier ?? b.repriseLe ?? b.depart ?? 0);
+  return Object.keys(EN_COURS).filter((x) => etat.brouillons[x]).sort((x, y) => (moment(etat.brouillons[y]) > moment(etat.brouillons[x]) ? 1 : -1))
+    .map((cle) => { const [href, nom, sport] = EN_COURS[cle]; return { href, nom, sport: sportParId(sport ?? etat.brouillons[cle].sport).id }; });
 }
+export const enCours = () => toutesEnCours()[0] ?? null;
+export const carteReprise = (x) => h('a', { class: 'carte avis identite', href: x.href }, jeton(x.sport), h('span', { class: 'pousse' }, h('span', { class: 'fort bloc' }, x.nom), h('span', { class: 'discret' }, 'Pas encore enregistrée')), h('span', { class: 'fort' }, 'Reprendre'));
 const DIRECT = { basket: ['shoot', '#/shoot', { tirs: [], position: null }], muscu: ['muscu', '#/seance', { exercices: [], actif: -1 }], peche: ['peche', '#/peche/sortie', { prises: [] }] };
 export const lancer = (sport, aller) => essayer(async () => {
   if (DIRECT[sport]) {

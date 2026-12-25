@@ -28,5 +28,5 @@ const allegee = (trace) => { const pas = Math.max(1, Math.floor(trace.flat().len
 export function carteSeance(a) {
   const trace = a.trace?.length ? allegee(a.trace) : [], valeurs = troisChiffres(a), seule = valeurs.length === 1; // un seul chiffre tient à côté du nom
   return h('a', { class: 'carte carte-seance', 'data-sport': sportParId(a.sport).id, href: `#/activite/${encodeURIComponent(a.id)}` },
-    enTete(a, 'h3', seule && h('span', { class: 'valeur' }, valeurs[0][1])), !seule && h('dl', { class: 'chiffres' }, valeurs.map(([n, v]) => chiffre(n, v))), trace.length > 0 && dessinTrace(trace, a.sport));
+    enTete(a, 'h3', a.photos?.length ? h('img', { class: 'mini-photo', src: a.photos[0], alt: '' }) : seule && h('span', { class: 'valeur' }, valeurs[0][1])), (!seule || a.photos?.length > 0) && h('dl', { class: 'chiffres' }, valeurs.map(([n, v]) => chiffre(n, v))), trace.length > 0 && dessinTrace(trace, a.sport));
 }

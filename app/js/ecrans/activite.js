@@ -15,10 +15,12 @@ import { rouvrir } from './fin-seance.js';
 import { noterBilan, carteBilan } from './bilan-seance.js';
 import { resumeSeance } from './sports.js';
 import { cartePeche } from './peche.js';
+import { boutonStory } from './story.js';
+import { cartePhotos } from './photos.js';
 import { boutonPublier } from './publier.js';
 import { champsBasket, detailsBasket } from './terrains.js';
 
-export function ecranActivite({ id, aller }) {
+export function ecranActivite({ id, aller, rafraichir }) {
   const nouvelle = id.startsWith('nouvelle') || id === 'match';
   const a = nouvelle ? { sport: sportParId(id.split('-')[1] ?? 'basket').id, debut: dateHeureLocale(), ...(id === 'match' && { match: {} }) } : etat.activites.find((x) => x.id === id);
   if (!a) return null;
@@ -78,7 +80,7 @@ export function ecranActivite({ id, aller }) {
 
   const titre = a.match && nouvelle ? 'Nouveau match' : nouvelle ? 'Noter une séance' : 'Séance';
   const fini = !nouvelle && carteBilan(a, aller); // juste après avoir enregistré : le résultat d'abord, la fiche plus tard
-  if (fini) return { titre: 'C’est enregistré', retour, sport: a.sport, contenu: [fini, boutonPublier(a), a.trace && resumeSeance(a)] };
+  if (fini) return { titre: 'C’est enregistré', retour, sport: a.sport, contenu: [fini, boutonPublier(a), boutonStory(a), cartePhotos(a, rafraichir), a.trace && resumeSeance(a)] };
   return { titre, retour, sport: a.sport, contenu: [
     !nouvelle && resumeSeance(a),
     a.peche && cartePeche(a, aller),
@@ -88,6 +90,6 @@ export function ecranActivite({ id, aller }) {
       h('ul', { class: 'liste' }, a.muscu.exercices.map((e) => { const exo = exerciceParId(e.exo, etat.profil?.exercices);
         return h('li', { class: 'ligne' }, h('span', { class: 'pousse' }, h('span', { class: 'fort' }, exo.nom), h('span', { class: 'discret bloc' }, texteSeries(exo, e.series)))); })),
       h('button', { type: 'button', class: 'bouton secondaire', onclick: () => essayer(() => rouvrir('muscu', a, { exercices: a.muscu.exercices, actif: -1 }, aller, '#/seance')) }, 'Modifier les séries')),
-    !nouvelle && boutonPublier(a),
+    !nouvelle && [cartePhotos(a, rafraichir), boutonPublier(a), boutonStory(a)],
     nouvelle ? formulaire : h('details', { class: 'carte consignes' }, h('summary', {}, 'Modifier ou supprimer'), formulaire)] };
 }

@@ -12,7 +12,7 @@ import { ecranProfilModifier } from './ecrans/profil-modifier.js';
 import { ecranStat } from './ecrans/stat.js';
 import { ecranTest } from './ecrans/tests-filmes.js';
 import { ecranAujourdhui } from './ecrans/aujourdhui.js';
-import { enCours } from './ecrans/lancer.js';
+import { toutesEnCours } from './ecrans/lancer.js';
 import { ecranJournal } from './ecrans/journal.js';
 import { ecranActivite } from './ecrans/activite.js';
 import { ecranBasket, ecranShoot } from './ecrans/basket.js';
@@ -32,7 +32,8 @@ import { ecranMeteoPeche } from './ecrans/peche-meteo.js';
 import { ecranCarnet, ecranPrise } from './ecrans/carnet.js';
 import { ecranTerrains, ecranTerrain, ecranTerrainModifier } from './ecrans/terrains.js';
 import { ecranGuidee } from './ecrans/consignes.js';
-import { ecranPlanning, ecranProgramme, ecranEmploi, ecranSeancePrevue } from './ecrans/planning.js';
+import { ecranStory } from './ecrans/story.js';
+import { ecranPlanning, ecranProgramme, ecranEmploi, ecranCalendrier, ecranSeancePrevue } from './ecrans/planning.js';
 import { ecranCoach } from './ecrans/coach.js';
 import { ecranLancer, ecranWidgets, suivreWidgets } from './ecrans/widgets.js';
 import { retrouver } from './donnees/enregistreur.js';
@@ -74,6 +75,7 @@ const ROUTES = [
   [/^#\/coach$/, ecranCoach, 'journal'],
   [/^#\/planning\/programme$/, ecranProgramme, 'journal'],
   [/^#\/planning\/emploi$/, ecranEmploi, 'journal'],
+  [/^#\/planning\/calendrier$/, ecranCalendrier, 'journal'],
   [/^#\/prevue\/([^/]+)$/, ecranSeancePrevue, 'journal'],
   [/^#\/guidee$/, ecranGuidee, 'journal'],
   [/^#\/reglages$/, ecranReglages, 'profil'],
@@ -86,6 +88,7 @@ const ROUTES = [
   [/^#\/compte(?:\/([a-z]+))?$/, ecranCompte, 'accueil'],
   [/^#\/ami\/([^/]+)$/, ecranAmi, 'accueil'],
   [/^#\/publier\/([^/]+)$/, ecranPublier, 'accueil'],
+  [/^#\/story\/([^/]+)$/, ecranStory, 'journal'],
 ];
 // Les écrans d'un sport prennent sa couleur.
 const COULEURS = [[/^#\/(basket|shoot|terrain)/, 'basket'], [/^#\/(muscu|seance|exercice)/, 'muscu'], [/^#\/(peche|spot|prise)/, 'peche']];
@@ -145,9 +148,9 @@ function animer(ancien) {
 let retourPrevu = null;
 let ongletActif = null;
 function dessinerOnglets() {
-  const reprise = etat.profil && enCours();
+  const ouvertes = etat.profil ? toutesEnCours() : [], reprise = ouvertes[0];
   document.getElementById('onglets').replaceChildren(...ONGLETS.map(([id, nom, dessin]) => (id === 'sports'
-    ? h('a', { class: 'demarrer', href: reprise ? reprise.href : '#/sports', 'aria-current': id === ongletActif ? 'page' : null }, h('span', { class: 'galet' }, icone(dessin)), reprise ? 'Reprendre' : nom)
+    ? h('a', { class: 'demarrer', href: ouvertes.length === 1 ? reprise.href : '#/sports', 'aria-current': id === ongletActif ? 'page' : null }, h('span', { class: 'galet' }, icone(dessin)), reprise ? 'Reprendre' : nom)
     : h('a', { href: `#/${id}`, 'aria-current': id === ongletActif ? 'page' : null }, icone(dessin),
       id === 'accueil' && amisPossibles() && demandesRecues() > 0 && h('span', { class: 'point', role: 'img', 'aria-label': 'Nouvelle demande d’ami' }), nom))));
 }

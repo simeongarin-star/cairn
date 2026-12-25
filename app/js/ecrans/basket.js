@@ -1,5 +1,5 @@
 import { h } from '../interface/dom.js';
-import { choix } from '../interface/champs.js';
+import { choix, segments } from '../interface/champs.js';
 import { icone } from '../interface/icones.js';
 import { essayer, message } from '../interface/message.js';
 import { terrain, legendeTirs } from '../interface/terrain.js';
@@ -14,7 +14,7 @@ import { nouvelleSeance, formulaireFin } from './fin-seance.js';
 import { consignes } from './consignes.js';
 import { champsBasket, detailsBasket, carteHabitudes } from './terrains.js';
 
-const vue = { jours: '30' };
+const vue = { jours: '30', serie: 10, ouverte: false };
 const pct = (c) => (c.tentes ? `${nombre(c.pct)} %` : '–');
 
 export const tableauZones = (tirs) => h('ul', { class: 'barres zones' }, parZone(tirs).map((z) => h('li', {},
@@ -61,7 +61,7 @@ export function ecranBasket({ rafraichir, aller }) {
   ] };
 }
 
-export function ecranShoot({ aller }) {
+export function ecranShoot({ aller, rafraichir }) {
   const b = etat.brouillons.shoot;
   if (!b) return null;
   const noter = (ok) => essayer(() => {
@@ -69,6 +69,14 @@ export function ecranShoot({ aller }) {
     return modifierBrouillon('shoot', { tirs: [...actuel.tirs, { ...actuel.position, ok }], dernier: Date.now() });
   });
   const placer = (position) => essayer(() => modifierBrouillon('shoot', { position }));
+  const noterSerie = (marques, tentes) => essayer(async () => {
+    const actuel = etat.brouillons.shoot, lot = Array.from({ length: tentes }, (_, i) => ({ ...actuel.position, ok: i < marques }));
+    await modifierBrouillon('shoot', { tirs: [...actuel.tirs, ...lot], lots: [...(actuel.lots ?? []), [actuel.tirs.length, tentes]], dernier: Date.now() });
+    message(`${marques} sur ${tentes} noté.`);
+  });
+  // Une série notée d'un coup s'annule d'un coup.
+  const lots = b.lots ?? [], lot = lots.at(-1), enLot = lot && lot[0] + lot[1] === b.tirs.length ? lot[1] : 1;
+  const annuler = () => modifierBrouillon('shoot', { tirs: b.tirs.slice(0, -enLot), lots: enLot > 1 ? lots.slice(0, -1) : lots });
   const nomZone = b.position && ZONES.find((z) => z.id === zoneTir(b.position)).nom;
   const total = compter(b.tirs);
 
@@ -82,7 +90,11 @@ export function ecranShoot({ aller }) {
         h('button', { type: 'button', id: 'tir-ok', class: 'bouton haut', disabled: !b.position, onclick: () => noter(true) }, 'Marqué')),
       h('div', { class: 'deux-boutons' },
         h('button', { type: 'button', id: 'tir-lf', class: 'bouton secondaire', 'aria-pressed': String(Boolean(b.position?.lf)), onclick: () => placer({ lf: true }) }, 'Lancer franc'),
-        h('button', { type: 'button', id: 'tir-annuler', class: 'bouton secondaire', disabled: !b.tirs.length, onclick: () => essayer(() => modifierBrouillon('shoot', { tirs: etat.brouillons.shoot.tirs.slice(0, -1) })) }, 'Annuler le dernier'))),
+        h('button', { type: 'button', id: 'tir-annuler', class: 'bouton secondaire', disabled: !b.tirs.length, onclick: () => essayer(annuler) }, enLot > 1 ? `Annuler les ${enLot}` : 'Annuler le dernier')),
+      b.position && h('details', { class: 'encadre consignes', open: vue.ouverte, ontoggle: (e) => { vue.ouverte = e.target.open; } }, h('summary', {}, 'Noter une série d’un coup'),
+        segments('Tirs tentés', [5, 10, 15, 20].map((n) => [n, String(n)]), vue.serie, (n) => { vue.serie = n; vue.ouverte = true; rafraichir(); }),
+        h('p', { class: 'discret', id: 'serie-aide' }, `Sur ${vue.serie} tirs, combien de marqués ?`),
+        h('div', { class: 'grille-notes', role: 'group', 'aria-labelledby': 'serie-aide' }, Array.from({ length: vue.serie + 1 }, (_, n) => h('button', { type: 'button', id: `serie-${n}`, 'aria-label': `${n} sur ${vue.serie}`, onclick: () => noterSerie(n, vue.serie) }, String(n)))))),
     h('section', { class: 'carte' },
       h('p', {}, h('span', { class: 'fort' }, `${total.marques} sur ${total.tentes}`), h('span', { class: 'discret' }, total.tentes ? ` · ${pct(total)}` : '')),
       legendeTirs(), tableauZones(b.tirs)),
