@@ -3,7 +3,7 @@ import '../../vendor/leaflet/leaflet.js';
 import { h } from './dom.js';
 import { icone } from './icones.js';
 import { FONDS, CREDIT_SENTIERS } from '../config/cartes.js';
-import { DEPARTEMENTS, adresseCategorie, CREDIT_CATEGORIES } from '../config/peche.js';
+import { DEPARTEMENTS, adresseCategorie, styleCategorie, CREDIT_CATEGORIES } from '../config/peche.js';
 import { vueCarte, noterVueCarte, choixCarte, noterChoixCarte } from '../plateforme/preferences.js';
 
 const L = globalThis.L;
@@ -41,10 +41,13 @@ export function boutonFond() {
 
 // Les traits des catégories de pêche. Chaque département n'est demandé que si la carte le montre.
 let categories = null;
+// Le serveur de l'État refuse trop de demandes à la fois : de grandes images, et jusqu'à quatre essais.
+const reessayer = ({ tile }) => { const n = Number(tile.dataset.essai ?? 0) + 1; if (n < 5) { tile.dataset.essai = n; setTimeout(() => { tile.src = `${tile.src.replace(/&essai=\d$/, '')}&essai=${n}`; }, 300 + Math.random() * 900); } };
 function montrerCategories(oui) {
   if (oui === Boolean(categories)) return; // déjà bon : on ne recharge pas les images
   categories?.remove();
-  categories = oui ? L.layerGroup(DEPARTEMENTS.flatMap((d) => d.couches.map((c) => L.tileLayer.wms(adresseCategorie(c), { layers: c[2], format: 'image/png', transparent: true, version: '1.3.0', minZoom: 9, maxZoom: 20, bounds: [[d.boite[0], d.boite[1]], [d.boite[2], d.boite[3]]], attribution: CREDIT_CATEGORIES })))).addTo(map) : null;
+  const css = getComputedStyle(document.documentElement), couleurs = ['course', 'basket'].map((x) => css.getPropertyValue(`--sport-${x}`).trim()); // 1re, 2e
+  categories = oui ? L.layerGroup(DEPARTEMENTS.flatMap((d) => d.couches.map((c) => L.tileLayer.wms(adresseCategorie(c), { layers: c[2], SLD_BODY: styleCategorie(c, couleurs), format: 'image/png', transparent: true, version: '1.3.0', minZoom: 9, maxZoom: 20, bounds: [[d.boite[0], d.boite[1]], [d.boite[2], d.boite[3]]], attribution: CREDIT_CATEGORIES, tileSize: 512 }).on('tileerror', reessayer)))).addTo(map) : null;
 }
 
 // Renvoie la carte à placer dans l'écran, vidée des anciens dessins.

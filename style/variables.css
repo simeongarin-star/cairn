@@ -50,6 +50,7 @@
   --creux: rgb(0 0 0 / 0.16); /* bas des bandeaux colorés */
   --voile: rgb(255 255 255 / 0.2);
   --choisi: #ffffff; /* le bouton choisi parmi plusieurs */
+  --fond-boite: rgb(9 17 27 / 0.55); /* assombrit l'écran derrière une question */
   --verre: rgb(255 255 255 / 0.82); /* la barre laisse deviner ce qui passe dessous */
 
   /* Thème clair */

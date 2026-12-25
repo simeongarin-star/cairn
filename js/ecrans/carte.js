@@ -6,11 +6,12 @@ import { icone } from '../interface/icones.js';
 import { essayer, message } from '../interface/message.js';
 import { altitude } from '../interface/altitude.js';
 import { pluriel, nomActivite, dateCourte } from '../interface/textes.js';
+import { recherche } from '../interface/recherche.js';
 import * as carte from '../interface/carte.js';
 import { etat, enregistrerTrajet, supprimerTrajet, nouvelId } from '../donnees/magasin.js';
 import { FONDS, SENTIERS, SPORTS_TRAJET, PROFILS } from '../config/cartes.js';
 import { sportParId } from '../config/sports.js';
-import { itineraire, boucle, chercherLieu, sentiersIci, sentier, circuitsIgn, avecAltitudes } from '../plateforme/reseau.js';
+import { itineraire, boucle, sentiersIci, sentier, circuitsIgn, avecAltitudes } from '../plateforme/reseau.js';
 import { positionActuelle } from '../plateforme/position.js';
 import { exporterFichier, tropGros } from '../plateforme/fichiers.js';
 import { choixCarte } from '../plateforme/preferences.js';
@@ -54,7 +55,7 @@ export function ecranCarte({ id: panneau = 'accueil', rafraichir }) {
     rafraichir();
   } : null;
   const chezSoi = panneau === 'accueil';
-  const zone = carte.plan({ auTap: placer }, h('div', { class: 'carte-haut' }, recherche(rafraichir), chezSoi && h('nav', { class: 'puces-ligne glisse', 'aria-label': 'Sur la carte' },
+  const zone = carte.plan({ auTap: placer }, h('div', { class: 'carte-haut' }, recherche((r) => { vue.lieu = r; carte.centrer(r.point, 15); aller('#/carte'); rafraichir(); }, vue.lieu?.nom), chezSoi && h('nav', { class: 'puces-ligne glisse', 'aria-label': 'Sur la carte' },
     [['rando', 'Circuits', 'circuits'], ['boucle', 'Créer un trajet', 'trajet'], ['coeur', 'Mes trajets', 'favoris'], ['suivi', 'Mes sorties', 'sorties']].map(([dessin, texte, ou]) => h('a', { class: 'puce', href: `#/carte/${ou}` }, icone(dessin), texte)))),
     h('div', { class: `carte-boutons${chezSoi ? ' sous-puces' : ''}` },
       h('a', { class: 'rond', href: panneau === 'fonds' ? '#/carte' : '#/carte/fonds', 'aria-label': 'Changer de carte' }, icone('calques')),
@@ -67,24 +68,6 @@ export function ecranCarte({ id: panneau = 'accueil', rafraichir }) {
   if (vue.lieu) carte.repere('lieu', vue.lieu.point, { classe: 'arrivee', titre: vue.lieu.nom });
   const plus = [vue.occupe && h('p', { class: 'attente', role: 'status' }, vue.occupe), contenu].flat(Infinity).filter(Boolean);
   return { titre: 'Carte', plein: true, sansOnglets: !chezSoi, contenu: [zone, plus.length > 0 && poserPanneau('Options de la carte', plus)] };
-}
-
-function recherche(rafraichir) {
-  const liste = h('ul', { class: 'resultats', id: 'resultats' });
-  let minuterie;
-  const choisir = (r) => { vue.lieu = r; liste.replaceChildren(); carte.centrer(r.point, 15); aller('#/carte'); rafraichir(); };
-  const chercher = async () => {
-    const texte = champ.value.trim();
-    if (texte.length < 3) { liste.replaceChildren(); return; }
-    try {
-      const r = await chercherLieu(texte);
-      if (champ.value.trim() !== texte) return;
-      liste.replaceChildren(...(r.length ? r.map((x) => h('li', {}, h('button', { type: 'button', onclick: () => choisir(x) }, h('span', {}, x.nom), x.detail && h('span', { class: 'discret bloc' }, x.detail)))) : [h('li', { class: 'discret' }, 'Aucun lieu trouvé en France.')]));
-    } catch (e) { message(e.message); }
-  };
-  const champ = h('input', { type: 'search', id: 'recherche', placeholder: 'Chercher un lieu', 'aria-label': 'Chercher un lieu', autocomplete: 'off', enterkeyhint: 'search', value: vue.lieu?.nom ?? '',
-    oninput: () => { clearTimeout(minuterie); minuterie = setTimeout(chercher, 450); } });
-  return h('form', { class: 'recherche', role: 'search', onsubmit: (e) => { e.preventDefault(); clearTimeout(minuterie); chercher(); } }, champ, liste);
 }
 
 function accueil({ rafraichir }) {

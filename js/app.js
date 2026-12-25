@@ -25,7 +25,9 @@ import { ecranSports, ecranSport } from './ecrans/sports.js';
 import { ecranCarte } from './ecrans/carte.js';
 import { ecranGps, fermerGps } from './ecrans/gps.js';
 import { ecranPeche, ecranSortiePeche } from './ecrans/peche.js';
-import { ecranSpot, ecranSpotModifier, ecranRegles, ecranCartePeche } from './ecrans/spots.js';
+import { ecranSpot, ecranSpotModifier, ecranRegles } from './ecrans/spots.js';
+import { ecranCartePeche } from './ecrans/peche-carte.js';
+import { proposerPosition } from './ecrans/position.js';
 import { ecranMeteoPeche } from './ecrans/peche-meteo.js';
 import { ecranCarnet, ecranPrise } from './ecrans/carnet.js';
 import { ecranTerrains, ecranTerrain, ecranTerrainModifier } from './ecrans/terrains.js';
@@ -171,9 +173,10 @@ async function demarrer() {
   }
   abonner(rafraichir);
   abonnerAmis(() => { if (/^#\/(amis|ami\/|compte|publication\/|profil$|accueil$|activite\/)/.test(location.hash) && !document.activeElement?.matches('input, textarea')) rafraichir(); else dessinerOnglets(); });
-  addEventListener('hashchange', () => { const retour = retourPrevu; afficher(); animer(retour); scrollTo(0, 0); document.querySelector('h1')?.focus({ preventScroll: true }); });
+  addEventListener('hashchange', () => { const retour = retourPrevu; afficher(); animer(retour); scrollTo(0, 0); document.querySelector('h1')?.focus({ preventScroll: true }); proposerPosition(); });
   if (await retrouver()) location.replace('#/gps'); // une sortie GPS était en cours
   afficher();
+  proposerPosition();
   reprendreRepos();
   chercherServeur().then(() => { const a = ANNONCES[prendreAnnonce()]; if (a) message(a); });
   addEventListener('pageshow', (e) => { if (e.persisted) chercherServeur(); }); // bouton Précédent : pas de vieille page connectée

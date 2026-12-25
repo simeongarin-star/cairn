@@ -2,7 +2,7 @@
 // l'eau que tu touches sur la carte (et les poissons recensés autour) ou les terrains de basket d'une zone. Ton profil, ton journal et la liste de tes spots ne partent jamais.
 import { urlTrajet, urlBoucle, lireBrouter, sansCulDeSac, rayonDepart, rayonCorrige } from '../logique/trajets.js';
 import { depuisMercator, versMercator } from '../logique/geo.js';
-import { lireEau, lireCategorie, lirePoissons } from '../logique/peche.js';
+import { lireEau, lireCategorie, lirePoissons, lireSites } from '../logique/peche.js';
 import { lireCircuits, echantillon, poserAltitudes } from '../logique/circuits.js';
 import { lireMeteo } from '../logique/meteo-peche.js';
 import { regrouperTerrains } from '../logique/terrains.js';
@@ -29,7 +29,7 @@ async function demander(url, secondes = 25, enTexte = false) {
   let json = texte;
   if (!enTexte) try { json = JSON.parse(texte); } catch { throw new ErreurReseau('Aucun chemin trouvé ici. Rapproche le départ d’une route ou d’un sentier.'); }
   if (memoire.size > 60) memoire.delete(memoire.keys().next().value);
-  memoire.set(url, json);
+  if (json) memoire.set(url, json); // une réponse vide n'est pas une réponse
   return json;
 }
 // BRouter est offert par des bénévoles : une seule demande à la fois, avec une pause.
@@ -134,6 +134,19 @@ export async function meteoPeche([lat, lon]) {
 
 // L'eau à l'endroit touché : son nom vient de l'IGN, sa catégorie des services de l'État quand ils la publient.
 const ign = async (couche, champs, [lat, lon], metres) => (await demander(`https://data.geopf.fr/wfs/ows?SERVICE=WFS&VERSION=2.0.0&REQUEST=GetFeature&TYPENAMES=BDTOPO_V3:${couche}&OUTPUTFORMAT=application/json&COUNT=8&PROPERTYNAME=${champs}&CQL_FILTER=${encodeURIComponent(`DWITHIN(geometrie,POINT(${lat} ${lon}),${metres},meters)`)}`, 12)).features.map((f) => f.properties);
+// Une réponse sur six de ce service arrive vide, après 5 secondes : on redemande sans attendre, la première bonne réponse gagne.
+async function insister(url) {
+  let fini = false;
+  try {
+    return await Promise.any([0, 1200, 3000, 5500].map(async (ms, i) => {
+      if (ms) await attendre(ms);
+      if (fini) throw new Error('déjà répondu');
+      const texte = await demander(i ? `${url}&essai=${i}` : url, 9, true);
+      if (!texte.trim()) throw new Error('réponse vide');
+      return texte;
+    }));
+  } finally { fini = true; }
+}
 export async function eauIci([lat, lon], autour = 80) {
   const p = [+lat.toFixed(4), +lon.toFixed(4)];
   let eau = null;
@@ -143,18 +156,25 @@ export async function eauIci([lat, lon], autour = 80) {
     if (eau) break;
   }
   if (!eau) return null;
+  const commune = communeIci(p);
   const dep = DEPARTEMENTS.filter((d) => p[0] >= d.boite[0] && p[0] <= d.boite[2] && p[1] >= d.boite[1] && p[1] <= d.boite[3]);
   const [x, y] = versMercator(p), m = 800, boite = [x - m, y - m, x + m, y + m].map(Math.round).join(',');
   const lues = await Promise.all(dep.flatMap((d) => d.couches.map(async (c) => {
     const url = `${adresseCategorie(c)}&SERVICE=WMS&VERSION=1.3.0&REQUEST=GetFeatureInfo&LAYERS=${c[2]}&QUERY_LAYERS=${c[2]}&STYLES=&CRS=EPSG:3857&FORMAT=image/png&INFO_FORMAT=text/plain&FEATURE_COUNT=5&WIDTH=101&HEIGHT=101&I=50&J=50&BBOX=${boite}`;
     try {
-      const texte = await demander(url, 8, true) || await demander(`${url}&essai=2`, 8, true); // ce service répond parfois vide
-      const categorie = lireCategorie(texte);
+      const categorie = lireCategorie(await insister(url));
       return categorie && { categorie, source: d };
-    } catch { return null; }
+    } catch { return 'muet'; }
   })));
-  const trouvee = lues.find(Boolean);
-  return { ...eau, categorie: trouvee?.categorie ?? null, source: trouvee?.source ?? null };
+  const trouvee = lues.find((x) => x?.categorie);
+  return { ...eau, categorie: trouvee?.categorie ?? null, source: trouvee?.source ?? null, muet: !trouvee && lues.includes('muet'), ...await commune };
+}
+// La commune et le département, pour trouver le bon règlement.
+export async function communeIci([lat, lon]) {
+  try {
+    const [f] = (await demander(`https://data.geopf.fr/wfs/ows?SERVICE=WFS&VERSION=2.0.0&REQUEST=GetFeature&TYPENAMES=BDTOPO_V3:commune&OUTPUTFORMAT=application/json&COUNT=1&PROPERTYNAME=nom_officiel,code_insee_du_departement&CQL_FILTER=${encodeURIComponent(`INTERSECTS(geometrie,POINT(${lat} ${lon}))`)}`, 10)).features;
+    return { commune: f?.properties.nom_officiel ?? null, departement: f?.properties.code_insee_du_departement ?? null };
+  } catch { return { commune: null, departement: null }; } // le reste de la fiche s'affiche quand même
 }
 
 // Terrains de basket de la zone affichée (recensement du ministère des Sports, Licence Ouverte 2.0).
@@ -162,6 +182,12 @@ export async function terrainsAutour([s, o], [n, e]) {
   const q = new URLSearchParams({ limit: '100', select: 'inst_nom,equip_nom,equip_coordonnees,equip_nature,equip_sol,equip_eclair,equip_acc_libre,new_name',
     where: `in_bbox(equip_coordonnees,${[Math.floor(s * 100), Math.floor(o * 100), Math.ceil(n * 100), Math.ceil(e * 100)].map((x) => x / 100).join(',')}) and equip_type_name like 'basket'` });
   return regrouperTerrains((await demander(`https://equipements.sports.gouv.fr/api/explore/v2.1/catalog/datasets/data-es/records?${q}`, 15)).results ?? []);
+}
+// Étangs, lacs et rives où l'on pêche (même recensement).
+export async function sitesPeche([s, o], [n, e]) {
+  const q = new URLSearchParams({ limit: '100', select: 'inst_nom,equip_nom,equip_coordonnees,equip_acc_libre,new_name,aps_name',
+    where: `in_bbox(equip_coordonnees,${[Math.floor(s * 100), Math.floor(o * 100), Math.ceil(n * 100), Math.ceil(e * 100)].map((x) => x / 100).join(',')}) and (equip_type_name like 'pêche' or aps_name like 'eau douce' or aps_name like 'mouche')` });
+  return lireSites((await demander(`https://equipements.sports.gouv.fr/api/explore/v2.1/catalog/datasets/data-es/records?${q}`, 15)).results ?? []);
 }
 // Les poissons trouvés par les services de l'État (OFB) dans les cours d'eau à moins de 10 km, depuis 10 ans. Position arrondie à 1 km.
 export async function poissonsIci([lat, lon]) {

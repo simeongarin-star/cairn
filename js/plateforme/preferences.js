@@ -26,6 +26,9 @@ export const partageDepuisIci = () => lire('partage');
 export const noterPartageIci = (id) => ecrire('partage', id ?? '');
 export const objectifSemaine = () => Number(lire('objectif')) || 3;
 export const choisirObjectif = (n) => ecrire('objectif', String(n));
+// La demande de position à l'arrivée : 'oui', 'non' (refusée au téléphone), ou la date du dernier « Plus tard ».
+export const reponsePosition = () => lire('position');
+export const noterPosition = (x) => ecrire('position', x);
 export const voixActive = () => lire('voix') !== 'non';
 export const activerVoix = (oui) => ecrire('voix', oui ? 'oui' : 'non');
 export const ancienneBaseReprise = () => lire('ancienneBase') === 'reprise';
