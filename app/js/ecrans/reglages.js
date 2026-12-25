@@ -6,6 +6,7 @@ import { dateCourte } from '../interface/textes.js';
 import { etat, importer } from '../donnees/magasin.js';
 import { creerSauvegarde, lireSauvegarde } from '../logique/sauvegarde.js';
 import { fermer, ouvrir, lireCoffre, coffrePossible, LONGUEUR_MIN } from '../logique/coffre.js';
+import { tropFacile } from '../logique/solidite.js';
 import { jourLocal } from '../logique/dates.js';
 import { commencerVisite } from './accueil.js';
 import { demanderPosition } from './position.js';
@@ -51,6 +52,7 @@ export function ecranReglages({ rafraichir }) {
     e.preventDefault();
     const v = Object.fromEntries(new FormData(export_)), ferme = proteger === 'oui', erreurs = {};
     if (ferme && [...v['mot-neuf']].length < LONGUEUR_MIN) erreurs['mot-neuf'] = `Au moins ${LONGUEUR_MIN} caractères.`;
+    else if (ferme && tropFacile(v['mot-neuf'])) erreurs['mot-neuf'] = 'Trop facile à deviner. Essaie 3 ou 4 mots au hasard.';
     else if (ferme && v['mot-neuf'] !== v['mot-encore']) erreurs['mot-encore'] = 'Les deux ne sont pas pareils.';
     if (ferme && montrerErreurs(export_, erreurs)) return;
     occuper(export_.querySelector('#exporter'), async () => {

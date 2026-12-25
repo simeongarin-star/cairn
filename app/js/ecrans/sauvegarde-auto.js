@@ -9,6 +9,7 @@ import { auto, autoPossible, autoActive, activer, recuperer, sauver, toutArreter
 import { comptePartage, adresseConnexion } from '../plateforme/serveur.js';
 import { sauvegardeAuto } from '../plateforme/preferences.js';
 import { LONGUEUR_AUTO } from '../logique/coffre.js';
+import { tropFacile } from '../logique/solidite.js';
 import { jourLocal } from '../logique/dates.js';
 import { nombre } from '../logique/nombres.js';
 import { etat } from '../donnees/magasin.js';
@@ -59,7 +60,7 @@ function contenu(rafraichir) {
   if (!etat.profil) return h('p', {}, 'Aucune sauvegarde sur ce compte. Crée ton profil, puis reviens ici pour l’activer.');
   return [h('p', {}, 'Tes données sont fermées à clé sur ce téléphone, puis envoyées. Le serveur garde les 3 derniers jours et ne peut rien lire.'),
     formulaire([secret('Choisis un mot de passe', 'auto-neuf', true, `Au moins ${LONGUEUR_AUTO} caractères : 3 ou 4 mots au hasard. Pas celui d’un autre site.`), secret('Encore une fois', 'auto-encore', true)], 'Activer',
-      (v) => { const m = v['auto-neuf']; return [...m].length < LONGUEUR_AUTO ? { 'auto-neuf': `Au moins ${LONGUEUR_AUTO} caractères.` } : new Set(m.toLowerCase()).size < 6 ? { 'auto-neuf': 'Trop facile à deviner.' } : m !== v['auto-encore'] ? { 'auto-encore': 'Les deux ne sont pas pareils.' } : {}; },
+      (v) => { const m = v['auto-neuf']; return [...m].length < LONGUEUR_AUTO ? { 'auto-neuf': `Au moins ${LONGUEUR_AUTO} caractères.` } : tropFacile(m, reseau.moi?.pseudo) ? { 'auto-neuf': 'Trop facile à deviner. Essaie 3 ou 4 mots au hasard.' } : m !== v['auto-encore'] ? { 'auto-encore': 'Les deux ne sont pas pareils.' } : {}; },
       async (v) => { await activer(v['auto-neuf']); document.activeElement?.blur(); rafraichir(); message('Sauvegarde activée. Note bien ton mot de passe.'); }),
     h('p', { class: 'avertissement' }, 'Note-le sur papier ou dans ton gestionnaire de mots de passe : si tu l’oublies, personne ne peut le retrouver.')];
 }

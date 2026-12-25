@@ -2,7 +2,7 @@
 
 Cairn est un seul programme Node. Il sert l'appli et les comptes à la même adresse. Les données tiennent dans un fichier SQLite.
 
-Statut : testé sur Windows avec Node 24.15. **L'image Docker et le Raspberry Pi n'ont pas encore été testés.** Relis le code avant de l'exposer : `serveur/` fait environ 1 100 lignes.
+Statut : testé sur Windows avec Node 24.15, et sous Alpine Linux avec Node 26.15.1 et 384 Mo de mémoire. **L'image Docker et le Raspberry Pi n'ont pas encore été testés.** Relis le code avant de l'exposer : `serveur/` fait environ 1 100 lignes.
 
 Deux façons de se connecter, au choix :
 
@@ -85,7 +85,7 @@ Avec nginx : `client_max_body_size 7m;` (6 Mo pour une sauvegarde fermée), `pro
 
 ```sh
 docker compose exec cairn node serveur/gerer.mjs comptes
-docker compose exec cairn node serveur/gerer.mjs bloquer PSEUDO        # dehors tout de suite, sans rien effacer
+docker compose exec cairn node serveur/gerer.mjs bloquer PSEUDO        # dehors tout de suite et plus rien de lui n’est montré, sans rien effacer
 docker compose exec cairn node serveur/gerer.mjs debloquer PSEUDO
 docker compose exec cairn node serveur/gerer.mjs code-secours PSEUDO   # mode mot de passe seulement
 docker compose exec cairn node serveur/gerer.mjs supprimer-compte PSEUDO

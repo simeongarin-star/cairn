@@ -79,6 +79,24 @@ Mise à jour de l'APK, essayée sur un faux téléphone Android 16 : empreinte f
 
 À savoir : une sauvegarde est aussi solide que son mot de passe. Celui qui a la base peut essayer des mots de passe chez lui, à 600 000 calculs par essai. C'est pour ça que l'appli demande 12 caractères au moins.
 
+## Sixième passage, le 25 décembre 2026 : tout le projet, avec les ajouts du jour
+
+Bilan : 0 critique, 0 haute, 2 moyennes, 1 basse. Toutes corrigées et retestées (`tests/abus.test.js`, qui échoue sur l'ancien code).
+
+| Gravité | Problème | Prouvé par | Correction |
+| --- | --- | --- | --- |
+| Moyenne | Un compte invité pouvait faire tomber le serveur : 84 demandes de sauvegarde jamais lues remplissaient les 384 Mo du conteneur. | attaque sous Linux : serveur tué en 3 s | 100 Mo de réponses en route au plus, 40 par compte. Coupure après une minute sans rien lire, ou 5 minutes en tout. Même attaque après : debout, 276 Mo au plus fort. |
+| Moyenne | La sauvegarde automatique acceptait « 123456789012 » ou « motdepasse12 ». Celui qui volerait la base l'ouvrirait vite. | essai | Même règle que pour les comptes (`app/js/logique/solidite.js`). Vaut aussi pour les fichiers de sauvegarde. |
+| Basse | Quelqu'un bloqué par `gerer.mjs bloquer` ne pouvait plus entrer, mais ses amis voyaient encore ses publications, photos et propositions. | attaque | Plus rien de lui n'est montré pendant le blocage. Tout revient si on le débloque. |
+
+Attaqué sans succès : 163 essais d'accès (toutes les nouvelles routes, 6 méthodes, sans compte et avec le compte d'un inconnu ou d'un ami), 19 chemins déguisés, demandes venues d'un autre site, faux coffres et propositions piégées, JSON de 2 millions de niveaux, 20 envois en même temps, script caché dans un lieu, réponses qui en diraient trop.
+
+Relu : tout le serveur, la sauvegarde, le SOS, les mises à jour, le code Android. Bibliothèques : 0 faille connue (`npm audit`). Aucun secret trouvé dans l'historique Git avec une recherche par motifs.
+
+Limites acceptées :
+- Les mises à jour sont automatiques : une version piégée mise en ligne arriverait vite chez tout le monde. L'APK reste protégée par sa clé de signature, l'appli web dépend du compte GitHub et du serveur.
+- Un compte invité peut encore occuper les places d'envoi ou de lecture un court moment. Les autres voient « le serveur est occupé ».
+
 ## Attaqué sans succès
 
 Accès sans compte ou au compte d'un autre, demande d'ami non acceptée, personne bloquée, injection SQL, code caché dans les titres, textes et pseudos, action lancée depuis un autre site, fichiers hors de l'appli, photos piégées (3 000 variantes), JSON piégé de 4 Mo, envois de 500 Mo, connexions très lentes, 60 connexions en même temps, 20 j'aime en même temps, requêtes HTTP ambiguës.
@@ -87,7 +105,7 @@ Accès sans compte ou au compte d'un autre, demande d'ami non acceptée, personn
 
 - Les outils de scan automatiques (gitleaks, trivy, ZAP) : pas installés sur ce PC.
 - Le vrai service de comptes, et la connexion dans Safari ou dans l'appli installée sur un iPhone.
-- L'image Docker, le Raspberry Pi, le proxy ou le tunnel réel, un iPhone ou un Android réel (seulement des simulations).
+- L'image Docker elle-même et le Raspberry Pi (le serveur a tourné sous Alpine Linux x86, Node 26.15.1, avec 384 Mo et un compte sans droits, mais pas dans Docker), le proxy ou le tunnel réel, un iPhone ou un Android réel (seulement des simulations).
 - La mise à jour de l'APK sur un vrai téléphone, et sur Android 8 à 15.
 - Une attaque massive depuis des milliers d'adresses : c'est le rôle du tunnel ou du proxy.
 

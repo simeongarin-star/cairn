@@ -1,6 +1,7 @@
 // Mots de passe et codes secrets. Tout vient de node:crypto : aucune formule maison.
 import { argon2, randomBytes, randomInt, createHash, timingSafeEqual } from 'node:crypto';
 import { promisify } from 'node:util';
+import { tropFacile } from '../app/js/logique/solidite.js';
 
 const hacher = promisify(argon2);
 const REGLAGE = { memory: 32768, passes: 3, parallelism: 1, tagLength: 32 }; // au-dessus du minimum conseillé par l'OWASP
@@ -39,19 +40,7 @@ const LETTRES = 'ABCDEFGHJKMNPQRSTVWXYZ23456789'; // sans I, L, O, U, 0 et 1, qu
 export const codeAuHasard = (longueur) => Array.from({ length: longueur }, () => LETTRES[randomInt(LETTRES.length)]).join('');
 export const nettoyerCode = (x) => String(x).toUpperCase().replace(/[^A-Z0-9]/g, '');
 
-// Mots et suites de touches que tout le monde essaie en premier. Ils ne comptent pas dans la solidité d'un mot de passe.
-const FACILES = ('motdepasse password azertyuiop qwertyuiop azerty qwerty qsdfghjklm asdfghjkl wxcvbn zxcvbnm abcdefghijklmnopqrstuvwxyz abcdef iloveyou jetaime bonjour soleil football basketball michaeljordan lebronjames '
-  + 'princesse doudou loulou chouchou marseille paris saintgermain olympique pokemon minecraft fortnite administrateur admin cairn').split(' ').sort((a, b) => b.length - a.length);
 export const LONGUEUR_MIN = 15; // règle du NIST (SP 800-63B-4) quand le mot de passe est la seule protection
-const seRepete = (t) => [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].some((k) => k * 2 <= t.length && t === t.slice(0, k).repeat(Math.ceil(t.length / k)).slice(0, t.length));
-function tropFacile(mdp, pseudo) {
-  const simple = mdp.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase();
-  let reste = simple.replace(/[^\p{L}]/gu, '');
-  const lettres = reste;
-  for (const mot of [pseudo?.normalize('NFKD').replace(/[^\p{L}]/gu, '').toLowerCase(), ...FACILES]) if (mot?.length > 2) reste = reste.replaceAll(mot, '');
-  const varie = reste === lettres && new Set(simple).size >= 9 && !/0123|1234|9876/.test(simple); // tiré au hasard, avec surtout des chiffres
-  return seRepete(simple) || new Set(simple).size < 5 || (new Set(reste).size < 4 && !varie);
-}
 
 export async function defautMotDePasse(mdp, pseudo, { verifierFuites = false } = {}) {
   const n = [...mdp].length;

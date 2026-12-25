@@ -16,6 +16,8 @@ const APP = new URL('../app/', import.meta.url);
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.png': 'image/png', '.woff2': 'font/woff2', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json', '.txt': 'text/plain; charset=utf-8', '.json': 'application/json; charset=utf-8', '.apk': 'application/vnd.android.package-archive' };
 const COOKIE = '__Host-cairn';
 const CORPS = 20000, CORPS_PUBLICATION = 4200000, CORPS_SAUVEGARDE = 6000000, ENVOIS_EN_MEME_TEMPS = 6, ENVOIS_PAR_COMPTE = 2;
+// Réponses gardées en mémoire tant que le visiteur ne les a pas lues : en tout, et par compte. Le conteneur a 384 Mo.
+const EN_ROUTE = 100e6, EN_ROUTE_PAR_COMPTE = 40e6;
 const MIN = 60, HEURE = 3600, JOUR = 86400;
 
 // « iPhone · Safari » : un nom simple choisi dans cette liste, jamais le texte envoyé par le navigateur.
@@ -42,7 +44,7 @@ function lireAppli(comptes) {
 }
 
 // « oidc » : la connexion partagée (oidc.mjs). Avec elle, les routes à mot de passe n'existent plus.
-export function creerApplication({ oidc = null, signalSecret = '', creationAuto = false, contact = '', proxys = [], donnees, origine, invitation = '', enteteIp = '', comptesMax = 100, placeMax = 5e9, verifierFuites = false, maintenant = () => Date.now(), journal = (x) => console.log(JSON.stringify(x)) }) {
+export function creerApplication({ oidc = null, signalSecret = '', creationAuto = false, contact = '', proxys = [], donnees, origine, invitation = '', enteteIp = '', comptesMax = 100, placeMax = 5e9, verifierFuites = false, dureeMax = 5 * MIN * 1000, maintenant = () => Date.now(), journal = (x) => console.log(JSON.stringify(x)) }) {
   const adresse = new URL(origine);
   if (adresse.origin !== origine || (adresse.protocol !== 'https:' && !['localhost', '127.0.0.1'].includes(adresse.hostname))) throw new Error('CAIRN_ORIGINE doit être une adresse https complète, sans / à la fin.');
   if (invitation && nettoyerCode(invitation).length < 8) throw new Error('CAIRN_INVITATION doit faire au moins 8 lettres ou chiffres.');
@@ -51,6 +53,14 @@ export function creerApplication({ oidc = null, signalSecret = '', creationAuto 
   const base = ouvrirBase(donnees, maintenant, duree), limites = new Limites(maintenant), limitesComptes = new Limites(maintenant), { fichiers, csp } = lireAppli(oidc ? 'partage' : 'oui');
   let envois = 0;
   const envoisDe = new Map();
+  let enRoute = 0;
+  const enRouteDe = new Map();
+  const reserver = (res, qui, n) => {
+    const siens = enRouteDe.get(qui) ?? 0;
+    if (enRoute + n > EN_ROUTE || siens + n > EN_ROUTE_PAR_COMPTE) throw new Refus(503, 'Le serveur est occupé. Réessaie dans un instant.');
+    enRoute += n; enRouteDe.set(qui, siens + n);
+    res.once('close', () => { enRoute -= n; const reste = enRouteDe.get(qui) - n; if (reste) enRouteDe.set(qui, reste); else enRouteDe.delete(qui); }); // lue en entier, ou coupée
+  };
 
   const COMMUNS = {
     'Content-Security-Policy': csp, 'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'DENY', 'Referrer-Policy': 'strict-origin-when-cross-origin',
@@ -326,6 +336,7 @@ export function creerApplication({ oidc = null, signalSecret = '', creationAuto 
     const brut = Buffer.isBuffer(r);
     if (brut && req.headers['if-none-match'] === c.entetes.ETag) { res.writeHead(304, { ...API, ...enPlus(c) }).end(); return; } // l'accès vient d'être revérifié
     const contenu = brut ? r : Buffer.from(JSON.stringify(r));
+    if (contenu.length > 100000) reserver(res, c.moi?.id, contenu.length);
     res.writeHead(200, { ...API, 'Content-Type': 'application/json; charset=utf-8', ...enPlus(c), 'Content-Length': contenu.length }).end(contenu);
   }
   async function servirFichier(req, res, url) {
@@ -345,6 +356,8 @@ export function creerApplication({ oidc = null, signalSecret = '', creationAuto 
     res.writeHead(200, { ...e, 'Content-Length': contenu.length, ...(compresse && { 'Content-Encoding': 'gzip' }) }).end(req.method === 'HEAD' ? undefined : contenu);
   }
   const serveur = createServer({ maxHeaderSize: 8192, headersTimeout: 10000, requestTimeout: 60000, keepAliveTimeout: 5000, connectionsCheckingInterval: 5000 }, async (req, res) => {
+    const fin = setTimeout(() => res.destroy(), dureeMax).unref(); // une réponse lue goutte à goutte ne garde pas sa place
+    res.once('close', () => clearTimeout(fin));
     try {
       if (req.url === '/sante' && req.method === 'GET') { res.writeHead(200, { 'Content-Type': 'text/plain', 'Cache-Control': 'no-store' }).end('ok'); return; } // pour Docker : ne dit rien de l'appli
       const machine = (req.socket.remoteAddress ?? '').replace(/^::ffff:/, ''); // la vraie machine, pas un en-tête
@@ -365,6 +378,7 @@ export function creerApplication({ oidc = null, signalSecret = '', creationAuto 
     }
   });
   serveur.maxConnections = 300;
+  serveur.setTimeout(Math.min(60000, dureeMax)); // plus rien ne passe depuis une minute : on coupe
   serveur.on('clientError', (e, s) => { if (s.writable) s.end('HTTP/1.1 400 Bad Request\r\nConnection: close\r\n\r\n'); else s.destroy(); });
   return { serveur, base, limites, limitesComptes };
 }

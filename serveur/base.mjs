@@ -59,7 +59,8 @@ export function ouvrirBase(chemin, maintenant = () => Date.now(), duree = SESSIO
   const un = (sql, ...x) => q(sql).get(...x) ?? null, tous = (sql, ...x) => q(sql).all(...x), faire = (sql, ...x) => q(sql).run(...x).changes;
   const ensemble = (action) => { db.exec('BEGIN IMMEDIATE'); try { const r = action(); db.exec('COMMIT'); return r; } catch (e) { db.exec('ROLLBACK'); throw e; } };
   const paire = (x, y) => (x < y ? [x, y] : [y, x]);
-  const AMI = `(SELECT CASE WHEN a = :moi THEN b ELSE a END FROM amities WHERE accepte = 1 AND (a = :moi OR b = :moi))`;
+  // Un compte bloqué par la personne qui héberge n'est plus l'ami de personne, le temps du blocage : rien de lui n'est montré.
+  const AMI = `(SELECT id FROM comptes WHERE bloque = 0 AND id IN (SELECT CASE WHEN a = :moi THEN b ELSE a END FROM amities WHERE accepte = 1 AND (a = :moi OR b = :moi)))`;
 
   const pleine = (placeMax) => (un('PRAGMA page_count').page_count - un('PRAGMA freelist_count').freelist_count) * un('PRAGMA page_size').page_size > placeMax;
   const derniere = (moi) => un('SELECT id, cree_le FROM sauvegardes WHERE compte = ? ORDER BY cree_le DESC, rowid DESC LIMIT 1', moi);
@@ -128,9 +129,9 @@ export function ouvrirBase(chemin, maintenant = () => Date.now(), duree = SESSIO
     appareils: (moi, jeton) => { const t = maintenant(); return tous('SELECT appareil, vu_le AS vu, jeton = ? AS actuel FROM sessions WHERE compte = ? AND vu_le >= ? AND cree_le >= ? ORDER BY actuel DESC, vu_le DESC', jeton, moi, t - duree.inactif, t - duree.total).map((s) => ({ ...s, actuel: s.actuel === 1 })); },
     fermerAutres: (moi, jeton) => faire('DELETE FROM sessions WHERE compte = ? AND jeton <> ?', moi, jeton),
     // Amis
-    sontAmis: (x, y) => un('SELECT 1 FROM amities WHERE a = ? AND b = ? AND accepte = 1', ...paire(x, y)) !== null,
+    sontAmis: (moi, lui) => un(`SELECT 1 WHERE :lui IN ${AMI}`, { moi, lui }) !== null,
     demanderAmi: (moi, code) => ensemble(() => {
-      const lui = un('SELECT id FROM comptes WHERE code_ami = ?', code)?.id;
+      const lui = un('SELECT id FROM comptes WHERE code_ami = ? AND bloque = 0', code)?.id;
       if (!lui) return 'inconnu';
       if (lui === moi) return 'moi';
       if (un('SELECT 1 FROM blocages WHERE (compte = ? AND bloque = ?) OR (compte = ? AND bloque = ?)', moi, lui, lui, moi)) return 'inconnu'; // ne dit pas qu'on est bloqué
@@ -161,7 +162,7 @@ export function ouvrirBase(chemin, maintenant = () => Date.now(), duree = SESSIO
     debloquer: (moi, lui) => faire('DELETE FROM blocages WHERE compte = ? AND bloque = ?', moi, lui),
     listeAmis: (moi) => ({
       amis: tous(`SELECT id, pseudo, fiche FROM comptes WHERE id IN ${AMI} ORDER BY pseudo_cle`, { moi }),
-      recues: tous('SELECT c.id, c.pseudo FROM amities l JOIN comptes c ON c.id = l.demandeur WHERE l.accepte = 0 AND l.demandeur <> :moi AND (l.a = :moi OR l.b = :moi) ORDER BY l.cree_le DESC', { moi }),
+      recues: tous('SELECT c.id, c.pseudo FROM amities l JOIN comptes c ON c.id = l.demandeur WHERE l.accepte = 0 AND c.bloque = 0 AND l.demandeur <> :moi AND (l.a = :moi OR l.b = :moi) ORDER BY l.cree_le DESC', { moi }),
       envoyees: tous('SELECT c.id, c.pseudo FROM amities l JOIN comptes c ON c.id = CASE WHEN l.a = :moi THEN l.b ELSE l.a END WHERE l.accepte = 0 AND l.demandeur = :moi ORDER BY l.cree_le DESC', { moi }),
       bloques: tous('SELECT c.id, c.pseudo FROM blocages x JOIN comptes c ON c.id = x.bloque WHERE x.compte = :moi ORDER BY c.pseudo_cle', { moi }),
     }),
@@ -188,8 +189,8 @@ export function ouvrirBase(chemin, maintenant = () => Date.now(), duree = SESSIO
       const lignes = tous(`SELECT p.*, c.pseudo FROM publications p JOIN comptes c ON c.id = p.compte WHERE (p.compte = :moi OR p.compte IN ${AMI})
         AND p.cree_le < :avant AND (:auteur IS NULL OR p.compte = :auteur) AND (:id IS NULL OR p.id = :id) ORDER BY p.cree_le DESC, p.id LIMIT :limite`, { moi, avant, auteur, id, limite });
       return lignes.map((p) => {
-        const likes = tous(`SELECT c.id, c.pseudo, (c.id = :moi OR :auteur = :moi OR c.id IN ${AMI}) AS connu FROM jaimes j JOIN comptes c ON c.id = j.compte WHERE j.publication = :id ORDER BY j.cree_le`, { moi, auteur: p.compte, id: p.id });
-        const dites = tous(`SELECT r.mot, c.id, c.pseudo, (c.id = :moi OR :auteur = :moi OR c.id IN ${AMI}) AS connu FROM reponses r JOIN comptes c ON c.id = r.compte WHERE r.publication = :id ORDER BY r.cree_le, r.rowid`, { moi, auteur: p.compte, id: p.id });
+        const likes = tous(`SELECT c.id, c.pseudo, (c.id = :moi OR :auteur = :moi OR c.id IN ${AMI}) AS connu FROM jaimes j JOIN comptes c ON c.id = j.compte WHERE j.publication = :id AND c.bloque = 0 ORDER BY j.cree_le`, { moi, auteur: p.compte, id: p.id });
+        const dites = tous(`SELECT r.mot, c.id, c.pseudo, (c.id = :moi OR :auteur = :moi OR c.id IN ${AMI}) AS connu FROM reponses r JOIN comptes c ON c.id = r.compte WHERE r.publication = :id AND c.bloque = 0 ORDER BY r.cree_le, r.rowid`, { moi, auteur: p.compte, id: p.id });
         return {
           id: p.id, auteur: { id: p.compte, pseudo: p.pseudo }, aMoi: p.compte === moi, ...(p.compte === moi && { cle: p.cle }), sport: p.sport, titre: p.titre, texte: p.texte, jour: p.jour, date: p.cree_le,
           stats: JSON.parse(p.stats), trace: p.trace ? JSON.parse(p.trace) : null,
@@ -214,7 +215,7 @@ export function ouvrirBase(chemin, maintenant = () => Date.now(), duree = SESSIO
       return id;
     }),
     propositions: (moi) => tous(`SELECT p.id, p.compte, p.sport, p.quand, p.lieu, c.pseudo FROM propositions p JOIN comptes c ON c.id = p.compte WHERE p.expire_le >= :t AND (p.compte = :moi OR p.compte IN ${AMI}) ORDER BY p.quand, p.id LIMIT 60`, { moi, t: maintenant() }).map((p) => {
-      const l = tous(`SELECT v.vient, c.id, c.pseudo, (:auteur = :moi OR c.id IN ${AMI}) AS connu FROM venues v JOIN comptes c ON c.id = v.compte WHERE v.proposition = :id ORDER BY v.cree_le, v.rowid`, { moi, auteur: p.compte, id: p.id });
+      const l = tous(`SELECT v.vient, c.id, c.pseudo, (:auteur = :moi OR c.id IN ${AMI}) AS connu FROM venues v JOIN comptes c ON c.id = v.compte WHERE v.proposition = :id AND c.bloque = 0 ORDER BY v.cree_le, v.rowid`, { moi, auteur: p.compte, id: p.id });
       const oui = l.filter((x) => x.vient), mienne = l.find((x) => x.id === moi);
       return { id: p.id, auteur: { id: p.compte, pseudo: p.pseudo }, aMoi: p.compte === moi, sport: p.sport, quand: p.quand, lieu: p.lieu, moi: mienne ? mienne.vient === 1 : null,
         oui: oui.length, noms: oui.filter((x) => x.connu && x.id !== moi).slice(0, 10).map((x) => x.pseudo), ...(p.compte === moi && { non: l.filter((x) => !x.vient).map((x) => x.pseudo) }) };
