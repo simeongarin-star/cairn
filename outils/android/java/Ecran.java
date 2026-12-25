@@ -49,7 +49,6 @@ import org.json.JSONObject;
 /** Le seul écran de l'enveloppe : il affiche Cairn et lui prête la caméra, le GPS et les fichiers. */
 public final class Ecran extends Activity {
   private static final int CAMERA = 1, POSITION = 2, CHOISIR = 3, ENREGISTRER = 4;
-  private static final Uri SITE = Uri.parse(Reglages.ADRESSE);
 
   private final Fond fond = new Fond();
   private FrameLayout cadre;
@@ -68,6 +67,7 @@ public final class Ecran extends Activity {
 
   @Override protected void onCreate(Bundle memoire) {
     super.onCreate(memoire);
+    Adresse.choisir(this);
     cadre = new FrameLayout(this);
     fond.haut = fond.bas = getColor(R.color.fond);
     cadre.setBackground(fond);
@@ -185,10 +185,11 @@ public final class Ecran extends Activity {
 
   /** Vrai seulement pour les pages de Cairn : tout le reste s'ouvre dans le navigateur. */
   private static boolean chezNous(Uri u) {
-    return memeSite(u) && u.getPath() != null && u.getPath().startsWith(SITE.getPath());
+    return memeSite(u) && u.getPath() != null && u.getPath().startsWith(Uri.parse(Reglages.ADRESSE).getPath());
   }
   private static boolean memeSite(Uri u) {
-    return SITE.getScheme().equals(u.getScheme()) && SITE.getAuthority().equals(u.getAuthority());
+    Uri site = Uri.parse(Reglages.ADRESSE);
+    return site.getScheme().equals(u.getScheme()) && site.getAuthority().equals(u.getAuthority());
   }
 
   /** Les pages de connexion au compte partagé : elles s'ouvrent ici pour que Cairn reçoive la réponse, mais n'ont droit à rien d'autre. */
@@ -372,6 +373,9 @@ public final class Ecran extends Activity {
     }
   }
 
+  void appelerSecours() {
+    try { startActivity(new Intent(Intent.ACTION_DIAL, Uri.parse("tel:112"))); } catch (ActivityNotFoundException e) { /* une tablette sans téléphone */ }
+  }
   void partager(String texte) {
     startActivity(Intent.createChooser(new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, texte), null));
   }

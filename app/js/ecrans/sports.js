@@ -20,6 +20,7 @@ import { choisirSport, trajetDepuis, montrerTrajet } from './carte.js';
 import { lancer, toutesEnCours, carteReprise, sportsTries, court } from './lancer.js';
 import { enTete, chiffre, jeton, troisChiffres } from '../interface/seance.js';
 import { compter } from '../logique/basket.js';
+import { boutonSos } from './sos.js';
 import { lienCouper } from './couper.js';
 import { surCeParcours, secondesDe } from '../logique/parcours.js';
 
@@ -44,7 +45,7 @@ export function ecranSports({ aller }) {
       h('a', { class: 'depart-texte', href: adresse(s) }, h('h2', {}, s.nom), h('span', {}, accroche(s)), h('span', { class: 'depart-voir' }, 'Tout voir', icone('droite'))),
       h('button', { type: 'button', class: 'depart-jouer', id: `lancer-${s.id}`, 'aria-label': `Lancer : ${s.nom}`, onclick: () => lancer(s.id, aller) }, icone('jouer')))),
     h('div', { class: 'petits-sports' }, tries.slice(grands.length).map((s) => h('a', { class: 'petit-sport', 'data-sport': s.id, href: adresse(s) }, jeton(s.id), h('span', { class: 'fort' }, court(s))))),
-    h('a', { class: 'bouton secondaire', href: '#/activite/nouvelle' }, icone('plus'), 'Noter une séance déjà faite')] };
+    h('a', { class: 'bouton secondaire', href: '#/activite/nouvelle' }, icone('plus'), 'Noter une séance déjà faite'), boutonSos('lien sos')] };
 }
 
 const kmh = (a) => (a.distance && a.duree ? a.distance / ((a.secondes ?? a.duree * 60) / 3600) : 0);
@@ -87,7 +88,7 @@ export function ecranSport({ id, aller }) {
       meilleurs.map((m) => h('tr', {}, h('th', { scope: 'row' }, `Meilleur temps sur ${m.km} km`), h('td', {}, h('a', { href: `#/activite/${encodeURIComponent(m.activite.id)}` }, chronoCourt(m.secondes))))),
       h('tr', {}, h('th', { scope: 'row' }, 'Plus longue'), h('td', {}, `${nombre(longue.distance, 1)} km`)),
       rapide && h('tr', {}, h('th', { scope: 'row' }, 'Meilleure moyenne'), h('td', {}, vitesse(kmh(rapide), id))),
-      haute && h('tr', {}, h('th', { scope: 'row' }, 'Plus de montée'), h('td', {}, `${nombre(haute.denivele)} m`))))),
+      haute && h('tr', {}, h('th', { scope: 'row' }, 'Plus de montée'), h('td', {}, `${nombre(haute.denivele)} m`)))), h('a', { class: 'lien', href: '#/records' }, 'Tous mes records')),
     liste.length > 0 && h('section', { class: 'carte' }, h('h2', {}, 'Dernières sorties'), listeActivites(liste.slice(0, 8))),
     fichier, h('label', { class: 'bouton secondaire', for: 'import-gpx' }, 'Importer un fichier GPX')] };
 }

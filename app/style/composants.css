@@ -536,3 +536,34 @@ body:has(#onglets:not([hidden])) #messages:not(:empty) { padding-bottom: 32px; }
 .ligne.prise { flex-wrap: wrap; }
 .ligne.prise > .avertissement { flex-basis: 100%; }
 .rond.jouer-favorite .icone { width: 22px; height: 22px; color: inherit; }
+
+/* SOS : tout se lit d'un coup d'œil, même en tremblant. */
+.bouton.danger { background: var(--urgence); color: var(--sur-urgence); }
+.lien.sos { color: var(--danger); gap: var(--e1); }
+.lien.sos .icone { width: 18px; height: 18px; }
+#ecran > .lien.sos { justify-self: center; padding-inline: var(--e4); }
+.sos-position { display: grid; gap: var(--e1); font-family: var(--police-titre); font-size: var(--texte-grand); font-weight: var(--gras); line-height: 1.2; font-variant-numeric: tabular-nums; user-select: all; }
+.sos-dire { display: grid; gap: var(--e2); padding-left: 1.4em; list-style: decimal; }
+.nouveau { color: var(--accent); font-weight: var(--gras); }
+
+/* Où as-tu mal : une silhouette au milieu, les noms de chaque côté. */
+.silhouette { display: grid; grid-template-columns: 1fr minmax(96px, 124px) 1fr; gap: var(--e2); align-items: stretch; }
+.silhouette-noms { display: flex; flex-direction: column; justify-content: space-between; gap: var(--e2); }
+.silhouette-noms .puce { min-height: var(--touche); padding: var(--e1) var(--e2); font-size: var(--texte-petit); line-height: 1.2; }
+.silhouette svg { width: 100%; height: auto; align-self: center; }
+.silhouette .corps { fill: var(--surface-2); }
+.silhouette .zone { fill: var(--bord-champ); opacity: 0.55; cursor: pointer; }
+.silhouette .zone.mal { fill: var(--danger); opacity: 1; }
+.suivi-mal { display: flex; gap: 3px; }
+.suivi-mal span { flex: 1; height: 22px; border-radius: 6px; background: var(--surface-2); }
+.suivi-mal .gene { background: var(--danger); opacity: 0.45; }
+.suivi-mal .fort-mal { background: var(--danger); }
+
+/* Où j'en suis : avant, après. */
+.avant-apres { display: grid; grid-template-columns: 1fr auto 1fr; align-items: baseline; gap: var(--e2); }
+.avant-apres > :last-child { text-align: right; }
+/* Réponses et séances proposées */
+.reponses { display: grid; gap: var(--e1); justify-items: start; }
+.reponses p { margin: 0; }
+.proposee { display: grid; gap: var(--e3); padding: var(--e3) 0; }
+.proposee .segments { margin: 0; }

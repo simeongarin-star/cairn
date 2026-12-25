@@ -1,10 +1,12 @@
 // Trois questions, puis un conseil pour aujourd'hui.
 import { h } from '../interface/dom.js';
+import { silhouette } from '../interface/silhouette.js';
+import { dateCourte, pluriel } from '../interface/textes.js';
 import { segments } from '../interface/champs.js';
 import { essayer, message } from '../interface/message.js';
 import { etat, enregistrerProfil, enregistrerSeance, supprimerSeance, nouvelId } from '../donnees/magasin.js';
-import { QUESTIONS, LIMITES, BIEN_SAUTER } from '../config/coach.js';
-import { conseil, aDesSauts, nombreDeSauts } from '../logique/coach.js';
+import { QUESTIONS, LIMITES, BIEN_SAUTER, URGENCES } from '../config/coach.js';
+import { conseil, aDesSauts, nombreDeSauts, suiviZones } from '../logique/coach.js';
 import { estFaite } from '../logique/programme.js';
 import { jourLocal } from '../logique/dates.js';
 import { listeEtapes } from './consignes.js';
@@ -14,13 +16,28 @@ const formes = () => etat.profil?.forme ?? [];
 export function ecranCoach({ aller, rafraichir }) {
   const jour = jourLocal(), notee = formes().find((f) => f.jour === jour);
   if (brouillon.jour !== jour) brouillon = { jour, ...notee };
-  const complete = QUESTIONS.every((q) => brouillon[q.id] !== undefined);
-  const repondre = (id) => (v) => { brouillon = { ...brouillon, [id]: v };
-    if (QUESTIONS.every((q) => brouillon[q.id] !== undefined)) essayer(() => enregistrerProfil({ forme: [...formes().filter((f) => f.jour !== jour), brouillon].slice(-LIMITES.gardes) })); else rafraichir(); };
+  const zones = brouillon.zones ?? [], fini = () => QUESTIONS.every((q) => brouillon[q.id] !== undefined), complete = fini();
+  const garder = () => {
+    if (fini()) essayer(() => enregistrerProfil({ forme: [...formes().filter((f) => f.jour !== jour), brouillon].slice(-LIMITES.gardes) })); else rafraichir();
+  };
+  const repondre = (id) => (v) => { const { zones: z, ...reste } = brouillon; brouillon = { ...reste, [id]: v, ...(z && (id !== 'douleur' || v > 0) && { zones: z }) }; garder(); };
+  const basculer = (id) => { brouillon = { ...brouillon, zones: zones.includes(id) ? zones.filter((x) => x !== id) : [...zones, id] }; garder(); };
   return { titre: 'Coach du jour', retour: '#/planning', contenu: [
-    h('section', { class: 'carte' }, QUESTIONS.map((q) => h('div', { class: 'question' }, h('h2', {}, q.nom), segments(q.nom, q.choix, brouillon[q.id], repondre(q.id)))),
+    h('section', { class: 'carte' }, QUESTIONS.map((q) => h('div', { class: 'question' }, h('h2', {}, q.nom), segments(q.nom, q.choix, brouillon[q.id], repondre(q.id)),
+      q.id === 'douleur' && brouillon.douleur > 0 && [h('p', { class: 'fort' }, 'Où ça ?'), silhouette(zones, basculer),
+        h('p', { class: 'discret' }, zones.length ? 'Le coach change seulement ce qui tire dessus.' : 'Touche la zone : le coach changera seulement les exercices concernés.'), h('p', { class: 'avertissement' }, URGENCES)])),
       h('p', { class: 'discret' }, 'Tes réponses restent sur ton téléphone.')),
-    complete && avis(jour, aller)] };
+    complete && avis(jour, aller), suivi(jour)] };
+}
+// Est-ce que ça passe, ou est-ce que ça dure ?
+function suivi(jour) {
+  const l = suiviZones(formes(), jour);
+  if (!l.length) return null;
+  const mot = ['rien', 'une gêne', 'mal'];
+  return h('section', { class: 'carte' }, h('h2', {}, 'Mes douleurs, 14 derniers jours'), l.map(({ zone, jours, notes, fois }) => h('div', { class: 'pile' },
+    h('p', { class: 'entre' }, h('span', { class: 'fort' }, zone.nom), h('span', { class: 'discret' }, pluriel(fois, 'jour'))),
+    h('div', { class: 'suivi-mal', role: 'img', 'aria-label': `${zone.nom} : ${notes.map((n, i) => n > 0 && `${mot[n]} le ${dateCourte(jours[i])}`).filter(Boolean).join(', ')}` }, notes.map((n) => h('span', { class: [null, 'gene', 'fort-mal'][n ?? 0] }))))),
+    h('p', { class: 'discret' }, 'Rouge clair : une gêne. Rouge : mal. Si une zone revient plus de 3 jours, montre-la à un médecin ou un kiné.'));
 }
 function avis(jour, aller) {
   const seance = etat.seances.find((s) => s.date === jour && !s.laissee && !estFaite(s, etat.activites));

@@ -69,6 +69,16 @@ Mots de passe remplacés par OpenID Connect, d'après une appli modèle écrite 
 
 Attaqué sans succès : page de retour piégée (14 formes), retour volé, rejoué ou trop vieux, 6 faux jetons d'identité, service trafiqué, e-mail non vérifié, 12 faux jetons de déconnexion et un vrai rejoué après redémarrage, signal sans le bon secret, bascule vers un autre compte, cookie en double, action lancée depuis un site voisin, e-mail ou jeton laissé dans la base ou le journal.
 
+## Cinquième passage, le 25 décembre 2026 : réponses, propositions, sauvegardes, mises à jour
+
+Nouvelles routes : `publications/:id/reponse`, `propositions`, `sauvegarde`. Tests dans `tests/social.test.js` et `tests/projet.test.js`.
+
+Attaqué sans succès : répondre, voir ou venir sans être ami, après un retrait ou un blocage ; lire, remplacer ou effacer la sauvegarde d'un autre ; envoyer une sauvegarde en clair, trop grosse, ou qui en écrase une plus récente ; mots inventés à la place des réponses prêtes.
+
+Mise à jour de l'APK, essayée sur un faux téléphone Android 16 : empreinte fausse, autre appli, numéro menteur, version plus vieille, APK signée avec une autre clé. Tout est refusé et l'appli reste en place.
+
+À savoir : une sauvegarde est aussi solide que son mot de passe. Celui qui a la base peut essayer des mots de passe chez lui, à 600 000 calculs par essai. C'est pour ça que l'appli demande 12 caractères au moins.
+
 ## Attaqué sans succès
 
 Accès sans compte ou au compte d'un autre, demande d'ami non acceptée, personne bloquée, injection SQL, code caché dans les titres, textes et pseudos, action lancée depuis un autre site, fichiers hors de l'appli, photos piégées (3 000 variantes), JSON piégé de 4 Mo, envois de 500 Mo, connexions très lentes, 60 connexions en même temps, 20 j'aime en même temps, requêtes HTTP ambiguës.
@@ -78,6 +88,7 @@ Accès sans compte ou au compte d'un autre, demande d'ami non acceptée, personn
 - Les outils de scan automatiques (gitleaks, trivy, ZAP) : pas installés sur ce PC.
 - Le vrai service de comptes, et la connexion dans Safari ou dans l'appli installée sur un iPhone.
 - L'image Docker, le Raspberry Pi, le proxy ou le tunnel réel, un iPhone ou un Android réel (seulement des simulations).
+- La mise à jour de l'APK sur un vrai téléphone, et sur Android 8 à 15.
 - Une attaque massive depuis des milliers d'adresses : c'est le rôle du tunnel ou du proxy.
 
 Les limites connues sont à la fin de `INSTALLER.md`.

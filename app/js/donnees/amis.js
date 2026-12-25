@@ -6,19 +6,20 @@ import { fichePublique } from '../logique/partage.js';
 import { jourLocal } from '../logique/dates.js';
 import { partageDepuisIci, noterPartageIci } from '../plateforme/preferences.js';
 
-const vide = () => ({ amis: [], recues: [], envoyees: [], bloques: [], fils: new Map(), appareils: null, lu: 0 });
+const vide = () => ({ amis: [], recues: [], envoyees: [], bloques: [], propositions: [], fils: new Map(), appareils: null, lu: 0 });
 export const reseau = { pret: false, moi: null, inscriptions: false, erreur: null, contact: '', adresseCompte: null, ...vide() };
 const abonnes = new Set();
 export const abonnerAmis = (f) => abonnes.add(f);
 const prevenir = () => abonnes.forEach((f) => f());
 
 export const amisPossibles = comptesPossibles;
-export const demandesRecues = () => reseau.recues.length;
+// Ce qui attend une réponse : les demandes d'ami et les séances proposées.
+export const aRepondre = () => reseau.recues.length + reseau.propositions.filter((p) => !p.aMoi && p.moi === null).length;
 export const amiParId = (id) => reseau.amis.find((a) => a.id === id);
 const oublier = () => Object.assign(reseau, vide(), { moi: null });
 
 // Toutes les demandes passent ici. Si la connexion a expiré, on revient à l'écran de connexion.
-async function appel(methode, chemin, corps) {
+export async function appel(methode, chemin, corps) {
   const qui = reseau.moi?.id;
   try {
     const r = await demander(methode, chemin, corps);
@@ -46,8 +47,8 @@ let enCours = null;
 export function actualiser() {
   enCours ??= (async () => {
     try {
-      const l = await appel('GET', 'amis');
-      Object.assign(reseau, { ...l, lu: Date.now(), erreur: null });
+      const [l, { propositions }] = await Promise.all([appel('GET', 'amis'), appel('GET', 'propositions')]);
+      Object.assign(reseau, { ...l, propositions, lu: Date.now(), erreur: null });
       await envoyerFiche();
     } finally { enCours = null; }
   })();
@@ -145,5 +146,16 @@ export async function aimer(id, oui) {
   changerPartout(id, (p) => [{ ...p, jaimes }]);
   return jaimes;
 }
+// Une réponse toute prête. mot = null : on la retire.
+export async function repondre(id, mot) {
+  const { reponses } = await appel(mot ? 'PUT' : 'DELETE', `publications/${id}/reponse`, mot ? { mot } : undefined);
+  changerPartout(id, (p) => [{ ...p, reponses }]);
+  return reponses;
+}
+// Proposer une séance à ses amis, et répondre aux leurs.
+const surPropositions = async (action) => { reseau.propositions = (await action).propositions; prevenir(); };
+export const proposerSeance = (p) => surPropositions(appel('POST', 'propositions', p));
+export const direSiJeViens = (id, vient) => surPropositions(appel('PUT', `propositions/${id}/venir`, { vient }));
+export const retirerProposition = (id) => surPropositions(appel('DELETE', `propositions/${id}`));
 // Déjà publiée ? On le sait seulement pour les publications déjà lues.
 export const publicationDe = (cle) => [...reseau.fils.values()].flatMap((f) => f.publications).find((p) => p.aMoi && p.cle === cle);

@@ -79,7 +79,7 @@ Ne change pas de façon de se connecter après l'ouverture : les comptes d'un mo
 | `CAIRN_PLACE_MO` | Place maximale de la base (5 000 Mo par défaut), pour ne pas remplir le disque. |
 | `CAIRN_VERIFIER_FUITES` | `non` pour ne pas vérifier les mots de passe auprès de Have I Been Pwned (seuls 5 caractères d'une empreinte sont envoyés). |
 
-Avec nginx : `client_max_body_size 5m;`, `proxy_set_header Host $host;`, `proxy_set_header X-Real-IP $remote_addr;`. Avec Cloudflare : pas de règle « Cache Everything » sur `/api/`.
+Avec nginx : `client_max_body_size 7m;` (6 Mo pour une sauvegarde fermée), `proxy_set_header Host $host;`, `proxy_set_header X-Real-IP $remote_addr;`. Avec Cloudflare : pas de règle « Cache Everything » sur `/api/`.
 
 ## Au quotidien
 
@@ -102,7 +102,7 @@ docker compose exec cairn rm /donnees/copie.db
 
 Garde la copie ailleurs, chiffrée : elle contient les photos et les pseudos. Pour restaurer, arrête Cairn et remets ce fichier à la place de `/donnees/cairn.db`.
 
-**Mise à jour** : `git pull`, puis `docker compose build --pull && docker compose up -d`. À refaire environ une fois par mois, même sans nouveauté, pour les correctifs de Node. Regarde aussi `npm audit`.
+**Mise à jour** : `git pull`, puis `docker compose build --pull && docker compose up -d`. Les nouvelles tables se créent toutes seules au démarrage, sans toucher aux anciennes. L'appli et l'APK des gens se mettent ensuite à jour seules. À refaire environ une fois par mois, même sans nouveauté, pour les correctifs de Node. Regarde aussi `npm audit`.
 
 ## Ce qui est protégé, et comment
 
@@ -120,6 +120,8 @@ Dans les deux cas, ou avec un mot de passe :
 - Connexion par mot de passe : cookie `__Host-`, `HttpOnly`, `Secure`, `SameSite=Strict`, fermée après 30 jours sans visite et 180 jours au plus.
 - Une action doit venir de l'appli (`Origin`, `Sec-Fetch-Site`, JSON obligatoire). Chaque publication et chaque photo n'est lisible que par son auteur et ses amis acceptés.
 - Photos : reconstruites sans les infos cachées, 4 par publication, 150 Mo par compte. L'accès est revérifié à chaque affichage.
+- Sauvegardes automatiques : fermées sur le téléphone avant l'envoi (AES-256-GCM, clé tirée d'un mot de passe que le serveur ne reçoit jamais). 3 par compte, 6 Mo au plus chacune, soit 18 Mo. Une sauvegarde en clair est refusée.
+- Réponses et propositions : visibles seulement entre amis acceptés, mots choisis dans une liste fixe.
 - Un changement de mot de passe ferme toutes les autres connexions, même celles qui étaient en train de s'ouvrir.
 - Stats partagées : seulement le rang de chacune, pas la mesure.
 - Dans Docker, Node tourne avec `--permission` : il ne peut lire que l'appli, écrire que la base, et lancer aucun autre programme.
@@ -146,7 +148,6 @@ Le détail de ce qui a été attaqué et corrigé est dans `AUDIT.md`.
 - Un ami peut faire une capture d'écran. Un trajet coupé cache l'adresse dans un carré d'environ 400 m, pas le quartier.
 - Avec un rang de force et une charge publiée au développé couché, un ami peut estimer un poids à une dizaine de kilos près, pas le connaître.
 - Compte partagé : un droit retiré ou un pseudo changé est pris en compte à la prochaine ouverture de l'appli, pas sur un écran déjà ouvert. Pour couper quelqu'un tout de suite : `gerer.mjs bloquer`.
-- Compte partagé : l'appli Android 1.1 ouvre la page de connexion dans le navigateur, donc on n'est pas connecté dans l'appli. À corriger dans la 1.2.
 - Mode mot de passe : quelqu'un qui connaît un pseudo peut bloquer ses nouvelles connexions pendant une heure en se trompant exprès. Les appareils déjà connectés ne sont pas touchés.
 - La personne qui héberge peut lire les publications et les photos : elles ne sont pas chiffrées dans la base.
 - Les limites d'essais repartent de zéro au redémarrage.

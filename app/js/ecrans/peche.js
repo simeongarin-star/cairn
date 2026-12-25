@@ -8,6 +8,7 @@ import { etat, modifierBrouillon } from '../donnees/magasin.js';
 import { ESPECES, LIMITES } from '../config/peche.js';
 import { REGLES_LOCALES } from '../config/peche-locale.js';
 import { reglesPeche, choisirReglesPeche } from '../plateforme/preferences.js';
+import { boutonSos } from './sos.js';
 import { records, erreursPrise, carnet, ouverture, avisTaille, limitesDuJour, avisLimite, reglesPerimees } from '../logique/peche.js';
 import { trierRecentes } from '../logique/journal.js';
 import { jourLocal, dateHeureLocale, dateHeureValide } from '../logique/dates.js';
@@ -114,7 +115,7 @@ export function ecranSortiePeche({ aller }) {
   return { titre: b.original ? 'Modifier la sortie' : 'Sortie pêche', retour: '#/peche', contenu: [
     b.prises.length > 0 && h('section', { class: 'carte' }, h('h2', {}, pluriel(b.prises.length, 'prise')), listePrises(b.prises, (i) => garder({ prises: b.prises.filter((_, n) => n !== i) }), prevenir, (i) => { const p = b.prises[i], avis = !p.gardee && avisLimite(limites, duJour(), p.espece); garder({ prises: b.prises.map((x, n) => (n === i ? { ...x, gardee: !x.gardee } : x)) }); if (avis) message(avis, null, null, 8); }),
       carteLimites),
-    prise, infos,
+    prise, infos, boutonSos('lien sos'),
     formulaireFin(b, { retour: '#/peche', aller, details: () => { const x = etat.brouillons.peche; return { sport: 'peche', peche: { prises: x.prises, ...(x.spot && { spot: x.spot }), ...(x.lieu?.trim() && { lieu: x.lieu.trim() }), ...(x.meteo?.trim() && { meteo: x.meteo.trim() }) } }; } })] };
 }
 

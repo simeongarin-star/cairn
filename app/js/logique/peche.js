@@ -139,6 +139,13 @@ export function avisLimite(limites, prises, espece) {
   if (l.gardes >= l.max) return `Limite du jour atteinte (${l.nom.toLowerCase()} : ${l.max}). Il faut le remettre à l’eau.`;
   return estUn(espece, l.dont.espece) && l.dont.gardes >= l.dont.max ? `Limite du jour atteinte (${l.dont.nom} : ${l.dont.max}). Il faut le remettre à l’eau.` : null;
 }
+// Les nouveautés déjà annoncées pour la saison qui vient : dès le 1er décembre d'avant, tant que l'arrêté n'est pas recopié en entier.
+export function annonceIci(locales, noms, jour) {
+  const a = locales?.annonce;
+  if (!a || jour < `${a.annee - 1}-12-01` || jour > `${a.annee}-12-31` || locales.annee >= a.annee) return null;
+  const points = a.points.filter(([motif]) => new RegExp(motif).test(noms)).map(([, t]) => t);
+  return points.length ? { annee: a.annee, site: a.site, points } : null;
+}
 // Ce que le département ajoute aux règles nationales, pour l'eau touchée. null = rien de recopié pour ce département.
 export function reglesIci(locales, { nom, categorie, eau }, site = null, jour = jourLocal()) {
   if (!locales) return null;
@@ -148,7 +155,7 @@ export function reglesIci(locales, { nom, categorie, eau }, site = null, jour = 
   const lac = eau === 'riviere' ? null : locales.etangs.find(([motif]) => new RegExp(motif).test(noms));
   return { annee: locales.annee, perimees: reglesPerimees(locales, jour), nom: locales.nom, site: locales.site, quotas: locales.quotas, tailles: [truite, ...locales.tailles].filter(Boolean),
     aSavoir: ici.filter(([, g]) => g === 'bon').map(([, , ou, quoi]) => [ou, quoi]), sansTuer: ici.filter(([, g]) => g === 'sans-tuer').map(([, , ou, quoi]) => [ou, quoi]), reserves: ici.filter(([, g]) => g === 'reserve').map(([, , ou]) => [ou]),
-    etang: lac?.[1] ?? null, categorieEtang: lac?.[2] ?? null };
+    annonce: annonceIci(locales, noms, jour), etang: lac?.[1] ?? null, categorieEtang: lac?.[2] ?? null };
 }
 
 // Les étangs, lacs et rives recensés comme sites de pêche. Les noms tout faits (« Site de pêche ») ne disent rien : on prend l'autre.

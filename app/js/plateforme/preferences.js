@@ -13,6 +13,9 @@ export const finRepos = () => Number(lire('finRepos')) || 0;
 export const noterFinRepos = (t) => ecrire('finRepos', String(t));
 export const derniereSauvegarde = () => Number(lire('derniereSauvegarde')) || null;
 export const noterSauvegarde = () => ecrire('derniereSauvegarde', String(Date.now()));
+// Le réglage de la sauvegarde automatique : quel compte, et la dernière version connue. Ni la clé ni le mot de passe ne sont ici.
+export const sauvegardeAuto = () => lireJson('sauvegardeAuto', null);
+export const noterSauvegardeAuto = (r) => ecrire('sauvegardeAuto', JSON.stringify(r));
 const lireJson = (cle, defaut) => { try { return JSON.parse(lire(cle)) ?? defaut; } catch { return defaut; } };
 export const vueCarte = () => lireJson('vueCarte', { lat: 46.6, lon: 2.4, zoom: 5 });
 export const noterVueCarte = (v) => ecrire('vueCarte', JSON.stringify(v));
@@ -24,6 +27,9 @@ export const montrerPremiersPas = () => ecrire('premiersPas', '');
 // Le compte dont les stats sont tenues à jour depuis cet appareil (voir donnees/amis.js).
 export const partageDepuisIci = () => lire('partage');
 export const noterPartageIci = (id) => ecrire('partage', id ?? '');
+// Le test des 6 semaines : « Plus tard » le repousse jusqu'à ce jour.
+export const pointRepousse = () => lire('point') ?? '';
+export const repousserPoint = (jour) => ecrire('point', jour);
 export const objectifSemaine = () => Number(lire('objectif')) || 3;
 export const choisirObjectif = (n) => ecrire('objectif', String(n));
 // La demande de position à l'arrivée : 'oui', 'non' (refusée au téléphone), ou la date du dernier « Plus tard ».

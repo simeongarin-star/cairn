@@ -10,12 +10,12 @@ import { ouvrirBase, SESSION } from './base.mjs';
 import { creerSso, biscuit, lireCookie, DUREE } from './sso.mjs';
 import { Limites } from './limites.mjs';
 import { cacherMotDePasse, verifierMotDePasse, defautMotDePasse, nouveauJeton, empreinte, memeTexte, codeAuHasard, nettoyerCode, Surcharge } from './secrets.mjs';
-import { Refus, champs, texte, pseudo as lirePseudo, clePseudo, motDePasse as lireMotDePasse, identifiant, publication, modification, fiche } from './validation.mjs';
+import { Refus, champs, texte, pseudo as lirePseudo, clePseudo, motDePasse as lireMotDePasse, identifiant, publication, modification, fiche, reponse, proposition, venue, coffre } from './validation.mjs';
 
 const APP = new URL('../app/', import.meta.url);
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.png': 'image/png', '.woff2': 'font/woff2', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json', '.txt': 'text/plain; charset=utf-8' };
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.png': 'image/png', '.woff2': 'font/woff2', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json', '.txt': 'text/plain; charset=utf-8', '.json': 'application/json; charset=utf-8', '.apk': 'application/vnd.android.package-archive' };
 const COOKIE = '__Host-cairn';
-const CORPS = 20000, CORPS_PUBLICATION = 4200000, ENVOIS_EN_MEME_TEMPS = 6, ENVOIS_PAR_COMPTE = 2;
+const CORPS = 20000, CORPS_PUBLICATION = 4200000, CORPS_SAUVEGARDE = 6000000, ENVOIS_EN_MEME_TEMPS = 6, ENVOIS_PAR_COMPTE = 2;
 const MIN = 60, HEURE = 3600, JOUR = 86400;
 
 // « iPhone · Safari » : un nom simple choisi dans cette liste, jamais le texte envoyé par le navigateur.
@@ -33,7 +33,7 @@ function lireAppli(comptes) {
     const chemin = pathToFileURL(join(f.parentPath, f.name)).href.slice(APP.href.length);
     let contenu = readFileSync(new URL(chemin, APP));
     if (chemin === 'index.html') contenu = Buffer.from(contenu.toString('utf8').replace('<html lang="fr">', `<html lang="fr" data-comptes="${comptes}">`));
-    fichiers.set(`/${chemin}`, { contenu, type: TYPES[extname(f.name)], etag: `"${createHash('sha256').update(contenu).digest('base64url').slice(0, 22)}"`, gzip: f.name.endsWith('.png') ? null : gzipSync(contenu) });
+    fichiers.set(`/${chemin}`, { contenu, type: TYPES[extname(f.name)], etag: `"${createHash('sha256').update(contenu).digest('base64url').slice(0, 22)}"`, gzip: /\.(png|apk)$/.test(f.name) ? null : gzipSync(contenu) });
   }
   const page = fichiers.get('/index.html');
   fichiers.set('/', page);
@@ -219,6 +219,34 @@ export function creerApplication({ oidc = null, signalSecret = '', creationAuto 
     ['DELETE', /^\/api\/publications\/([^/]+)$/, (c) => { existe(base.supprimerPublication(c.moi.id, identifiant(c.id))); return {}; }],
     ['PUT', /^\/api\/publications\/([^/]+)\/jaime$/, (c) => { existe(base.publicationVisible(c.moi.id, identifiant(c.id))); base.aimer(c.moi.id, c.id); return { jaimes: base.fil(c.moi.id, { id: c.id, limite: 1 })[0].jaimes }; }],
     ['DELETE', /^\/api\/publications\/([^/]+)\/jaime$/, (c) => { existe(base.publicationVisible(c.moi.id, identifiant(c.id))); base.nePlusAimer(c.moi.id, c.id); return { jaimes: base.fil(c.moi.id, { id: c.id, limite: 1 })[0].jaimes }; }],
+    ['PUT', /^\/api\/publications\/([^/]+)\/reponse$/, (c) => {
+      const mot = reponse(c.corps), p = existe(base.publicationVisible(c.moi.id, identifiant(c.id)));
+      if (p.compte === c.moi.id) throw new Refus(400, 'C’est ta séance : ce sont tes amis qui répondent.');
+      base.repondre(c.moi.id, c.id, mot);
+      return { reponses: base.fil(c.moi.id, { id: c.id, limite: 1 })[0].reponses };
+    }],
+    ['DELETE', /^\/api\/publications\/([^/]+)\/reponse$/, (c) => { existe(base.publicationVisible(c.moi.id, identifiant(c.id))); base.nePlusRepondre(c.moi.id, c.id); return { reponses: base.fil(c.moi.id, { id: c.id, limite: 1 })[0].reponses }; }],
+    ['GET', /^\/api\/propositions$/, (c) => ({ propositions: base.propositions(c.moi.id) })],
+    ['POST', /^\/api\/propositions$/, (c) => {
+      const p = proposition(c.corps, maintenant());
+      freinerCompte(`proposer:${c.moi.id}`, 20, JOUR, { compte: c.moi.id });
+      if (!base.proposer(c.moi.id, p)) throw new Refus(400, 'Tu as déjà 5 séances proposées. Retires-en une.');
+      return { propositions: base.propositions(c.moi.id) };
+    }],
+    ['PUT', /^\/api\/propositions\/([^/]+)\/venir$/, (c) => { existe(base.venir(c.moi.id, identifiant(c.id), venue(c.corps))); return { propositions: base.propositions(c.moi.id) }; }],
+    ['DELETE', /^\/api\/propositions\/([^/]+)$/, (c) => { existe(base.retirerProposition(c.moi.id, identifiant(c.id))); return { propositions: base.propositions(c.moi.id) }; }],
+    // La sauvegarde automatique : un coffre fermé, rangé tel quel. Personne d'autre que son compte ne peut le reprendre.
+    ['GET', /^\/api\/sauvegarde$/, (c) => ({ sauvegardes: base.sauvegardes(c.moi.id) })],
+    ['PUT', /^\/api\/sauvegarde$/, (c) => {
+      freinerCompte(`sauvegarde:${c.moi.id}`, 100, JOUR, { compte: c.moi.id });
+      champs(c.corps, ['coffre', 'avant']);
+      const r = base.garderCoffre(c.moi.id, JSON.stringify(coffre(c.corps.coffre)), c.corps.avant === null ? null : identifiant(c.corps.avant), placeMax);
+      if (r.autre) throw new Refus(409, 'Un autre téléphone a sauvegardé entre-temps.');
+      if (r.serveurPlein) { noter('place du serveur remplie'); throw new Refus(507, 'Le serveur n’a plus de place. Préviens la personne qui l’héberge.'); }
+      return r;
+    }, { corps: CORPS_SAUVEGARDE }],
+    ['GET', /^\/api\/sauvegarde\/([^/]+)$/, (c) => { freinerCompte(`reprendre:${c.moi.id}`, 30, HEURE, { compte: c.moi.id }); return { coffre: JSON.parse(existe(base.sauvegarde(c.moi.id, identifiant(c.id)))) }; }],
+    ['DELETE', /^\/api\/sauvegarde$/, (c) => { base.effacerSauvegardes(c.moi.id); return {}; }],
     ['GET', /^\/api\/photos\/([^/]+)$/, (c) => {
       const image = existe(base.photoVisible(c.moi.id, identifiant(c.id)));
       Object.assign(c.entetes, { 'Content-Type': 'image/jpeg', 'Cache-Control': 'private, no-cache', ETag: `"${c.id}"`, 'Content-Disposition': 'inline; filename="photo.jpg"' });

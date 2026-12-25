@@ -2,8 +2,9 @@
 import { SPORTS } from '../app/js/config/sports.js';
 import { RANGS, STATS, TOUTES_STATS } from '../app/js/config/seuils.js';
 import { rangGlobal } from '../app/js/logique/rangs.js';
-import { jourValide, jourVersNombre } from '../app/js/logique/dates.js';
+import { jourValide, jourVersNombre, dateHeureValide } from '../app/js/logique/dates.js';
 import { STATS_MIN_POUR_RANG_GLOBAL } from '../app/js/config/seuils.js';
+import { REPONSES, LIEU_MAX, PROPOSITION_JOURS } from '../app/js/config/social.js';
 import { nettoyerJpeg } from './jpeg.mjs';
 
 export class Refus extends Error {
@@ -133,4 +134,26 @@ export function fiche(corps) {
   const calcule = remplis.length >= STATS_MIN_POUR_RANG_GLOBAL ? rangGlobal(remplis)?.rang ?? null : null, annonce = corps.rang ?? calcule;
   if (annonce !== calcule && !(calcule && RANGS.includes(annonce) && Math.abs(RANGS.indexOf(annonce) - RANGS.indexOf(calcule)) <= 1)) refuser('Ce rang n’est pas possible.');
   return { scores, sources, rang: annonce, niveau: entier(corps.niveau, 1, 200, 'Niveau'), semaine: entier(corps.semaine, 0, 50, 'Séances') };
+}
+// Une réponse de la liste, jamais un texte libre.
+export function reponse(corps) {
+  champs(corps, ['mot']);
+  return REPONSES.some(([id]) => id === corps.mot) ? corps.mot : refuser('Demande incorrecte.');
+}
+// Une séance proposée aux amis. L'heure est celle du téléphone : on garde une marge d'un demi-jour pour les autres fuseaux.
+export function proposition(corps, maintenant) {
+  champs(corps, ['sport', 'quand', 'lieu']);
+  if (!SPORTS.some((s) => s.id === corps.sport)) refuser('Demande incorrecte.');
+  if (typeof corps.quand !== 'string' || !dateHeureValide(corps.quand)) refuser('Choisis un jour et une heure.');
+  const t = Date.parse(`${corps.quand}Z`), heure = 3600000;
+  if (!(t >= maintenant - 14 * heure && t <= maintenant + (PROPOSITION_JOURS * 24 + 14) * heure)) refuser(`Choisis un moment dans les ${PROPOSITION_JOURS} prochains jours.`);
+  return { sport: corps.sport, quand: corps.quand, lieu: texte(corps.lieu, LIEU_MAX, { nom: 'Le lieu' }), expire: t + 14 * heure };
+}
+export function venue(corps) { champs(corps, ['vient']); return typeof corps.vient === 'boolean' ? corps.vient : refuser('Demande incorrecte.'); }
+// Le coffre d'une sauvegarde (app/js/logique/coffre.js). On vérifie sa forme : des données lisibles ne passent pas ici par erreur.
+const base64 = (v, min, max) => typeof v === 'string' && v.length % 4 === 0 && v.length >= min && v.length <= max && /^[A-Za-z0-9+/]+={0,2}$/.test(v);
+export function coffre(c) {
+  champs(c, ['application', 'coffre', 'tours', 'sel', 'iv', 'contenu']);
+  if (c.application !== 'cairn' || ![1, 2].includes(c.coffre) || !Number.isInteger(c.tours) || c.tours < 600000 || c.tours > 5000000 || !base64(c.sel, 24, 24) || !base64(c.iv, 16, 16) || !base64(c.contenu, 24, 6e6)) refuser('Cette sauvegarde n’est pas fermée correctement.');
+  return { application: c.application, coffre: c.coffre, tours: c.tours, sel: c.sel, iv: c.iv, contenu: c.contenu };
 }

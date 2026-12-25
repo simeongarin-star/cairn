@@ -35,6 +35,12 @@ final class Pont {
       else ecran.partagerImage(propre, image);
     });
   }
+  /** Ouvre l'appli Téléphone avec le 112 déjà écrit. C'est l'utilisateur qui appuie sur Appeler. Le numéro est ici, la page ne peut pas en choisir un autre. */
+  @JavascriptInterface public void appeler() { ecran.pourCairn(() -> ecran.appelerSecours()); }
+  /** « Il y a la version N, d'empreinte X. » L'adresse du fichier n'est pas donnée par la page, et rien ne s'installe ici. */
+  @JavascriptInterface public void miseAJour(int numero, String empreinte) { ecran.pourCairn(() -> MiseAJour.preparer(ecran, numero, empreinte)); }
+  /** Remet à Android l'APK déjà vérifiée. C'est lui qui contrôle la signature et qui demande l'accord. */
+  @JavascriptInterface public void installerApk() { ecran.pourCairn(() -> MiseAJour.installer(ecran)); }
   @JavascriptInterface public void garderAllume(boolean oui) { ecran.pourCairn(() -> ecran.garderAllume(oui)); }
   @JavascriptInterface public void colorer(String haut, String bas) {
     if (!estCouleur(haut) || !estCouleur(bas)) return;

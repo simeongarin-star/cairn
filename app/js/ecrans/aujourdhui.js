@@ -8,7 +8,7 @@ import { vues } from '../interface/vues.js';
 import { carteSeance } from '../interface/seance.js';
 import { dateLongue, nomActivite, pluriel } from '../interface/textes.js';
 import { etat } from '../donnees/magasin.js';
-import { amisPossibles, demandesRecues } from '../donnees/amis.js';
+import { amisPossibles, aRepondre } from '../donnees/amis.js';
 import { sportParId } from '../config/sports.js';
 import { RANGS } from '../config/seuils.js';
 import { calculerProfil, phraseManque } from '../logique/profil.js';
@@ -16,13 +16,14 @@ import { estFaite } from '../logique/programme.js';
 import { objectifAtteint, trierRecentes } from '../logique/journal.js';
 import { ajouterJours, debutSemaine, jourLocal } from '../logique/dates.js';
 import { duree } from '../logique/nombres.js';
-import { objectifSemaine, derniereSauvegarde, premiersPasCaches, cacherPremiersPas } from '../plateforme/preferences.js';
+import { objectifSemaine, derniereSauvegarde, sauvegardeAuto, premiersPasCaches, cacherPremiersPas } from '../plateforme/preferences.js';
 import { enPause, pauses } from './pauses.js';
 import { avisCalendrier } from './calendrier.js';
 import { cartesButs } from './buts.js';
+import { cartePoint } from './point.js';
 import { enCours, toutesEnCours, carteReprise, rangeeSports } from './lancer.js';
 
-export const vuesAccueil = () => amisPossibles() && vues('Accueil', [['#/accueil', 'Moi'], ['#/amis', 'Mes amis', demandesRecues() > 0 && 'Nouvelle demande']]);
+export const vuesAccueil = () => amisPossibles() && vues('Accueil', [['#/accueil', 'Moi'], ['#/amis', 'Mes amis', aRepondre() > 0 && 'Un ami attend ta réponse']]);
 
 // Une seule proposition à la fois, de la plus urgente à la plus tranquille : [au-dessus, titre, texte, bouton, adresse].
 export function aFaire() {
@@ -71,16 +72,17 @@ function rang(c) {
 
 export function ecranAujourdhui({ aller, rafraichir }) {
   const c = calculerProfil(etat, jourLocal()), recentes = trierRecentes(etat.activites).slice(0, 3), debute = !etat.activites.length && !premiersPasCaches();
-  const aSauvegarder = etat.activites.length + etat.mesures.length >= 5 && Date.now() - (derniereSauvegarde() ?? 0) > 14 * 86400000;
+  const aSauvegarder = etat.activites.length + etat.mesures.length >= 5 && Date.now() - Math.max(derniereSauvegarde() ?? 0, sauvegardeAuto()?.date ?? 0) > 14 * 86400000;
   return { titre: 'Aujourd’hui', bandeau: 'scene', contenu: [
     affiche(c.global ? RANGS.indexOf(c.global.rang) + 1 : 0, aller),
     toutesEnCours().slice(1).map(carteReprise),
     vuesAccueil(),
-    aSauvegarder && h('a', { class: 'carte avis identite', href: '#/reglages' }, h('span', { class: 'pousse' }, h('span', { class: 'fort bloc' }, 'Sauvegarde tes données'), h('span', { class: 'discret' }, 'Elles n’existent que sur ce téléphone.')), icone('droite')),
+    aSauvegarder && h('a', { class: 'carte avis identite', href: '#/reglages' }, h('span', { class: 'pousse' }, h('span', { class: 'fort bloc' }, 'Sauvegarde tes données'), h('span', { class: 'discret' }, sauvegardeAuto() ? 'La sauvegarde automatique est en pause depuis 14 jours.' : 'Elles n’existent que sur ce téléphone.')), icone('droite')),
     avisCalendrier(),
     debute && premiersPas(rafraichir),
     semaine(),
     cartesButs(),
+    cartePoint(rafraichir),
     rang(c),
     !debute && premiersPas(rafraichir),
     recentes.length > 0 && [h('div', { class: 'entre titre-liste' }, h('h2', {}, 'Dernières séances'), h('a', { class: 'lien au-bord', href: '#/journal' }, 'Tout voir')), recentes.map(carteSeance)],

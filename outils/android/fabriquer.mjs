@@ -1,15 +1,18 @@
 // Fabrique l'APK de Cairn avec les outils officiels d'Android, sans Gradle ni bibliothèque extérieure.
 // node outils/android/fabriquer.mjs          → l'APK à donner, qui ouvre l'appli en ligne
-// node outils/android/fabriquer.mjs essai    → une version pour tester l'appli du PC sur un faux téléphone
+// node outils/android/fabriquer.mjs publier  → la même sans aucune adresse, rangée dans app/apk : les téléphones déjà équipés se mettent à jour avec
+// node outils/android/fabriquer.mjs essai    → une version pour tester l'appli du PC sur un faux téléphone (essai 9 : en lui donnant le numéro 9)
 // Les outils et la clé de signature sont dans C:\Cairn-Android (ou CAIRN_ANDROID), jamais dans le dépôt.
 import { execFileSync } from 'node:child_process';
 import { copyFileSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { createHash } from 'node:crypto';
 import { SPORTS } from '../../app/js/config/sports.js';
 
-const VERSION = { nom: '1.3', numero: 4 }; // à augmenter à chaque nouvelle APK
-const essai = process.argv[2] === 'essai';
+const VERSION = { nom: '1.4', numero: 5 }; // à augmenter à chaque nouvelle APK
+const essai = process.argv[2] === 'essai', publier = process.argv[2] === 'publier';
+if (essai && process.argv[3]) Object.assign(VERSION, { nom: `essai ${process.argv[3]}`, numero: Number(process.argv[3]) });
 
 const ICI = fileURLToPath(new URL('.', import.meta.url));
 const BASE = process.env.CAIRN_ANDROID ?? 'C:/Cairn-Android';
@@ -20,7 +23,7 @@ if (!JDK || !existsSync(ANDROID)) throw new Error('Il manque JAVA_HOME ou les ou
 // L'adresse de l'appli et ses pages de connexion : dans adresse.json, à côté des outils. Sans ce fichier, c'est l'appli de GitHub.
 // { "adresse": "https://exemple.fr/", "connexion": ["https://comptes.exemple.fr/application/o/"] }
 const GITHUB = 'https://simeongarin-star.github.io/cairn/', fichier = join(BASE, essai ? 'adresse-essai.json' : 'adresse.json');
-const { adresse, connexion = [], ancienne = '' } = { adresse: GITHUB, ...(existsSync(fichier) ? JSON.parse(readFileSync(fichier, 'utf8')) : {}) };
+const { adresse, connexion = [], ancienne = '' } = { adresse: GITHUB, ...(!publier && existsSync(fichier) ? JSON.parse(readFileSync(fichier, 'utf8')) : {}) };
 for (const x of [adresse, ...connexion, ...(ancienne ? [ancienne] : [])]) {
   const u = new URL(x);
   if ((u.protocol !== 'https:' && !(essai && u.hostname === 'localhost')) || !u.pathname.endsWith('/') || u.href !== x || /["\\]/.test(x)) throw new Error(`Adresse refusée : ${x}`);
@@ -34,15 +37,17 @@ const T = join(BASE, essai ? 'fabrication-essai' : 'fabrication');
 rmSync(T, { recursive: true, force: true });
 mkdirSync(join(T, 'java'), { recursive: true });
 mkdirSync(join(T, 'classes'));
+if (publier) mkdirSync(join(ICI, '../../app/apk'), { recursive: true });
 for (const x of ['drawable', 'values', 'xml']) mkdirSync(join(T, 'res', x), { recursive: true });
 
 // L'essai lit l'appli du PC en http : c'est permis dans cette version seulement.
 const manifeste = readFileSync(join(ICI, 'AndroidManifest.xml'), 'utf8');
 writeFileSync(join(T, 'AndroidManifest.xml'), essai ? manifeste.replace('usesCleartextTraffic="false"', 'usesCleartextTraffic="true"').replace('label="Cairn"', 'label="Cairn essai"').replace('cairn.partage"', 'cairn.essai.partage"').replace('</application>', '<receiver android:name=".Apercus" android:exported="true" /></application>') : manifeste);
 const java_ = (nom, corps) => writeFileSync(join(T, `java/${nom}.java`), `package io.github.simeongarinstar.cairn;\nfinal class ${nom} {\n${corps}\n}\n`);
-java_('Reglages', `  static final String ADRESSE = "${adresse}", ANCIENNE = "${ancienne}";
-  static final String[] CONNEXION = { ${connexion.map((x) => `"${x}"`).join(', ')} };
-  static final boolean ESSAI = ${essai};`);
+java_('Reglages', `  static String ADRESSE = "${adresse}";
+  static final String ANCIENNE = "${ancienne}";
+  static String[] CONNEXION = { ${connexion.map((x) => `"${x}"`).join(', ')} };
+  static final boolean ESSAI = ${essai}, PUBLIQUE = ${publier || (essai && process.argv[4] === 'publique')};`);
 for (const f of readdirSync(join(ICI, 'java'))) copyFileSync(join(ICI, 'java', f), join(T, 'java', f));
 cpSync(join(ICI, 'res'), join(T, 'res'), { recursive: true }); // l'outil de Google n'aime pas les accents dans le chemin du projet
 // Pour essayer la connexion en vrai https sur le PC : un certificat jetable, accepté par la version d'essai seulement.
@@ -91,9 +96,10 @@ lancer(outil('zipalign'), '-f', '-p', '4', join(T, 'brut.apk'), join(T, 'aligne.
 
 const cle = join(BASE, 'cle', essai ? 'essai.p12' : 'cairn.p12'), motDePasse = join(BASE, 'cle', essai ? 'essai.txt' : 'mot-de-passe.txt');
 if (!existsSync(cle)) throw new Error(`Clé de signature introuvable : ${cle}`);
-const sortie = join(BASE, essai ? 'cairn-essai.apk' : `Cairn-${VERSION.nom}.apk`);
+const sortie = publier ? join(ICI, '../../app/apk/Cairn.apk') : join(BASE, essai ? 'cairn-essai.apk' : `Cairn-${VERSION.nom}.apk`);
 const signer = (...a) => lancer(java('java'), '-jar', join(OUTILS, 'lib/apksigner.jar'), ...a);
 signer('sign', '--ks', cle, '--ks-key-alias', 'cairn', '--ks-pass', `file:${motDePasse}`, '--out', sortie, join(T, 'aligne.apk'));
 signer('verify', '--print-certs', '-v', sortie);
 rmSync(`${sortie}.idsig`, { force: true });
+if (publier) writeFileSync(join(ICI, '../../app/apk/version.json'), `${JSON.stringify({ numero: VERSION.numero, nom: VERSION.nom, empreinte: createHash('sha256').update(readFileSync(sortie)).digest('hex') })}\n`);
 console.log(`APK prête : ${sortie}`);

@@ -29,6 +29,12 @@ for (const p of [
   { cle: 'essai-2', sport: 'peche', titre: 'Matin au lac', texte: 'Enfin une belle perche !', jour: ajouterJours(auj, -2), stats: { duree: 150, prises: [{ espece: 'Perche', taille: 31, poids: 0.45, leurre: 'Cuillère n°2' }, { espece: 'Gardon', taille: 18 }] }, photos: [photo('prise')] },
   { cle: 'essai-1', sport: 'rando', titre: 'Tour au-dessus du lac d’Annecy', texte: 'Superbe vue en haut.', jour: ajouterJours(auj, -1), stats: { duree: 190, secondes: 11400, distance: 11.4, denivele: 640 }, trace: [lac], photos: [photo('montagne')] },
 ]) { const x = publication(p, auj); base.publier(lina, x.p, x.photos); await new Promise((ok) => { setTimeout(ok, 5); }); }
-// Lina accepte toutes les demandes, pour pouvoir essayer seul.
-setInterval(() => { for (const x of base.listeAmis(lina).recues) base.accepterAmi(lina, x.id); }, 1500);
+// Lina accepte toutes les demandes, répond aux séances et vient à tout, pour pouvoir essayer seul.
+const samedi = ajouterJours(auj, 2);
+base.proposer(lina, { sport: 'basket', quand: `${samedi}T15:00`, lieu: 'Terrain du lac, Annecy', expire: Date.parse(`${samedi}T23:00Z`) });
+setInterval(() => {
+  for (const x of base.listeAmis(lina).recues) base.accepterAmi(lina, x.id);
+  for (const p of base.fil(lina)) if (!p.aMoi && !p.reponses.some((r) => r.moi)) base.repondre(lina, p.id, 'costaud');
+  for (const p of base.propositions(lina)) if (!p.aMoi && p.moi === null) base.venir(lina, p.id, true);
+}, 1500);
 serveur.listen(port, '127.0.0.1', () => console.log(`Cairn avec les comptes : http://localhost:${port}\n${partage ? 'Connexion : faux compte partagé' : 'Code d’invitation : ESSAI-CAIRN'}\nAmie fictive à ajouter : AAAAA BBBBB`));

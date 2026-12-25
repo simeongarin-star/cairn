@@ -1,6 +1,6 @@
 import { h } from '../interface/dom.js';
 import { champ, segments, montrerErreurs } from '../interface/champs.js';
-import { occuper } from '../interface/boutons.js';
+import { occuper, boutonEnvoi } from '../interface/boutons.js';
 import { essayer, message } from '../interface/message.js';
 import { dateCourte } from '../interface/textes.js';
 import { etat, importer } from '../donnees/magasin.js';
@@ -12,6 +12,8 @@ import { demanderPosition } from './position.js';
 import { exporterFichier, stockageDurable, tropGros } from '../plateforme/fichiers.js';
 import { dansApk } from '../plateforme/android.js';
 import { installee } from '../plateforme/installation.js';
+import { carteSauvegardeAuto } from './sauvegarde-auto.js';
+import { chercher, installerApk, maj } from '../plateforme/mise-a-jour.js';
 import { widgetsPossibles } from './widgets.js';
 import { themeChoisi, choisirTheme, derniereSauvegarde, noterSauvegarde } from '../plateforme/preferences.js';
 
@@ -77,8 +79,9 @@ export function ecranReglages({ rafraichir }) {
   return { titre: 'Réglages', retour: '#/profil', contenu: [
     h('section', { class: 'carte' }, h('h2', {}, 'Apparence'),
       segments('Thème', [['auto', 'Auto'], ['clair', 'Clair'], ['sombre', 'Sombre']], themeChoisi(), (t) => { choisirTheme(t); rafraichir(); })),
-    h('section', { class: 'carte' }, h('h2', {}, 'Sauvegarde'),
-      h('p', {}, 'Tes données n’existent que sur ce téléphone. Le fichier de sauvegarde permet de les récupérer ou de changer d’appareil. Garde-le pour toi : il contient ton profil, tes activités, tes tracés GPS (donc sûrement ton adresse) et tes spots de pêche.'),
+    carteSauvegardeAuto(rafraichir),
+    h('section', { class: 'carte' }, h('h2', {}, 'Fichier de sauvegarde'),
+      h('p', {}, 'Un fichier avec toutes tes données, photos comprises, pour les récupérer ou changer d’appareil. Garde-le pour toi : il contient ton profil, tes activités, tes tracés GPS (donc sûrement ton adresse) et tes spots de pêche.'),
       h('p', { class: 'discret' }, date ? `Dernière sauvegarde : ${dateCourte(jourLocal(new Date(date)))}` : 'Aucune sauvegarde pour l’instant.'),
       export_,
       fichier, h('label', { class: 'bouton secondaire', for: 'import' }, 'Importer une sauvegarde'), ouverture,
@@ -100,5 +103,9 @@ export function ecranReglages({ rafraichir }) {
     !installee() && h('section', { class: 'carte' }, h('h2', {}, 'Installer l’appli'),
       h('p', {}, 'Sur ton écran d’accueil, en plein écran et sans réseau.'),
       h('a', { class: 'bouton secondaire', href: '#/installer' }, 'Voir comment faire')),
+    h('section', { class: 'carte' }, h('h2', {}, 'Mises à jour'),
+      h('p', {}, 'Cairn se met à jour toute seule, à l’ouverture ou quand tu la quittes. Jamais pendant une séance.'),
+      ['prete', 'seule'].includes(maj.apk) ? h('button', { type: 'button', class: 'bouton', onclick: installerApk }, 'Installer la nouvelle version')
+        : boutonEnvoi('Chercher une mise à jour', async () => { const trouve = await chercher(true); if (trouve !== null) message(trouve ? 'Une nouvelle version arrive.' : 'Rien de plus récent.'); else message('Pas de réseau. Réessaie plus tard.'); }, 'bouton secondaire')),
   ] };
 }

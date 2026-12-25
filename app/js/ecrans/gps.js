@@ -22,6 +22,7 @@ import { voixActive, activerVoix, cartesGardees } from '../plateforme/preference
 import { formulaireFin } from './fin-seance.js';
 import { tableauKm } from './sports.js';
 import { choisirSport } from './carte.js';
+import { boutonSos } from './sos.js';
 import { consignes, seancePrevue } from './consignes.js';
 import { morceaux, situerMorceau, titreMorceau, texteMorceau, TOUT_FAIT, PLUS_COURT } from '../logique/morceaux.js';
 
@@ -240,7 +241,7 @@ export function ecranGps({ aller, rafraichir }) {
   setTimeout(dessiner);
   return { titre: 'Sortie en cours', plein: true, sansOnglets: true, sport: b.sport, contenu: [b.trajet && guide, zone, panneau('Ta sortie',
     h('div', { class: 'entre' }, h('h2', {}, `${sportParId(b.sport).nom}${b.repriseLe ? '' : ' en pause'}`),
-      h('div', { class: 'boutons-ronds' }, h('button', { type: 'button', class: 'rond', id: 'bloquer', 'aria-label': 'Bloquer l’écran', onclick: () => bloquer(chiffresBloques, () => document.getElementById('bloquer')?.focus()) }, icone('cadenas')),
+      h('div', { class: 'boutons-ronds' }, boutonSos('lien sos'), h('button', { type: 'button', class: 'rond', id: 'bloquer', 'aria-label': 'Bloquer l’écran', onclick: () => bloquer(chiffresBloques, () => document.getElementById('bloquer')?.focus()) }, icone('cadenas')),
       h('button', { type: 'button', class: 'rond', id: 'voix', 'aria-pressed': String(voixActive()), 'aria-label': voixActive() ? 'Couper la voix' : 'Activer la voix', onclick: () => { activerVoix(!voixActive()); seTaire(); rafraichir(); } }, icone(voixActive() ? 'son' : 'muet')))),
     morceau && morceau.bloc,
     h('dl', { class: 'chiffres direct' }, ligne('Temps', 'temps'), ligne('Distance', 'distance'), ligne(b.sport === 'course' ? 'Allure' : 'Vitesse', 'vitesse'), ligne('Moyenne', 'moyenne'), ligne('Max', 'max'), ligne('Montée', 'montee')),

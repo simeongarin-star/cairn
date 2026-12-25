@@ -9,7 +9,7 @@ export function calculer() {
   const fichiers = readdirSync(APP, { recursive: true, withFileTypes: true })
     .filter((f) => f.isFile())
     .map((f) => pathToFileURL(`${f.parentPath}/${f.name}`).href.slice(APP.href.length))
-    .filter((f) => f !== 'sw.js').sort();
+    .filter((f) => f !== 'sw.js' && !f.startsWith('apk/')).sort(); // l'APK n'a rien à faire dans la copie hors ligne
   const empreinte = createHash('sha256');
   for (const f of fichiers) {
     const contenu = readFileSync(new URL(f, APP));

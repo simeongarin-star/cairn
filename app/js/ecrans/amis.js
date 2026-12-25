@@ -14,6 +14,7 @@ import { SOURCES } from '../logique/fiabilite.js';
 import { comptePartage, adresseConnexion } from '../plateforme/serveur.js';
 import { etat } from '../donnees/magasin.js';
 import { vuesAccueil } from './aujourdhui.js';
+import { carteProposees } from './proposer.js';
 import { confidentialite } from './compte.js';
 import { reseau, amisPossibles, chercherServeur, rafraichirFil, suiteDuFil, amiParId, demanderAmi, accepterAmi, retirerAmi, bloquerAmi, debloquerAmi, publicationParId, lirePublication, modifierPublication } from '../donnees/amis.js';
 import { STATS, TOUTES_STATS, RANGS } from '../config/seuils.js';
@@ -25,7 +26,7 @@ const panne = () => reseau.erreur && h('section', { class: 'carte' }, h('p', {},
 function accueilCompte() {
   if (!reseau.pret) return [panne() || h('p', { class: 'discret' }, 'Connexion au serveur…')];
   return [h('section', { class: 'carte vide' }, h('h2', {}, 'Partage avec tes amis'),
-    h('p', {}, 'Publie tes sorties, tes séances et tes prises de pêche, avec des photos. Tes amis peuvent les aimer.'),
+    h('p', {}, 'Publie tes sorties, tes séances et tes prises de pêche, avec des photos. Tes amis peuvent les aimer, te répondre, et venir à la prochaine.'),
     h('p', { class: 'discret' }, 'Le compte est facultatif. Seuls les amis que tu acceptes voient ce que tu publies. Tes spots, tes notes et ton poids ne partent jamais.'),
     comptePartage() ? [h('a', { class: 'bouton', href: adresseConnexion() }, 'Se connecter'),
       h('p', { class: 'discret' }, `Tu passes par ${new URL(reseau.adresseCompte).host} : un seul compte pour plusieurs sites. Cairn ne voit jamais ton mot de passe.`), confidentialite()] : [reseau.inscriptions && h('a', { class: 'bouton', href: '#/compte/creer' }, 'Créer un compte'),
@@ -59,6 +60,7 @@ export function ecranAmis() {
     vuesAccueil(), panne(),
     reseau.recues.length > 0 && h('section', { class: 'carte avis' }, h('h2', {}, 'Demandes reçues'), h('ul', { class: 'liste' }, reseau.recues.map((a) => h('li', { class: 'ligne' }, avatar(a.pseudo), h('span', { class: 'pousse fort' }, a.pseudo),
       boutonSur('Refuser', 'Sûr ?', () => retirerAmi(a.id)), boutonEnvoi('Accepter', async () => { await accepterAmi(a.id); message(`Toi et ${a.pseudo}, vous êtes amis.`); }, 'lien'))))),
+    reseau.amis.length > 0 && carteProposees(),
     h('section', { class: 'carte' }, h('h2', {}, reseau.amis.length ? pluriel(reseau.amis.length, 'ami') : 'Ajoute tes amis'),
       h('ul', { class: 'liste' }, reseau.amis.map((a) => h('li', {}, h('a', { class: 'ligne', href: `#/ami/${encodeURIComponent(a.id)}` }, a.fiche ? pastille(a.fiche.rang) : avatar(a.pseudo),
         h('span', { class: 'pousse' }, h('span', { class: 'fort bloc' }, a.pseudo), h('span', { class: 'discret' }, a.fiche ? `Niveau ${a.fiche.niveau}` : 'Ne partage pas ses stats')), icone('droite'))))),

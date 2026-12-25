@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { runInNewContext } from 'node:vm';
+import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
 import { calculer } from '../outils/preparer.mjs';
 
@@ -64,7 +65,7 @@ test('l’appli continue de marcher avec une APK trop vieille', async () => {
 test('l’APK demande le minimum et n’ouvre que Cairn en https', () => {
   const source = (f) => readFileSync(new URL(`../outils/android/${f}`, import.meta.url), 'utf8');
   const manifeste = source('AndroidManifest.xml'), java = source('java/Pont.java'), ecran = source('java/Ecran.java');
-  assert.deepEqual([...manifeste.matchAll(/permission\.([A-Z_]+)"/g)].map((m) => m[1]).sort(), ['ACCESS_COARSE_LOCATION', 'ACCESS_FINE_LOCATION', 'CAMERA', 'INTERNET', 'VIBRATE']);
+  assert.deepEqual([...manifeste.matchAll(/permission\.([A-Z_]+)"/g)].map((m) => m[1]).sort(), ['ACCESS_COARSE_LOCATION', 'ACCESS_FINE_LOCATION', 'CAMERA', 'INTERNET', 'REQUEST_INSTALL_PACKAGES', 'UPDATE_PACKAGES_WITHOUT_USER_ACTION', 'VIBRATE']);
   assert.match(manifeste, /allowBackup="false"/);
   assert.match(manifeste, /usesCleartextTraffic="false"/);
   assert.match(source('fabriquer.mjs'), /'https:\/\/simeongarin-star\.github\.io\/cairn\/'/);
@@ -93,6 +94,27 @@ test('l’APK demande le minimum et n’ouvre que Cairn en https', () => {
   const voulues = fichiers.filter((x) => /^js\/.*\.js$/.test(x)).flatMap((f) => [...lire(f).matchAll(/\b(?:android|parAndroid)\('(\w+)'/g)].map((m) => m[1]));
   for (const nom of voulues) assert.ok(promises.includes(nom), nom);
 });
+test('l’APK ne se met à jour qu’avec le fichier de Cairn, vérifié', () => {
+  const source = (f) => readFileSync(new URL(`../outils/android/${f}`, import.meta.url), 'utf8');
+  const m = source('java/MiseAJour.java'), pont = source('java/Pont.java');
+  assert.match(m, /new URL\(Reglages\.ADRESSE \+ "apk\/Cairn\.apk"\)/); assert.equal([...m.matchAll(/new URL\(/g)].length, 1); // l'adresse ne vient jamais de la page
+  assert.match(m, /setInstanceFollowRedirects\(false\)/); assert.match(m, /"\[0-9a-f\]\{64\}"/);
+  assert.match(m, /if \(!empreinte\.equals\(empreinteDe\(fichier\(c\)\)\)\) throw/);
+  assert.match(m, /!c\.getPackageName\(\)\.equals\(p\.packageName\) \|\| numero\(p\) != voulue/);
+  assert.match(pont, /miseAJour\(int numero, String empreinte\)/); assert.match(pont, /installerApk\(\)/);
+  assert.match(source('AndroidManifest.xml'), /name="\.MiseAJour\$Suite" android:exported="false"/);
+  // L'APK publique ne contient aucune adresse de serveur, et celle qui est publiée est bien celle annoncée.
+  assert.match(source('fabriquer.mjs'), /!publier && existsSync\(fichier\)/);
+  const annonce = JSON.parse(readFileSync(new URL('../app/apk/version.json', import.meta.url), 'utf8'));
+  assert.equal(createHash('sha256').update(readFileSync(new URL('../app/apk/Cairn.apk', import.meta.url))).digest('hex'), annonce.empreinte);
+  assert.match(source('fabriquer.mjs'), new RegExp(`numero: ${annonce.numero} \\}`));
+});
+test('une mise à jour ne coupe jamais ce qu’on est en train de faire', async () => {
+  const { peutRecharger } = await import('../app/js/plateforme/mise-a-jour.js');
+  const calme = { hash: '#/accueil', brouillons: false, saisie: false };
+  assert.ok(peutRecharger(calme)); assert.ok(peutRecharger({ ...calme, hash: '' }));
+  for (const x of [{ brouillons: true }, { saisie: true }, { hash: '#/gps' }, { hash: '#/proposer' }, { hash: '#/match' }, { hash: '#/filmer' }, { hash: '#/sos' }, { hash: '#/modifier/1' }]) assert.equal(peutRecharger({ ...calme, ...x }), false, JSON.stringify(x));
+});
 test('une mesure aux détails abîmés ne bloque pas l’écran', async () => {
   const { METHODES, resumeMesure } = await import('../app/js/logique/mesures.js');
   for (const methode of [...Object.keys(METHODES), '__proto__', 'constructor', undefined]) for (const details of [{}, { secondes: {}, touche: '<img>', marge: 'x' }, null, undefined]) assert.doesNotThrow(() => resumeMesure({ methode, details }));
@@ -110,4 +132,12 @@ test('chaque onglet et chaque lien interne mène à un écran', () => {
   for (const f of readdirSync(dossier)) for (const m of readFileSync(new URL(f, dossier), 'utf8').matchAll(/'(#\/[\w/-]+)'/g)) liens.add(m[1]);
   const perdus = [...liens].filter((l) => !routes.some((r) => r.test(l) || r.test(`${l}/x`) || r.test(`${l}x`)));
   assert.deepEqual(perdus, []);
+});
+test('chaque nom importé existe dans le fichier d’où il vient (sinon l’appli reste blanche)', () => {
+  let n = 0;
+  for (const f of fichiers.filter((x) => /^js\/.*\.js$/.test(x))) for (const [, noms, ou] of lire(f).matchAll(/^import \{([^}]+)\} from '(\.[^']+)';/gm)) {
+    const code = readFileSync(new URL(ou, new URL(f, APP)), 'utf8');
+    for (const nom of noms.split(',').map((x) => x.trim().split(' as ')[0]).filter(Boolean)) { n += 1; assert.match(code, new RegExp(`export (async )?(function\\*?|const|let|class) ${nom}\\b|export \\{[^}]*\\b${nom}\\b|export const [^;]*[,\\s]${nom} =`), `${f} : ${nom}`); }
+  }
+  assert.ok(n > 500);
 });

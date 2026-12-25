@@ -19,6 +19,7 @@ export const ECHAUFFEMENT = 'Échauffement 10 min : footing léger, talons-fesse
 export const ECHAUFFEMENTS = {
   10: [['Footing léger', 240, 'Tu dois pouvoir parler.'], ['Talons-fesses', 60, 'Petits pas, buste droit.'], ['Montées de genoux', 60, 'Sur l’avant du pied, sans forcer.'],
     ['Fentes en marchant', 120, 'Grand pas, genou arrière près du sol, dos droit.'], ['Petits sauts sur place', 120, 'De plus en plus haut, atterris sans bruit.']],
+  6: [['Marche tranquille', 240, 'Sans forcer.'], ['Mouvements lents', 120, 'Bouge seulement ce qui ne fait pas mal.']], // quand une zone fait mal
   5: [['Marche rapide ou petit footing', 120, 'Pour monter en température.'], ['Cercles de bras et d’épaules', 60, 'Vers l’avant, puis vers l’arrière.'], ['Squats sans poids', 60, 'Lentement, talons au sol.'], ['Pompes faciles ou gainage', 60, 'Sur les genoux si besoin : c’est juste pour chauffer.']],
 };
 // Pour ne pas se lasser : l'exercice de sauts change toutes les 2 semaines, le nombre de sauts non.

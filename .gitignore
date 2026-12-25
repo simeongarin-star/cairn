@@ -24,3 +24,5 @@
 *.jks
 *.keystore
 *.apk
+# Sauf celle qui met à jour les téléphones : publique et sans adresse (outils/android/fabriquer.mjs publier).
+!/app/apk/Cairn.apk

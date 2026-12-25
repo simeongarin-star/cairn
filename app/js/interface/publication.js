@@ -8,7 +8,8 @@ import { dateCourte, pluriel } from './textes.js';
 import { sportParId } from '../config/sports.js';
 import { vitesse, nombre, duree } from '../logique/nombres.js';
 import { adressePhoto } from '../plateforme/serveur.js';
-import { aimer, supprimerPublication } from '../donnees/amis.js';
+import { REPONSES } from '../config/social.js';
+import { aimer, repondre, supprimerPublication } from '../donnees/amis.js';
 
 export const avatar = (pseudo) => h('span', { class: 'avatar', 'aria-hidden': 'true' }, [...pseudo][0].toUpperCase());
 const chiffre = (nom, v) => h('div', {}, h('dt', { class: 'discret' }, nom), h('dd', {}, v));
@@ -50,6 +51,23 @@ function boutonJaime(p) {
   dessiner();
   return h('div', { class: 'pied' }, b, texte);
 }
+// Les réponses des amis, et la mienne : un appui la met, un autre la retire.
+function reponses(p) {
+  const zone = h('div', { class: 'reponses' });
+  let l = p.reponses ?? [], ouvert = false;
+  const nom = (mot) => REPONSES.find(([id]) => id === mot)?.[1];
+  const dessiner = () => {
+    const mienne = l.find((r) => r.moi)?.mot;
+    const bouton = (mot, r) => { const b = h('button', { type: 'button', class: 'puce', 'aria-pressed': String(mot === mienne), onclick: () => occuper(b, async () => { l = await repondre(p.id, mot === mienne ? null : mot); ouvert = false; dessiner(); }) }, r?.nombre > 1 ? `${nom(mot)} · ${r.nombre}` : nom(mot)); return b; };
+    zone.replaceChildren(...[
+      ...l.filter((r) => nom(r.mot)).map((r) => { const qui = [r.moi && 'Toi', ...r.noms].filter(Boolean), reste = r.nombre - qui.length;
+        return h('p', { class: 'discret' }, h('span', { class: 'fort' }, `${nom(r.mot)} : `), [...qui, reste > 0 && pluriel(reste, qui.length ? 'autre' : 'personne')].filter(Boolean).join(', ')); }),
+      !p.aMoi && (ouvert ? h('div', { class: 'puces-noms' }, REPONSES.map(([mot]) => bouton(mot, l.find((r) => r.mot === mot)))) : h('button', { type: 'button', class: 'lien', onclick: () => { ouvert = true; dessiner(); } }, mienne ? 'Changer ma réponse' : 'Répondre')),
+    ].filter(Boolean));
+  };
+  dessiner();
+  return p.reponses ? zone : null;
+}
 export function cartePublication(p, { carte = null, detail = false, aller = null } = {}) {
   const lien = `#/publication/${encodeURIComponent(p.id)}`;
   return h('article', { class: 'carte' },
@@ -64,6 +82,6 @@ export function cartePublication(p, { carte = null, detail = false, aller = null
     carte ?? (p.trace && h('a', { href: lien, 'aria-label': 'Voir le trajet sur la carte' }, dessinTrace(p.trace, p.sport))),
     (detail || p.sport === 'peche') && detailsPublies(p.stats),
     !detail && p.stats.muscu && h('a', { class: 'lien', href: lien }, `Voir ${pluriel(p.stats.muscu.exercices.length, 'exercice')}`),
-    boutonJaime(p),
+    boutonJaime(p), reponses(p),
     detail && p.aMoi && boutonSur('Supprimer la publication', 'Appuie encore pour supprimer', async () => { await supprimerPublication(p.id); aller?.('#/amis'); message('Publication supprimée. Ta séance reste dans ton journal.'); }, 'bouton danger'));
 }

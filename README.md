@@ -65,7 +65,11 @@ Puis ouvrir http://localhost:8123.
 
 ## Vie privée
 
-Aucune donnée personnelle n'est écrite dans le code. Sans compte, le profil et le journal ne quittent jamais le téléphone. Avec un compte, seul ce que tu publies part, pour tes amis acceptés. Les spots de pêche, les notes et le poids ne partent jamais. Le `.gitignore` bloque les sauvegardes et les fichiers GPX. Ne mets jamais une sauvegarde dans le dépôt : elle contient ton profil, tes activités, tes tracés GPS et tes spots. Elle peut être fermée par un mot de passe (`js/logique/coffre.js`, AES-GCM et PBKDF2 du navigateur) ; un mot de passe oublié ne se retrouve pas.
+Aucune donnée personnelle n'est écrite dans le code. Sans compte, le profil et le journal ne quittent jamais le téléphone. Avec un compte, seul ce que tu publies ou proposes part, pour tes amis acceptés. Les spots de pêche, les notes et le poids ne partent jamais. Le `.gitignore` bloque les sauvegardes et les fichiers GPX. Ne mets jamais une sauvegarde dans le dépôt : elle contient ton profil, tes activités, tes tracés GPS et tes spots. Elle peut être fermée par un mot de passe (`js/logique/coffre.js`, AES-GCM et PBKDF2 du navigateur) ; un mot de passe oublié ne se retrouve pas.
+
+**Sauvegarde automatique** (`js/donnees/sauvegarde-auto.js`), éteinte au départ : tes données sans les photos, fermées sur ton téléphone avant d'être envoyées au serveur des comptes. Le serveur ne reçoit ni le mot de passe ni la clé : il voit seulement la date et la taille. Il garde les 3 dernières.
+
+**SOS** (`js/ecrans/sos.js`) : la position reste à l'écran. Elle ne part que si tu l'envoies toi-même.
 
 ## Carte, GPS et trajets
 
@@ -99,17 +103,24 @@ BRouter et Waymarked Trails sont tenus par des bénévoles, sans limite d'usage 
 
 - **iPhone** : dans Safari, Partager puis « Sur l'écran d'accueil ». L'appli l'explique elle-même (`#/installer`), et le propose avant le profil : une fois installée, elle ne voit pas les données notées dans Safari.
 - **Android sans APK** : dans Chrome, « Installer l'application ».
-- **Android avec l'APK** : `outils/android` est une petite enveloppe qui ouvre l'appli en ligne. L'appli se garde elle-même hors ligne et se met à jour seule : l'APK ne change que si l'enveloppe change. Elle n'ouvre que Cairn (les autres liens vont dans le navigateur), et ne demande que la caméra et la position.
+- **Android avec l'APK** : `outils/android` est une petite enveloppe qui ouvre l'appli en ligne. Elle n'ouvre que Cairn (les autres liens vont dans le navigateur), et ne demande que la caméra, la position et, pour se mettre à jour, le droit d'installer.
 
 - **Widgets Android** (`java/Widget.java`, `java/Dessin.java`) : Démarrer, Ma semaine, Prochaine séance, Mon rang, Ma détente, Pêche. L'appli leur donne ce qu'il faut afficher (`js/logique/widgets.js`), sans nom, poids ni lieu. Ils ne vont jamais sur internet. Couleurs et icônes viennent de l'appli à la fabrication.
 - **Changer d'adresse** : `C:\Cairn-Android\adresse.json` dit quelle adresse ouvrir, où sont les pages de connexion, et l'ancienne adresse. Au premier lancement après une mise à jour, l'APK reprend les séances de l'ancienne adresse ; en cas d'échec, rien n'est perdu et on peut réessayer.
 
-Fabriquer l'APK : `node outils/android/fabriquer.mjs`, avec les outils Android et la clé de signature dans `C:\Cairn-Android`. **La clé ne va jamais dans le dépôt.** Sans elle, impossible de mettre à jour une APK déjà installée : garde une copie du dossier `cle`.
+### Les mises à jour automatiques
+
+- **L'appli** (iPhone, navigateur, intérieur de l'APK, `js/plateforme/mise-a-jour.js`) : elle cherche à l'ouverture, puis toutes les 30 minutes. La nouvelle version se met en place juste après l'ouverture ou quand on quitte l'appli, jamais pendant une séance ou un formulaire. Sinon, un message propose de le faire.
+- **L'APK** (`java/MiseAJour.java`, à partir de la 1.4) : elle lit `apk/version.json` à l'adresse de son serveur, télécharge `apk/Cairn.apk`, et vérifie l'empreinte, le nom et le numéro. Android vérifie la signature et refuse une version plus vieille. La première fois, il demande d'autoriser Cairn à installer ; ensuite, depuis Android 12, ça se fait en quittant l'appli.
+- **Publier une nouvelle APK** : augmenter `VERSION` dans `outils/android/fabriquer.mjs`, puis `node outils/android/fabriquer.mjs publier` et `npm run preparer`. Cette APK est publique et ne contient aucune adresse de serveur : chaque téléphone garde la sienne (`java/Adresse.java`). Pour une première installation, donner celle de `C:\Cairn-Android`, pas celle-là.
+
+Fabriquer l'APK à donner : `node outils/android/fabriquer.mjs`, avec les outils Android et la clé de signature dans `C:\Cairn-Android`. **La clé ne va jamais dans le dépôt.** Sans elle, impossible de mettre à jour une APK déjà installée : garde une copie du dossier `cle`.
 
 ## Comptes et amis
 
 - **« Mes amis » (en haut de l'accueil) n'apparaît que si l'appli est servie par `serveur/`.** Sur un simple hébergement de fichiers, l'appli reste sans compte.
-- **Publier** : séance, sortie ou prise de pêche, avec 4 photos au plus. Les amis peuvent aimer.
+- **Publier** : séance, sortie ou prise de pêche, avec 4 photos au plus. Les amis peuvent aimer et choisir une réponse toute prête (`app/js/config/social.js`). Pas de messages libres.
+- **Proposer une séance** : sport, jour, heure, et un lieu seulement si on l'écrit. Les amis répondent oui ou non. Elle s'efface après.
 - **Trajet** : caché, sauf si on choisit de le montrer. Le début et la fin sont alors coupés d'environ 600 m (`app/js/logique/partage.js`).
 - **Stats** : les amis voient les rangs et le graphique, jamais les mesures exactes. Désactivé au départ, et tenu à jour seulement depuis l'appareil où on l'a activé.
 - **Modifier** : le titre et le texte d'une publication se changent, et le trajet peut être retiré.

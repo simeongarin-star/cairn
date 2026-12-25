@@ -4,6 +4,27 @@ export const QUESTIONS = [
   { id: 'fatigue', nom: 'Tes jambes ?', choix: [[0, 'Fraîches'], [1, 'Normales'], [2, 'Lourdes']] },
   { id: 'sommeil', nom: 'Ta nuit ?', choix: [[0, 'Bonne'], [1, 'Moyenne'], [2, 'Mauvaise']] },
 ];
+// « Où as-tu mal ? » evite : les exercices qui font travailler cette zone. seances : les séances entières à éviter. bas : la zone sert à courir et à sauter.
+// De quoi rester prudent, pas un diagnostic. Dans le doute, un exercice est dans la liste.
+const SQUATS = ['squat', 'squat-bulgare', 'fentes', 'presse', 'squat-saute'], SOULEVES = ['souleve-de-terre', 'trap-bar', 'souleve-roumain'], POUSSER = ['developpe-couche', 'developpe-halteres', 'developpe-militaire', 'pompes', 'dips'], TIRER = ['rowing', 'tirage', 'tractions'];
+const COURIR = ['facile', 'rythme', 'longue'], SAUTER = ['force', 'dunk'];
+export const ZONES_CORPS = [
+  { id: 'epaule', nom: 'Épaule', de: 'à l’épaule', cote: 'gauche', evite: [...POUSSER, ...TIRER, 'elevations', 'triceps'], seances: ['shoot', 'dunk'] },
+  { id: 'dos', nom: 'Dos', de: 'au dos', cote: 'gauche', bas: true, evite: [...SQUATS, ...SOULEVES, 'rowing', 'developpe-militaire', 'hip-thrust', 'abdos', 'releves-jambes', 'dips'], seances: [...COURIR, ...SAUTER, 'velo', 'shoot'] },
+  { id: 'hanche', nom: 'Hanche ou aine', de: 'à la hanche', cote: 'gauche', bas: true, evite: [...SQUATS, ...SOULEVES, 'hip-thrust', 'releves-jambes', 'abdos'], seances: [...COURIR, ...SAUTER, 'velo', 'shoot'] },
+  { id: 'genou', nom: 'Genou', de: 'au genou', cote: 'gauche', bas: true, evite: [...SQUATS, ...SOULEVES, 'hip-thrust', 'mollets'], seances: [...COURIR, ...SAUTER, 'velo', 'shoot'] },
+  { id: 'bras', nom: 'Coude ou poignet', de: 'au bras', cote: 'droite', evite: [...POUSSER, ...TIRER, 'curl', 'triceps', 'souleve-de-terre', 'trap-bar', 'souleve-roumain', 'elevations'], seances: ['shoot', 'dunk'] },
+  { id: 'cuisse', nom: 'Cuisse', de: 'à la cuisse', cote: 'droite', bas: true, evite: [...SQUATS, ...SOULEVES, 'hip-thrust', 'releves-jambes'], seances: [...COURIR, ...SAUTER, 'velo', 'shoot'] },
+  { id: 'mollet', nom: 'Mollet ou tibia', de: 'au mollet', cote: 'droite', bas: true, evite: [...SQUATS, ...SOULEVES, 'mollets'], seances: [...COURIR, ...SAUTER, 'velo', 'shoot'] },
+  { id: 'cheville', nom: 'Cheville ou pied', de: 'à la cheville', cote: 'droite', bas: true, evite: [...SQUATS, ...SOULEVES, 'mollets'], seances: [...COURIR, ...SAUTER, 'velo', 'shoot'] },
+];
+// Ce qui peut prendre la place d'un exercice retiré : le premier qui ne touche aucune zone douloureuse.
+export const A_LA_PLACE = {
+  salle: [['developpe-couche', 'Développé couché : 2 × 8'], ['tirage', 'Tirage poulie haute : 2 × 10'], ['curl', 'Curl biceps : 2 × 12'], ['presse', 'Presse à cuisses : 2 × 12'], ['hip-thrust', 'Hip thrust : 2 × 12'], ['gainage', 'Gainage : 3 × 30 s'], ['abdos', 'Relevés de buste : 2 × 12'], ['mollets', 'Mollets debout : 2 × 12']],
+  maison: [['pompes', 'Pompes : 2 × 10'], ['fentes', 'Fentes : 2 × 8 par jambe'], ['abdos', 'Relevés de buste : 2 × 12'], ['gainage', 'Gainage : 3 × 30 s'], ['releves-jambes', 'Relevés de jambes : 2 × 10'], ['mollets', 'Mollets debout : 2 × 12']],
+};
+export const ECHAUFFEMENT_DOUX = 'Échauffement 6 min : marche tranquille, puis mouvements lents là où ça ne fait pas mal';
+export const URGENCES = 'Mal à la poitrine, malaise, choc à la tête, ou membre déformé : tu arrêtes tout et tu appelles le 15 ou le 112.';
 export const LIMITES = {
   joursDeSauts: 4,   // sur 7 jours, matchs et club compris. Choix prudent, pas un chiffre d'étude.
   gene: 3,           // une gêne notée 3 fois en 7 jours : il faut la montrer
