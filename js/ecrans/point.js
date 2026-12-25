@@ -13,7 +13,7 @@ import { atelier } from './story.js';
 // [ce qu'on fait, où aller]
 const FAIRE = {
   detente: ['Saute sur place, sans élan. La caméra mesure.', '#/test/detente'], vitesse: ['Sprint de 28 m, départ arrêté. La caméra mesure.', '#/test/vitesse'],
-  shoot: ['Une séance de 20 tirs ou plus, comme d’habitude.', '#/shoot'], force: ['Développé couché : une série de 3 à 12 répétitions, sans aller au maximum. Quelqu’un à côté de toi.', '#/stat/force'],
+  shoot: ['Une séance de 20 tirs ou plus, comme d’habitude.', '#/basket'], force: ['Développé couché : une série de 3 à 12 répétitions, sans aller au maximum. Quelqu’un à côté de toi.', '#/stat/force'],
 };
 const lire = () => lirePoint({ points: etat.profil?.points, mesures: etat.mesures }, jourLocal());
 const ecartLisible = (l) => (l.ecart === 0 ? 'pareil' : `${signe(l.ecart)}${afficherValeur(l.stat, Math.abs(l.ecart))}`);
@@ -32,6 +32,7 @@ export function ecranPoint({ rafraichir }) {
   return { titre: 'Où j’en suis', retour: '#/profil', contenu: [
     !p.dernier && h('section', { class: 'carte' }, h('h2', {}, 'Quatre tests, toutes les 6 semaines'), h('p', {}, 'Détente, sprint, tirs et force. Toujours les mêmes, pour voir si ton entraînement marche. Tu as une semaine pour les faire, dans l’ordre que tu veux.'),
       h('p', { class: 'discret' }, 'Fais-les reposé, bien échauffé, et jamais deux tests durs le même jour si tu es fatigué. Une douleur ? Attends qu’elle passe.'), bouton('Commencer')),
+    h('details', { class: 'carte consignes' }, h('summary', {}, 'Bien faire chaque test, en images'), h('ul', { class: 'liste' }, p.lignes.map((l) => h('li', {}, h('a', { class: 'ligne', href: `#/tuto/${l.stat.id}` }, h('span', { class: 'pousse fort' }, l.stat.nom), icone('droite')))))),
     p.dernier && h('section', { class: 'carte' }, h('div', { class: 'entre' }, h('h2', {}, p.enCours ? `${p.faits} sur 4` : 'Avant, après'), h('span', { class: 'discret' }, p.enCours ? `encore ${pluriel(p.reste, 'jour')}` : dateCourte(p.dernier))),
       p.avant && h('p', { class: 'discret' }, `Du ${dateCourte(p.avant)} au ${dateCourte(p.dernier)}.`),
       h('ul', { class: 'liste' }, p.lignes.map(ligne)),

@@ -1,0 +1,48 @@
+/* Les tutos des tests : le bonhomme, les bons et les mauvais gestes. */
+.dessin-test { display: block; width: 100%; height: auto; border-radius: var(--arrondi); background: var(--surface-2); }
+.dessin-test path, .dessin-test line { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.dessin-test .t-corps { stroke: var(--encre); stroke-width: 9; }
+.dessin-test .t-corps.loin { stroke: var(--encre-2); }
+.dessin-test .t-corps.gros { stroke-width: 13; }
+.t-tete { fill: var(--encre); }
+.dessin-test .t-sol { stroke: var(--encre-2); stroke-width: 3; }
+.dessin-test .t-mur, .dessin-test .t-poteau { stroke: var(--encre-2); stroke-width: 5; }
+.dessin-test .t-pied-banc { stroke: var(--encre-2); stroke-width: 4; }
+.dessin-test .t-pointille { stroke: var(--encre-2); stroke-width: 2.5; stroke-dasharray: 2 7; }
+.dessin-test .t-vue { stroke: var(--graphique); stroke-width: 2.5; stroke-dasharray: 6 7; }
+.dessin-test .t-fleche { stroke: var(--encre-2); stroke-width: 3.5; }
+.dessin-test .t-fleche.vert { stroke: var(--ton-rando); }
+.dessin-test .t-fleche.rouge { stroke: var(--danger); }
+.dessin-test .t-arrivee { stroke: var(--ton-basket); stroke-width: 4; }
+.dessin-test .t-signe { stroke: var(--surface); stroke-width: 3.5; }
+.dessin-test .t-croix { stroke: var(--surface-2); stroke-width: 2.5; }
+.t-bon, .t-barre-ok { fill: var(--ton-rando); }
+.t-faux, .t-barre-faux { fill: var(--danger); }
+.t-rate { fill: var(--encre-2); }
+.t-reste { fill: none; stroke: var(--ton-rando); stroke-width: 2.5; stroke-dasharray: 5 5; }
+.t-objet, .t-disque { fill: var(--graphique); }
+.t-trou { fill: var(--surface-2); }
+.t-banc { fill: var(--encre-2); }
+.dessin-test .t-barre { stroke: var(--encre-2); stroke-width: 5; }
+.t-image, .t-terrain, .t-piste { fill: var(--surface); stroke: var(--encre-2); stroke-width: 2; }
+.t-pelouse { fill: var(--surface-2); }
+.t-ligne, .dessin-test path.t-ligne { fill: none; stroke: var(--encre-2); stroke-width: 2; }
+.t-cadran { fill: none; stroke: var(--surface); stroke-width: 9; }
+.dessin-test .t-arc { stroke: var(--graphique); stroke-width: 9; }
+.t-ballon { fill: var(--ton-basket); }
+.dessin-test .t-couture { stroke: var(--surface-2); stroke-width: 1.5; }
+.t-cercle, .dessin-test path.t-cercle { fill: none; stroke: var(--ton-basket); stroke-width: 5; }
+.dessin-test .t-filet { stroke: var(--encre-2); stroke-width: 2; }
+.t-trace { fill: var(--ton-basket); }
+.dessin-test path.t-zone { fill: var(--ton-rando); opacity: .5; }
+.t-texte { fill: var(--encre); font: 600 15px var(--police-titre); }
+.t-texte.gros { font-size: 19px; }
+.t-texte.clair { fill: var(--surface); }
+.erreur-test { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--e1) var(--e3); align-items: start; padding: var(--e3) 0; }
+.erreur-test p { margin: 0; }
+.erreur-test .discret { grid-column: 1 / -1; }
+.effet-test { padding: 3px var(--e2); border: var(--trait) solid currentColor; border-radius: var(--arrondi); font: var(--gras) var(--texte-petit)/1.3 var(--police-titre); white-space: nowrap; }
+.effet-test.bon { color: var(--danger); }
+.effet-test.bas { color: var(--accent); }
+.effet-test.hasard { color: var(--encre-2); }
+.lien-tuto > .icone:first-child { color: var(--ton-rando); }

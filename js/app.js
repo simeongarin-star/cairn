@@ -56,6 +56,7 @@ const ROUTES = [
   [/^#\/peche\/noeuds$/, 'noeuds.ecranNoeuds', 'sports'],
   [/^#\/noeud\/([^/]+)$/, 'noeuds.ecranNoeud', 'sports'],
   [/^#\/montage\/([^/]+)$/, 'noeuds.ecranMontage', 'sports'],
+  [/^#\/tuto\/([^/]+)$/, 'tutos-tests.ecranTuto', 'profil'],
   [/^#\/quand$/, 'quand.ecranQuand', 'journal'],
   [/^#\/grande-sortie$/, 'grande-sortie.ecranGrandeSortie', 'journal'],
   [/^#\/coordination(?:\/(detente|basket))?$/, 'coordination.ecranCoordination', 'sports'],
