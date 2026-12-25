@@ -25,6 +25,15 @@ export const CIBLES = [
   { id: 'truite', nom: 'Truite', min: 7, max: 16, tropChaud: 20 },
   { id: 'carpe', nom: 'Carpe, blancs', min: 14, max: 26 },
 ];
+// Les poissons que l'on peut chercher sur la carte. codes : ceux de l'OFB. L'ordre compte : il est écrit dans app/donnees/poissons.json. Pour en ajouter un, le mettre à la fin (30 au plus), puis relancer outils/poissons.mjs.
+export const RELEVES = [
+  { id: 'truite', nom: 'Truite', codes: ['TRF'], cible: 'truite' }, { id: 'arc-en-ciel', nom: 'Truite arc-en-ciel', codes: ['TAC'], cible: 'truite' }, { id: 'ombre', nom: 'Ombre', codes: ['OBR'], cible: 'truite' },
+  { id: 'brochet', nom: 'Brochet', codes: ['BRO', 'ESX', 'BRA'], cible: 'carnassier' }, { id: 'sandre', nom: 'Sandre', codes: ['SAN'], cible: 'carnassier' }, { id: 'perche', nom: 'Perche', codes: ['PER'], cible: 'carnassier' },
+  { id: 'black-bass', nom: 'Black-bass', codes: ['BBG'], cible: 'carnassier' }, { id: 'silure', nom: 'Silure', codes: ['SIL'], cible: 'carnassier' },
+  { id: 'carpe', nom: 'Carpe', codes: ['CCO', 'CMI', 'CCU'], cible: 'carpe' }, { id: 'tanche', nom: 'Tanche', codes: ['TAN'], cible: 'carpe' }, { id: 'gardon', nom: 'Gardon', codes: ['GAR'], cible: 'carpe' }, { id: 'rotengle', nom: 'Rotengle', codes: ['ROT'], cible: 'carpe' },
+  { id: 'breme', nom: 'Brème', codes: ['BRE', 'BRB', 'BRX'], cible: 'carpe' }, { id: 'chevesne', nom: 'Chevesne', codes: ['CHE'], cible: 'carpe' }, { id: 'barbeau', nom: 'Barbeau', codes: ['BAF'], cible: 'carpe' }, { id: 'goujon', nom: 'Goujon', codes: ['GOU', 'GOX', 'GOL'], cible: 'carpe' },
+  { id: 'ablette', nom: 'Ablette', codes: ['ABL'], cible: 'carpe' },
+];
 // Part de l'écart avec l'air que l'eau rattrape en un jour : une grande masse d'eau change lentement.
 // Rivière : comparé à 9 séries de mesures publiques (Hub'Eau), environ 2 °C d'erreur en moyenne, plus de 5 °C au pire. Canal et étang : pas vérifié.
 // Pas de lac ni de mer : trop profonds, le calcul donnait 3 °C pour le lac d'Annecy en décembre.

@@ -195,7 +195,7 @@ test('consignes : chaque exercice du programme a la sienne', () => {
 
 // ---- circuits de l'IGN et poissons recensés ----
 import { relier, lireCircuits, fusionner as fusionnerCircuits, parLongueur, echantillon, poserAltitudes } from '../app/js/logique/circuits.js';
-import { lirePoissons } from '../app/js/logique/peche.js';
+
 import { ATHLETES } from '../app/js/config/athletes.js';
 import { filtrerAthletes } from '../app/js/logique/modeles.js';
 
@@ -219,11 +219,6 @@ test('les altitudes manquantes sont complétées entre deux points connus', () =
   const points = Array.from({ length: 11 }, (_, i) => [45 + i * 0.001, 6]);
   assert.deepEqual([echantillon(points, 2)[0], echantillon(points, 2).at(-1)], [0, 10]);
   assert.deepEqual(poserAltitudes(points, [0, 10], [100, 200]).map((p) => Math.round(p[2])), [100, 110, 120, 130, 140, 150, 160, 170, 180, 190, 200]);
-});
-test('poissons recensés : du plus fréquent au plus rare', () => {
-  const x = (nom_commun_taxon, date_operation) => ({ nom_commun_taxon, date_operation });
-  assert.deepEqual(lirePoissons([x('Vairon', '2019-06-01'), x('Truite de riviere', '2019-06-01'), x('Truite de riviere', '2021-06-01'), x('Truite de riviere', '2021-06-01'), x('Ecrevisse signal', '2021-06-01')]), { especes: ['Truite de rivière', 'Vairon'], de: '2019', a: '2021' });
-  assert.equal(lirePoissons([]), null);
 });
 test('idoles : identifiants uniques, recherche sans accent, tri par genre et par style', () => {
   assert.equal(new Set(ATHLETES.map((a) => a.id)).size, ATHLETES.length);

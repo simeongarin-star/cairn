@@ -1,5 +1,6 @@
 // Transforme les étapes écrites d'une séance (« Sauts sur place : 3 × 5, 2 min de repos ») en moments à suivre un par un.
 import { ECHAUFFEMENTS } from '../config/programme.js';
+import { estCoordination, momentsCoordination } from './coordination.js';
 
 const REPOS = 90; // secondes, quand l'étape n'en parle pas
 const minutes = (s) => (s < 60 ? `${s} secondes` : s === 60 ? 'une minute' : s % 60 ? `${Math.floor(s / 60)} minute${s >= 120 ? 's' : ''} ${s % 60}` : `${s / 60} minutes`);
@@ -13,6 +14,7 @@ export function moments(etapes = []) {
     const repos = Number(t.match(/(\d+) min de repos/)?.[1] ?? 0) * 60 || REPOS, temps = t.match(/(?:^| : )(\d+) min\b/);
     if (echauffement && ECHAUFFEMENTS[echauffement[1]]) {
       for (const [titre, secondes, conseil] of ECHAUFFEMENTS[echauffement[1]]) liste.push({ genre: 'chrono', titre, secondes, conseil, partie: 'Échauffement' });
+    } else if (estCoordination(t)) { liste.push(...momentsCoordination(t));
     } else if (series || essais) {
       const total = Number((series ?? essais)[1]);
       for (let n = 1; n <= total; n++) {
@@ -31,12 +33,12 @@ export function moments(etapes = []) {
 export const regles = (etapes = []) => etapes.filter((t) => !/\d/.test(t));
 const SAUTE = /saut|bond|patineur|pas chass|contrebas/i;
 // Avec la muscu ou les tirs, le reste se note déjà en direct : on ne guide que l'échauffement et les sauts.
-export const aGuider = (etapes = []) => etapes.filter((t) => /^Échauffement/.test(t) || (/\d/.test(t) && SAUTE.test(t.split(' : ')[0])));
+export const aGuider = (etapes = []) => etapes.filter((t) => /^Échauffement/.test(t) || estCoordination(t) || (/\d/.test(t) && SAUTE.test(t.split(' : ')[0])));
 export const dureeGuidee = (liste) => Math.round(liste.reduce((t, m) => t + (m.secondes ?? 30), 0) / 60);
 
 // Ce que dit la voix au début d'un moment.
 export function phraseMoment(m, suivant = null) {
   if (m.genre === 'repos') return `Repos, ${minutes(m.secondes)}.${suivant && suivant.partie !== m.partie ? ` Ensuite, ${suivant.titre.toLowerCase()}.` : ''}`;
-  if (m.genre === 'chrono') return `${m.titre}, ${minutes(m.secondes)}.`;
+  if (m.genre === 'chrono') return m.partie === 'Coordination' ? `${m.titre}${m.detail ? `, ${m.detail.toLowerCase()}` : ''}. ${m.conseil ?? ''}`.trim() : `${m.titre}, ${minutes(m.secondes)}.`;
   return `${m.titre}. ${m.detail ?? ''}`.trim();
 }

@@ -488,6 +488,11 @@ body:has(#onglets:not([hidden])) #messages:not(:empty) { padding-bottom: 32px; }
   .boite.part { transition: opacity var(--sortie) ease-in; }
 }
 
+/* Coordination : un exercice par ligne, son travail au-dessus */
+.exos-coordination { display: grid; padding: 0; list-style: none; }
+.exos-coordination li { padding: var(--e3) 0; }
+.exos-coordination li + li { border-top: var(--trait) solid var(--bord); }
+
 /* Ce qu'on a le droit d'utiliser au bord de l'eau : une icône et un mot, jamais la couleur seule */
 .fiche-eau, .materiel { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--e3); }
 .nom-eau { font-size: var(--texte-moyen); }

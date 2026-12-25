@@ -14,6 +14,7 @@ import { jourLocal, jourValide } from '../logique/dates.js';
 import { lireNombre, nombre } from '../logique/nombres.js';
 import { dateCourte } from '../interface/textes.js';
 import { RANGS } from '../config/seuils.js';
+import { raccourcis } from '../interface/bandeau.js';
 
 const methodeChoisie = {};
 
@@ -37,6 +38,7 @@ export function ecranStat({ id, rafraichir }) {
       h('p', { class: 'discret' }, stat.aide)),
     autre && h('a', { class: 'carte avis', href: `#/stat/${paire}` }, autre.valeur === null ? `Mesure aussi ta ${paire === 'elan' ? 'détente avec élan' : 'détente sans élan'}` : `${paire === 'elan' ? 'Avec élan' : 'Sans élan'} : ${afficherValeur(autre.stat, autre.valeur)}`),
     stat.filme && h('a', { class: 'bouton', href: `#/test/${stat.id}` }, 'Faire le test avec la caméra'),
+    paire && h('section', { class: 'carte serree' }, raccourcis([['chrono', 'rando', 'Coordination pour sauter', 'Élan, appuis et réception, 5 minutes guidées', '#/coordination/detente']])),
     s.historique.length > 1 && h('section', { class: 'carte' }, h('h2', {}, 'Ma progression'),
       courbe(s.historique.map(({ date, valeur }) => ({ date, valeur })).reverse(), stat.unite, stat.decimales),
       stat.sens === 'bas' && h('p', { class: 'discret' }, 'Plus la courbe descend, plus tu es rapide.')),

@@ -31,6 +31,8 @@ Puis ouvrir http://localhost:8123.
 | les fonds de carte et les sports à trajet | `app/js/config/cartes.js` |
 | les séances de l'assistant de programme | `app/js/config/programme.js` |
 | les espèces de poissons | `app/js/config/peche.js` |
+| les exercices de coordination | `app/js/config/coordination.js` |
+| les poissons trouvés partout en France | `node outils/poissons.mjs`, une fois par an, puis `npm run preparer` |
 | les règles et les conseils du coach | `app/js/config/coach.js` |
 | les couleurs (sports, rangs), polices, espacements, arrondis | `app/style/variables.css` |
 | les hauts de page colorés des sports | `app/js/interface/bandeau.js` |
@@ -89,13 +91,14 @@ Tous gratuits et sans clé. Ils sont dans `app/js/config/cartes.js` et `app/js/p
 |---|---|---|
 | OpenStreetMap, OpenTopoMap, IGN | fonds de carte et satellite | la zone affichée |
 | Waymarked Trails, IGN | circuits de rando et de vélo, altitudes | la zone affichée, le tracé du circuit ouvert |
-| Hub'Eau (OFB) | poissons recensés autour de l'eau touchée | l'endroit touché, arrondi à 1 km |
 | IGN Géoplateforme | recherche de lieux (France) | le texte cherché |
 | BRouter | trajets, boucles, nouveau chemin si on se trompe, retour au départ | le départ, les points choisis, l'arrivée ; ta position au moment du nouveau calcul |
 | Open-Meteo | météo de pêche | une position arrondie à 10 km |
-| IGN (BD TOPO) | reconnaître la rivière ou le lac | le point touché |
+| IGN (BD TOPO) | reconnaître la rivière ou le lac, placer les étangs | le point touché, la zone affichée sur la carte de pêche |
 | Géo-IDE (État) | catégorie de pêche 1 ou 2 | la zone autour du point |
-| equipements.sports.gouv.fr | terrains de basket | la zone cherchée |
+| equipements.sports.gouv.fr | terrains de basket, sites de pêche | la zone cherchée |
+
+Les poissons trouvés dans les rivières (Hub'Eau, OFB, Licence Ouverte) sont dans l'appli, `app/donnees/poissons.json` : personne ne sait où tu regardes.
 
 BRouter et Waymarked Trails sont tenus par des bénévoles, sans limite d'usage publiée : l'appli envoie une demande à la fois et garde les réponses en mémoire. Seule la carte IGN d'un trajet choisi peut être gardée pour le hors-ligne (`js/logique/tuiles.js`, licence ouverte), jamais celle d'OpenStreetMap, qui l'interdit.
 

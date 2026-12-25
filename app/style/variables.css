@@ -76,6 +76,8 @@
   --rang-s: #f5bd1f; --sur-rang-s: #33230a;
   /* Une couleur par sport : tuiles, bandeaux et tracés sur la carte */
   --ami: #b4530a; /* l'ami, sur le graphique comparé */
+  --un: 0%; --deux: 0%; --eau: 0%; /* parts de l’anneau d’une bulle, écrites par la carte */
+  --cat-1: var(--sport-course); --cat-2: var(--sport-basket); --encre-carte: #4c5b6b; --sur-cat: #ffffff; --encre-bulle: #0f1b2a; /* pêche : 1re, 2e, catégorie inconnue */
   --sport-basket: #c94b08;
   --sport-muscu: #c2264f;
   --sport-course: #7b45d1;

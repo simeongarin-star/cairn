@@ -2,6 +2,7 @@
 import { LIMITES, JAMBES, HAUT, ZONES_CORPS, A_LA_PLACE, ECHAUFFEMENT_DOUX } from '../config/coach.js';
 import { EXERCICES } from '../config/exercices.js';
 import { SEANCES } from '../config/programme.js';
+import { estCoordination } from './coordination.js';
 import { ajouterJours } from './dates.js';
 import { numeroJour, genreDe } from './programme.js';
 
@@ -73,10 +74,10 @@ export function sansZones(seance, zones, lieu = 'maison') {
   const mal = (exo) => zones.some((z) => z.evite.includes(exo)), bas = zones.some((z) => z.bas), avant = seance.exercices ?? [];
   if (!avant.length) return null;
   const otes = avant.filter(mal), restent = avant.filter((e) => !mal(e));
-  const saute = (t) => bas && SECOUE.test(t.split(' : ')[0]), chauffe = (t) => /^Échauffement/.test(t);
+  const saute = (t) => bas && (SECOUE.test(t.split(' : ')[0]) || estCoordination(t)), chauffe = (t) => /^Échauffement/.test(t);
   // « Montées sur pointes » n'est pas dans la liste des exercices à noter, mais elle fait quand même travailler le mollet.
   const enTrop = (t) => !chauffe(t) && (saute(t) || otes.some((e) => etapeDe(e, t)) || (mal('mollets') && etapeDe('mollets', t)));
-  const etapes = (seance.etapes ?? []).filter((t) => !enTrop(t)), retirees = (seance.etapes ?? []).filter(enTrop).map((t) => t.split(' : ')[0]);
+  const etapes = (seance.etapes ?? []).filter((t) => !enTrop(t)), retirees = (seance.etapes ?? []).filter(enTrop).map((t) => (estCoordination(t) ? 'Coordination' : t.split(' : ')[0]));
   if (!retirees.length && !otes.length) return { ...seance, retirees: [], ajoutees: [] };
   const plus = A_LA_PLACE[lieu].filter(([e]) => !mal(e) && !restent.includes(e)).slice(0, Math.max(0, Math.min(avant.length, 4) - restent.length));
   if (restent.length + plus.length < 2) return null;

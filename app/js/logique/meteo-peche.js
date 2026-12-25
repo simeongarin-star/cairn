@@ -1,5 +1,6 @@
 // Météo de pêche. Tout est une estimation : la note aide à choisir une heure, elle ne promet pas de poisson.
 import { CIBLES, INERTIE } from '../config/peche.js';
+import { ajouterJours } from './dates.js';
 
 // Range la réponse d'Open-Meteo heure par heure et jour par jour.
 export function lireMeteo({ hourly: x, daily: j }) {
@@ -59,6 +60,15 @@ export function meilleursCreneaux(heures) {
   if (!un) return [];
   const deux = paires.filter((p) => Math.abs(p.i - un.i) > 2 && p.note >= 45).sort((a, b) => b.note - a.note || a.i - b.i)[0];
   return [un, deux].filter(Boolean).map((p) => ({ de: Number(p.debut.quand.slice(11, 13)), a: Number(p.fin.quand.slice(11, 13)) + 1, note: Math.round(p.note), niveau: niveauNote(p.note), raisons: [...new Set([...p.debut.raisons, ...p.fin.raisons])].slice(0, 3) }));
+}
+// Le meilleur créneau d'aujourd'hui ou, s'il est trop tard, celui de demain. orage : aucun créneau sans danger. null = pas de prévision.
+export function prochainMoment(meteo, eau, cible, jour, maintenant) {
+  for (const j of [jour, ajouterJours(jour, 1)]) {
+    const heures = heuresPeche(meteo, j, eauEstimee(meteo.jours, j, eau), cible, maintenant), [mieux] = meilleursCreneaux(heures);
+    if (mieux) return { jour: j, ...mieux };
+    if (heures.length > 1) return { jour: j, orage: true };
+  }
+  return null;
 }
 // La pression sur 6 heures : beaucoup de pêcheurs la suivent, mais les preuves manquent. On la montre sans la compter.
 export function tendancePression(heures, quand) {

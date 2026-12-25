@@ -15,6 +15,7 @@ import { preparerSortie } from './gps.js';
 import { vuesSuivi } from '../interface/vues.js';
 import { raccourcis } from '../interface/bandeau.js';
 import { avisCalendrier } from './calendrier.js';
+import { carteAjoutCoordination } from './coordination.js';
 
 const JOURS = ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi', 'Dimanche'];
 const vue = { decalage: 0 };
@@ -37,6 +38,7 @@ export function ecranPlanning({ rafraichir }) {
     etat.brouillons.guidee && h('a', { class: 'bouton', href: '#/guidee' }, 'Reprendre ma séance en cours'),
     avisCalendrier(),
     vue.decalage === 0 && carteRatees(aujourdhui),
+    vue.decalage === 0 && carteAjoutCoordination(),
     h('section', { class: 'carte' },
       h('div', { class: 'periode' },
         h('button', { type: 'button', id: 'semaine-avant', class: 'rond', 'aria-label': 'Semaine précédente', onclick: () => changer(vue.decalage - 1) }, icone('gauche')),

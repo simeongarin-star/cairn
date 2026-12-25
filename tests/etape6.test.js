@@ -101,8 +101,8 @@ test('toutes les séances du programme se guident sans trou', () => {
   const dunk = SEANCES.dunk.toujours({ series: 3 }).etapes, l = moments(dunk);
   assert.equal(l.slice(0, 5).reduce((t, m) => t + m.secondes, 0), 600); assert.equal(l.filter((m) => m.detail?.startsWith('Essai')).length, 8);
   assert.ok(l.some((m) => m.genre === 'repos' && m.secondes === 120)); assert.deepEqual(regles(dunk), ['Arrête dès que tu sautes moins haut']); assert.ok(dureeGuidee(l) > 25);
-  assert.deepEqual(aGuider(SEANCES.shoot.toujours().etapes), ['Échauffement 5 min']);
-  assert.equal(aGuider(SEANCES.force.salle({ series: 3 }).etapes).length, 2);
+  assert.deepEqual(aGuider(SEANCES.shoot.toujours().etapes).map((t) => t.split(' : ')[0]), ['Échauffement 5 min', 'Coordination 5 min']);
+  assert.equal(aGuider(SEANCES.force.salle({ series: 3 }).etapes).length, 3);
 });
 test('pêche : seuls les poissons gardés comptent, et les nombres collent au règlement recopié', () => {
   const { limites, quotas } = REGLES_LOCALES[63], g = (espece, gardee = true) => ({ espece, gardee });

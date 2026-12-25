@@ -7,13 +7,13 @@ export const QUESTIONS = [
 // « Où as-tu mal ? » evite : les exercices qui font travailler cette zone. seances : les séances entières à éviter. bas : la zone sert à courir et à sauter.
 // De quoi rester prudent, pas un diagnostic. Dans le doute, un exercice est dans la liste.
 const SQUATS = ['squat', 'squat-bulgare', 'fentes', 'presse', 'squat-saute'], SOULEVES = ['souleve-de-terre', 'trap-bar', 'souleve-roumain'], POUSSER = ['developpe-couche', 'developpe-halteres', 'developpe-militaire', 'pompes', 'dips'], TIRER = ['rowing', 'tirage', 'tractions'];
-const COURIR = ['facile', 'rythme', 'longue'], SAUTER = ['force', 'dunk'];
+const COURIR = ['facile', 'rythme', 'longue'], SAUTER = ['force', 'dunk', 'appuis', 'ballon'];
 export const ZONES_CORPS = [
-  { id: 'epaule', nom: 'Épaule', de: 'à l’épaule', cote: 'gauche', evite: [...POUSSER, ...TIRER, 'elevations', 'triceps'], seances: ['shoot', 'dunk'] },
+  { id: 'epaule', nom: 'Épaule', de: 'à l’épaule', cote: 'gauche', evite: [...POUSSER, ...TIRER, 'elevations', 'triceps'], seances: ['shoot', 'dunk', 'ballon'] },
   { id: 'dos', nom: 'Dos', de: 'au dos', cote: 'gauche', bas: true, evite: [...SQUATS, ...SOULEVES, 'rowing', 'developpe-militaire', 'hip-thrust', 'abdos', 'releves-jambes', 'dips'], seances: [...COURIR, ...SAUTER, 'velo', 'shoot'] },
   { id: 'hanche', nom: 'Hanche ou aine', de: 'à la hanche', cote: 'gauche', bas: true, evite: [...SQUATS, ...SOULEVES, 'hip-thrust', 'releves-jambes', 'abdos'], seances: [...COURIR, ...SAUTER, 'velo', 'shoot'] },
   { id: 'genou', nom: 'Genou', de: 'au genou', cote: 'gauche', bas: true, evite: [...SQUATS, ...SOULEVES, 'hip-thrust', 'mollets'], seances: [...COURIR, ...SAUTER, 'velo', 'shoot'] },
-  { id: 'bras', nom: 'Coude ou poignet', de: 'au bras', cote: 'droite', evite: [...POUSSER, ...TIRER, 'curl', 'triceps', 'souleve-de-terre', 'trap-bar', 'souleve-roumain', 'elevations'], seances: ['shoot', 'dunk'] },
+  { id: 'bras', nom: 'Coude ou poignet', de: 'au bras', cote: 'droite', evite: [...POUSSER, ...TIRER, 'curl', 'triceps', 'souleve-de-terre', 'trap-bar', 'souleve-roumain', 'elevations'], seances: ['shoot', 'dunk', 'ballon', 'appuis'] },
   { id: 'cuisse', nom: 'Cuisse', de: 'à la cuisse', cote: 'droite', bas: true, evite: [...SQUATS, ...SOULEVES, 'hip-thrust', 'releves-jambes'], seances: [...COURIR, ...SAUTER, 'velo', 'shoot'] },
   { id: 'mollet', nom: 'Mollet ou tibia', de: 'au mollet', cote: 'droite', bas: true, evite: [...SQUATS, ...SOULEVES, 'mollets'], seances: [...COURIR, ...SAUTER, 'velo', 'shoot'] },
   { id: 'cheville', nom: 'Cheville ou pied', de: 'à la cheville', cote: 'droite', bas: true, evite: [...SQUATS, ...SOULEVES, 'mollets'], seances: [...COURIR, ...SAUTER, 'velo', 'shoot'] },
