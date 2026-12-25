@@ -1,6 +1,6 @@
 // h('p', { class: 'x' }, 'texte') crée un élément. Le texte n'est jamais lu comme du HTML,
 // donc une note ou une sauvegarde piégée ne peut pas exécuter de code.
-const SVG = new Set(['svg', 'path', 'circle', 'polygon', 'line', 'text', 'g', 'title', 'rect', 'polyline', 'defs', 'ellipse']);
+const SVG = new Set(['svg', 'path', 'circle', 'polygon', 'line', 'text', 'g', 'title', 'rect', 'polyline', 'defs', 'ellipse', 'clipPath']);
 
 // Un « ? » ou une unité ne passe jamais seul à la ligne : on colle l'espace qui les précède.
 const UNITES = 'km/h|km|cm|kg|min|XP|m|h|s|%|°C';

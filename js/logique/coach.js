@@ -4,11 +4,12 @@ import { EXERCICES } from '../config/exercices.js';
 import { SEANCES } from '../config/programme.js';
 import { estCoordination } from './coordination.js';
 import { ajouterJours } from './dates.js';
+import { enReprise, zoneAMenager } from './reprise.js';
 import { numeroJour, genreDe } from './programme.js';
 
 const LEGER = { series: 2, contrebas: false, allegee: true, variante: 0 };
 const NORMAL = { series: 2, contrebas: false, allegee: false, variante: 0 };
-export const aDesSauts = (s) => Boolean(SEANCES[genreDe(s)]?.sauts);
+export const aDesSauts = (s) => Boolean(SEANCES[genreDe(s)]?.sauts) || s.sauts === true; // sauts : une séance de reprise
 export const fabriquer = (genre, lieu = 'maison', c = NORMAL) => {
   const m = SEANCES[genre], contenu = (m.toujours ?? m[lieu])(c);
   return { genre, titre: m.titre, sport: m.sport, duree: m.duree, etapes: contenu.etapes, exercices: contenu.exercices, allegee: c.allegee };
@@ -94,8 +95,8 @@ export function suiviZones(formes, jour, nombre = 14) {
 }
 
 // Quand on sait où ça fait mal : on touche seulement à ce qui concerne cette zone.
-function avecZones({ forme, seance, lieu, haut, zones, rend }) {
-  const ou = nomsZones(zones), fort = forme.douleur === 2, bas = zones.some((z) => z.bas), bras = zones.some((z) => !z.bas), dit = `${fort ? 'tu as mal' : 'une gêne'} ${ou}`;
+function avecZones({ forme, seance, lieu, haut, zones, rend, dit }) {
+  const fort = forme.douleur === 2, bas = zones.some((z) => z.bas), bras = zones.some((z) => !z.bas);
   const permise = (genre, c) => {
     if (zones.some((z) => z.seances.includes(genre))) return null;
     const s = fabriquer(genre, lieu, c), x = s.exercices ? sansZones(s, zones, lieu) : s;
@@ -123,7 +124,8 @@ function avecZones({ forme, seance, lieu, haut, zones, rend }) {
 }
 
 // forme : { douleur, fatigue, sommeil, zones }. Renvoie { titre, raisons, medecin, repos, nouvelle } ; nouvelle = la séance à faire à la place, ou null.
-export function conseil({ forme, formes = [], seance = null, activites = [], seances = [], emploi = [] }, jour) {
+// reprise : le retour après une blessure en cours. Sa zone est ménagée comme si elle gênait, un peu moins à chaque étape.
+export function conseil({ forme, formes = [], seance = null, activites = [], seances = [], emploi = [], reprise = null }, jour) {
   const sautes = joursSautes(activites, seances, emploi, jour), hier = sautes.has(ajouterJours(jour, -1)), lieu = lieuDe(seances);
   const club = (d) => emploi.some((c) => c.type === 'club' && c.jour === numeroJour(d)), demain = ajouterJours(jour, 1);
   const genes = new Set(formes.filter((f) => f.jour > ajouterJours(jour, -7) && f.jour < jour && f.douleur > 0).map((f) => f.jour)).size + (forme.douleur > 0 ? 1 : 0);
@@ -132,16 +134,19 @@ export function conseil({ forme, formes = [], seance = null, activites = [], sea
   const haut = hautFatigue(activites, seances, jour); // sinon, « haut du corps » reviendrait deux jours de suite
   const jambes = seance && !['haut', 'shoot'].includes(genreDe(seance)) && seance.sport !== 'velo' && seance.sport !== 'peche';
 
-  const zones = zonesDe(forme);
+  const notees = zonesDe(forme), menagee = reprise && enReprise(reprise) && !notees.some((z) => z.id === reprise.zone) ? zoneAMenager(reprise) : null;
+  if (menagee && forme.douleur > 0 && !notees.length && !menagee.bas) return rend('Repos aujourd’hui', ['tu as mal', `et tu reprends après une blessure ${menagee.de}`], { repos: true }); // on ne sait pas où : le haut du corps n'est pas sûr non plus
+  const ouvertes = menagee && (notees.length || !forme.douleur), zones = ouvertes ? [...notees, menagee] : notees;
+  const dit = [notees.length && `${forme.douleur === 2 ? 'tu as mal' : 'une gêne'} ${nomsZones(notees)}`, ouvertes && `tu reprends après une blessure ${menagee.de}`].filter(Boolean).join(' et ');
   if (zones.length) {
-    if (forme.fatigue === 2 && forme.sommeil === 2) return rend('Repos aujourd’hui', ['jambes lourdes et mauvaise nuit', `et mal ${nomsZones(zones)}`], { repos: true });
-    const c = avecZones({ forme, seance, lieu, haut, zones, rend });
+    if (forme.fatigue === 2 && forme.sommeil === 2) return rend('Repos aujourd’hui', ['jambes lourdes et mauvaise nuit', dit], { repos: true });
+    const c = avecZones({ forme, seance, lieu, haut, zones, rend, dit });
     if (c) return c;
     // La séance prévue ne touche pas ce qui fait mal : les autres règles s'appliquent, mais ce qu'elles proposent doit aussi respecter la zone.
-    const suite = conseil({ forme: { ...forme, douleur: 0 }, seance, activites, seances, emploi }, jour), n = suite.nouvelle, plus = `${forme.douleur === 2 ? 'tu as mal' : 'une gêne'} ${nomsZones(zones)}, mais ta séance n’y touche pas`;
+    const suite = conseil({ forme: { ...forme, douleur: 0 }, seance, activites, seances, emploi }, jour), n = suite.nouvelle, plus = `${dit}, mais ta séance n’y touche pas`;
     if (!n) return { ...suite, medecin, raisons: [plus, ...suite.raisons.filter((r) => r !== 'rien ne t’en empêche')] };
     const sure = zones.some((z) => z.seances.includes(n.genre)) ? null : n.exercices ? sansZones(n, zones, lieu) : n;
-    if (!sure) return rend('Repos aujourd’hui', [...suite.raisons, `une gêne ${nomsZones(zones)}`], { repos: true });
+    if (!sure) return rend('Repos aujourd’hui', [...suite.raisons, dit], { repos: true });
     const { retirees, ajoutees, ...propre } = sure;
     return { ...suite, medecin, nouvelle: propre };
   }

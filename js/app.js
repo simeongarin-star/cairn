@@ -46,6 +46,10 @@ import { ecranPlanning, ecranProgramme, ecranEmploi, ecranSeancePrevue } from '.
 import { ecranCalendrier } from './ecrans/calendrier.js';
 import { ecranCoach } from './ecrans/coach.js';
 import { ecranCoordination } from './ecrans/coordination.js';
+import { ecranReprise } from './ecrans/reprise.js';
+import { ecranSouplesse } from './ecrans/souplesse.js';
+import { ecranBug } from './ecrans/bug.js';
+import { ecranReussites } from './ecrans/reussites.js';
 import { ecranLancer, ecranWidgets, suivreWidgets } from './ecrans/widgets.js';
 import { retrouver } from './donnees/enregistreur.js';
 
@@ -77,6 +81,7 @@ const ROUTES = [
   [/^#\/peche$/, ecranPeche, 'sports'],
   [/^#\/peche\/sortie$/, ecranSortiePeche, 'sports'],
   [/^#\/peche\/carnet$/, ecranCarnet, 'sports'],
+  [/^#\/peche\/reussites$/, ecranReussites, 'sports'],
   [/^#\/prise\/([^/]+)$/, ecranPrise, 'sports'],
   [/^#\/peche\/carte$/, ecranCartePeche, 'sports'],
   [/^#\/peche\/regles$/, ecranRegles, 'sports'],
@@ -89,12 +94,15 @@ const ROUTES = [
   [/^#\/planning$/, ecranPlanning, 'journal'],
   [/^#\/coach$/, ecranCoach, 'journal'],
   [/^#\/coordination(?:\/(detente|basket))?$/, ecranCoordination, 'sports'],
+  [/^#\/reprise$/, ecranReprise, 'journal'],
+  [/^#\/souplesse$/, ecranSouplesse, 'sports'],
   [/^#\/planning\/programme$/, ecranProgramme, 'journal'],
   [/^#\/planning\/emploi$/, ecranEmploi, 'journal'],
   [/^#\/planning\/calendrier$/, ecranCalendrier, 'journal'],
   [/^#\/prevue\/([^/]+)$/, ecranSeancePrevue, 'journal'],
   [/^#\/guidee$/, ecranGuidee, 'journal'],
   [/^#\/reglages$/, ecranReglages, 'profil'],
+  [/^#\/bug$/, ecranBug, 'profil'],
   [/^#\/installer$/, ecranInstaller, 'profil'],
   [/^#\/widgets$/, ecranWidgets, 'profil'],
   [/^#\/lancer\/(basket|muscu|course|velo|rando|marche|peche|autre)$/, ecranLancer, 'sports'],
@@ -115,7 +123,7 @@ const COULEURS = [[/^#\/(basket|shoot|terrain|coordination)/, 'basket'], [/^#\/(
 const ONGLETS = [['accueil', 'Accueil', 'accueil'], ['carte', 'Carte', 'carte'], ['sports', 'Démarrer', 'jouer'], ['journal', 'Suivi', 'suivi'], ['profil', 'Profil', 'profil']];
 const SUR_PLACE = ['#/amis', '#/planning']; // on y va par un bouton en haut de l'écran : pas de glissement
 const moment = (x = new Date().getHours()) => (x < 5 || x >= 21 ? 'nuit' : x < 9 ? 'aube' : x < 18 ? 'jour' : 'soir');
-const SANS_PROFIL = /^#\/(profil\/modifier|reglages|installer|sos|compte(\/[a-z]+)?)$/; // tout le reste attend que le profil existe
+const SANS_PROFIL = /^#\/(profil\/modifier|reglages|installer|bug|sos|compte(\/[a-z]+)?)$/; // tout le reste attend que le profil existe
 
 const lireId = (x) => { try { return x && decodeURIComponent(x); } catch { return ''; } }; // adresse abîmée : on revient à l'accueil
 const aller = (adresse) => { location.hash = adresse; };

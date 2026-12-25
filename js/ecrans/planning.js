@@ -57,6 +57,7 @@ export function ecranPlanning({ rafraichir }) {
               estFaite(s, etat.activites) ? h('span', { class: 'fait' }, 'Fait') : icone('droite')))));
       }))),
     h('section', { class: 'carte serree' }, raccourcis([['coeur', 'muscu', 'Coach du jour', 'Trois questions pour savoir si tu forces ou pas', '#/coach'],
+      ['chrono', 'peche', 'Souplesse et retour au calme', 'Chevilles, hanches et dos, 5 à 8 minutes guidées', '#/souplesse'],
       ['planning', 'velo', 'Mon programme', 'Le créer, le changer ou l’arrêter', '#/planning/programme'], ['reglages', 'rando', 'Dans mon calendrier', 'Tes séances et un rappel dans le calendrier du téléphone', '#/planning/calendrier'], ['journal', 'autre', 'Mon emploi du temps', 'Tes cours et ton club, pour trouver les bons moments', '#/planning/emploi']]))] };
 }
 

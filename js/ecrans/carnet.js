@@ -4,8 +4,9 @@ import { choix } from '../interface/champs.js';
 import { icone } from '../interface/icones.js';
 import { dateCourte, dateLongue, pluriel } from '../interface/textes.js';
 import { etat } from '../donnees/magasin.js';
-import { carnet, trierPrises, especesPechees, heuresPrises } from '../logique/peche.js';
+import { carnet, trierPrises, especesPechees } from '../logique/peche.js';
 import { nombre } from '../logique/nombres.js';
+import { lienReussites } from './reussites.js';
 
 const vue = { espece: '', tri: 'date' };
 const mesures = (p) => [p.taille && `${nombre(p.taille, 1)} cm`, p.poids && `${nombre(p.poids, 2)} kg`].filter(Boolean).join(' · ');
@@ -18,7 +19,7 @@ export const galerie = (prises) => h('ul', { class: 'galerie' }, prises.map((p) 
 export function ecranCarnet({ rafraichir }) {
   const toutes = carnet(etat.activites), especes = especesPechees(toutes);
   if (!especes.includes(vue.espece)) vue.espece = '';
-  const montrees = trierPrises(toutes, vue.espece, vue.tri), heures = heuresPrises(etat.activites);
+  const montrees = trierPrises(toutes, vue.espece, vue.tri);
   const regler = (cle) => (e) => { vue[cle] = e.target.value; rafraichir(); };
   if (!toutes.length) return { titre: 'Carnet de prises', retour: '#/peche', contenu: h('section', { class: 'carte vide' }, h('p', {}, 'Tes prises et leurs photos s’afficheront ici.'), h('a', { class: 'bouton', href: '#/peche' }, 'Commencer une sortie')) };
   return { titre: 'Carnet de prises', retour: '#/peche', contenu: [
@@ -27,8 +28,7 @@ export function ecranCarnet({ rafraichir }) {
       choix([['date', 'Les plus récentes'], ['taille', 'Les plus grandes'], ['poids', 'Les plus lourdes']], vue.tri, { id: 'carnet-tri', 'aria-label': 'Ordre', onchange: regler('tri') })),
     h('p', { class: 'discret' }, [pluriel(montrees.length, 'prise'), montrees.some((p) => p.gardee === false) && `dont ${pluriel(montrees.filter((p) => p.gardee === false).length, 'relâchée')}`].filter(Boolean).join(', ')),
     montrees.length ? galerie(montrees) : h('p', {}, vue.tri === 'taille' ? 'Aucune taille notée.' : 'Aucun poids noté.'),
-    heures && h('section', { class: 'carte' }, h('h2', {}, 'Tes meilleures heures'), h('p', {}, `${heures.part} % de tes prises entre ${heures.debut} h et ${heures.fin} h`),
-      h('p', { class: 'discret' }, `Sur ${pluriel(heures.total, 'prise')} avec l’heure notée. Ça dépend aussi des heures où tu pêches.`))] };
+    lienReussites()] };
 }
 
 export function ecranPrise({ id }) {

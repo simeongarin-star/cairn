@@ -24,6 +24,7 @@ import { tableauKm } from './sports.js';
 import { choisirSport } from './carte.js';
 import { boutonSos } from './sos.js';
 import { consignes, seancePrevue } from './consignes.js';
+import { carteMeteoSortie } from './meteo-sortie.js';
 import { morceaux, situerMorceau, titreMorceau, texteMorceau, TOUT_FAIT, PLUS_COURT } from '../logique/morceaux.js';
 
 const projet = { sport: 'velo', trajet: null, prevue: null, chrono: '' };
@@ -224,6 +225,7 @@ export function ecranGps({ aller, rafraichir }) {
         projet.chrono && h('p', { class: 'discret' }, `10 min tranquille, ${projet.chrono} fois 1 min vite puis 1 min en trottinant, 5 min calme. La voix te dit quand changer.`)),
       !t && h('div', { class: 'choix-guide' }, h('p', { class: 'fort' }, icone('son'), 'Tu veux que la voix te guide ?'),
         h('div', { class: 'deux-boutons' }, h('a', { class: 'bouton secondaire', href: '#/carte/circuits' }, 'Un circuit'), h('a', { class: 'bouton secondaire', href: '#/carte/trajet', onclick: () => choisirSport(projet.sport) }, 'Un trajet'))),
+      carteMeteoSortie(t, projet.sport, rafraichir),
       h('p', { class: 'discret' }, 'Garde l’appli ouverte et l’écran allumé pendant la sortie. Pour le mettre dans ta poche, touche le cadenas : l’écran devient noir et ne réagit plus. N’éteins pas le téléphone, le GPS s’arrêterait.'),
       h('button', { type: 'button', class: 'bouton haut depart-gps', id: 'demarrer', onclick: () => essayer(async () => { suivre = true; nav = null; situation = null; morceauDit = null; await gps.demarrer(projet.sport, t, projet.prevue, etapesDuChrono()); projet.prevue = null; projet.chrono = ''; battreMorceaux(); if (t) dire('J’attends ta position.'); }) }, icone('jouer'), 'C’est parti'),
       t && h('button', { type: 'button', class: 'lien', onclick: () => { projet.trajet = null; rafraichir(); } }, 'Partir sans trajet'))] };

@@ -551,14 +551,18 @@ body:has(#onglets:not([hidden])) #messages:not(:empty) { padding-bottom: 32px; }
 .sos-dire { display: grid; gap: var(--e2); padding-left: 1.4em; list-style: decimal; }
 .nouveau { color: var(--accent); font-weight: var(--gras); }
 
-/* Où as-tu mal : une silhouette au milieu, les noms de chaque côté. */
-.silhouette { display: grid; grid-template-columns: 1fr minmax(96px, 124px) 1fr; gap: var(--e2); align-items: stretch; }
-.silhouette-noms { display: flex; flex-direction: column; justify-content: space-between; gap: var(--e2); }
-.silhouette-noms .puce { min-height: var(--touche); padding: var(--e1) var(--e2); font-size: var(--texte-petit); line-height: 1.2; }
-.silhouette svg { width: 100%; height: auto; align-self: center; }
-.silhouette .corps { fill: var(--surface-2); }
-.silhouette .zone { fill: var(--bord-champ); opacity: 0.55; cursor: pointer; }
+/* Où as-tu mal : le corps de face et de dos, les noms dessous. */
+.silhouette { display: grid; gap: var(--e3); }
+.corps-deux { display: grid; grid-template-columns: 1fr 1fr; gap: var(--e2); padding: var(--e3) var(--e2) var(--e2); border-radius: var(--arrondi); background: var(--surface-2); }
+.corps-deux figure { display: grid; justify-items: center; gap: var(--e1); margin: 0; }
+.corps-deux figcaption { color: var(--encre-2); font-size: var(--texte-petit); }
+.corps-deux svg { width: 100%; max-width: 136px; height: auto; }
+.silhouette .corps { fill: var(--bord-champ); opacity: 0.4; }
+.silhouette .zone { fill: var(--bord-champ); stroke: transparent; stroke-width: 5; opacity: 0.5; pointer-events: all; cursor: pointer; }
 .silhouette .zone.mal { fill: var(--danger); opacity: 1; }
+.silhouette .traits { fill: none; stroke: var(--surface); stroke-width: 1.6; stroke-linecap: round; opacity: 0.8; pointer-events: none; }
+.silhouette-noms { display: grid; grid-template-columns: 1fr 1fr; gap: var(--e2); }
+.silhouette-noms .puce { min-height: var(--touche); padding: var(--e1) var(--e2); font-size: var(--texte-petit); line-height: 1.2; }
 .suivi-mal { display: flex; gap: 3px; }
 .suivi-mal span { flex: 1; height: 22px; border-radius: 6px; background: var(--surface-2); }
 .suivi-mal .gene { background: var(--danger); opacity: 0.45; }
@@ -572,3 +576,18 @@ body:has(#onglets:not([hidden])) #messages:not(:empty) { padding-bottom: 32px; }
 .reponses p { margin: 0; }
 .proposee { display: grid; gap: var(--e3); padding: var(--e3) 0; }
 .proposee .segments { margin: 0; }
+
+/* Avant une sortie : orage, pluie, nuit. */
+.meteo-sortie { gap: var(--e3); }
+.meteo-sortie .segments { margin: 0; }
+.alerte-temps { display: flex; gap: var(--e3); align-items: flex-start; padding: var(--e3); border-radius: var(--arrondi); background: var(--surface-2); }
+.alerte-temps .icone { flex: none; margin-top: 2px; }
+.alerte-temps.forte .icone, .alerte-temps.forte .fort { color: var(--danger); }
+/* Le message d'un bug, tel qu'il partira. */
+.apercu-message { margin: 0; padding: var(--e3); border-radius: var(--arrondi); background: var(--surface-2); font: inherit; font-size: var(--texte-petit); white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
+/* Ce qui marche à la pêche. */
+.recette { display: grid; gap: var(--e2); margin: 0; }
+.recette div { display: grid; grid-template-columns: 5em 1fr; gap: var(--e2); align-items: baseline; }
+.recette dd { margin: 0; }
+.classement { display: grid; gap: var(--e3); padding: 0; list-style: none; }
+.classement li { display: grid; gap: var(--e1); }

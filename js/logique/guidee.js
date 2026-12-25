@@ -1,6 +1,7 @@
 // Transforme les étapes écrites d'une séance (« Sauts sur place : 3 × 5, 2 min de repos ») en moments à suivre un par un.
 import { ECHAUFFEMENTS } from '../config/programme.js';
 import { estCoordination, momentsCoordination } from './coordination.js';
+import { estSouplesse, momentsSouplesse } from './souplesse.js';
 
 const REPOS = 90; // secondes, quand l'étape n'en parle pas
 const minutes = (s) => (s < 60 ? `${s} secondes` : s === 60 ? 'une minute' : s % 60 ? `${Math.floor(s / 60)} minute${s >= 120 ? 's' : ''} ${s % 60}` : `${s / 60} minutes`);
@@ -10,11 +11,14 @@ const debut = (t) => t[0].toUpperCase() + t.slice(1);
 export function moments(etapes = []) {
   const liste = [];
   for (const t of etapes) {
-    const nom = t.split(' : ')[0], echauffement = t.match(/^Échauffement (\d+) min/), series = t.match(/ : (\d+) × (\d+)( s\b)?( par jambe)?/), essais = t.match(/ : (\d+) essais/);
+    const nom = t.split(' : ')[0], echauffement = t.match(/^Échauffement (\d+) min/), series = t.match(/ : (\d+) × (\d+)( s\b)?( par jambe)?/), essais = t.match(/ : (\d+) essais/), fois = t.match(/^(\d+) fois : (\d+) min (.+?), (\d+) min (.+)$/);
     const repos = Number(t.match(/(\d+) min de repos/)?.[1] ?? 0) * 60 || REPOS, temps = t.match(/(?:^| : )(\d+) min\b/);
     if (echauffement && ECHAUFFEMENTS[echauffement[1]]) {
       for (const [titre, secondes, conseil] of ECHAUFFEMENTS[echauffement[1]]) liste.push({ genre: 'chrono', titre, secondes, conseil, partie: 'Échauffement' });
     } else if (estCoordination(t)) { liste.push(...momentsCoordination(t));
+    } else if (estSouplesse(t)) { liste.push(...momentsSouplesse(t));
+    } else if (fois) {
+      for (let n = 1; n <= Number(fois[1]); n++) for (const [min, quoi] of [[fois[2], fois[3]], [fois[4], fois[5]]]) liste.push({ genre: 'chrono', titre: debut(quoi), secondes: min * 60, detail: `${n} sur ${fois[1]}`, partie: 'Par morceaux' });
     } else if (series || essais) {
       const total = Number((series ?? essais)[1]);
       for (let n = 1; n <= total; n++) {
@@ -38,7 +42,8 @@ export const dureeGuidee = (liste) => Math.round(liste.reduce((t, m) => t + (m.s
 
 // Ce que dit la voix au début d'un moment.
 export function phraseMoment(m, suivant = null) {
+  if (m.genre === 'repos' && m.partie === 'Souplesse') return 'Relâche.';
   if (m.genre === 'repos') return `Repos, ${minutes(m.secondes)}.${suivant && suivant.partie !== m.partie ? ` Ensuite, ${suivant.titre.toLowerCase()}.` : ''}`;
-  if (m.genre === 'chrono') return m.partie === 'Coordination' ? `${m.titre}${m.detail ? `, ${m.detail.toLowerCase()}` : ''}. ${m.conseil ?? ''}`.trim() : `${m.titre}, ${minutes(m.secondes)}.`;
+  if (m.genre === 'chrono') return m.partie === 'Coordination' || m.partie === 'Souplesse' ? `${m.titre}${m.detail ? `, ${m.detail.toLowerCase()}` : ''}. ${m.conseil ?? ''}`.trim() : `${m.titre}, ${minutes(m.secondes)}.`;
   return `${m.titre}. ${m.detail ?? ''}`.trim();
 }
