@@ -22,6 +22,7 @@ import { avisCalendrier } from './calendrier.js';
 import { cartesButs } from './buts.js';
 import { cartePoint } from './point.js';
 import { resumeReprise } from './reprise.js';
+import { avisDuJour } from './charge.js';
 import { enCours, toutesEnCours, carteReprise, rangeeSports } from './lancer.js';
 
 export const vuesAccueil = () => amisPossibles() && vues('Accueil', [['#/accueil', 'Moi'], ['#/amis', 'Mes amis', aRepondre() > 0 && 'Un ami attend ta réponse']]);
@@ -37,6 +38,8 @@ export function aFaire() {
   if (!etat.activites.length) return ['Première séance', 'Pose ta première pierre', 'Choisis un sport juste en dessous, et lance-toi.', 'Choisir mon sport', '#/sports'];
   const faite = trierRecentes(etat.activites).find((a) => a.debut.slice(0, 10) === jour);
   if (faite) return ['C’est fait pour aujourd’hui', 'Bien joué', `${nomActivite(faite)}, ${duree(faite.duree)}. Le repos fait aussi progresser.`, 'Voir ma séance', `#/activite/${encodeURIComponent(faite.id)}`];
+  const avis = avisDuJour();
+  if (avis.repos) return ['Aujourd’hui', 'Jour de repos', `${avis.raisons[0][0].toUpperCase()}${avis.raisons[0].slice(1)}.`, 'Voir ma semaine', '#/planning'];
   return ['Rien de prévu', 'On bouge aujourd’hui ?', 'Trois questions, et le coach te propose ta séance.', 'Demander au coach', '#/coach'];
 }
 // Le haut de l'écran : ton cairn devant les montagnes, sous le ciel de l'heure qu'il est.

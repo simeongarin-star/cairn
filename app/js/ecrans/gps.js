@@ -13,7 +13,7 @@ import { SPORTS_TRAJET, PROFILS } from '../config/cartes.js';
 import { sportParId } from '../config/sports.js';
 import { resumer, vitesseActuelle, enSegments, pasAnnonce, texteAnnonce } from '../logique/gps.js';
 import { preparer, situer, metresLisibles, pointDeReprise, demiTour } from '../logique/navigation.js';
-import { texteIndication, angleIndication, raccorder, vitessePerso } from '../logique/trajets.js';
+import { texteIndication, angleIndication, raccorder, tempsEstime, vitessePerso } from '../logique/trajets.js';
 import { boutonEnvoi } from '../interface/boutons.js';
 import { vitesse, nombre, duree } from '../logique/nombres.js';
 import { itineraire } from '../plateforme/reseau.js';
@@ -22,13 +22,16 @@ import { voixActive, activerVoix, cartesGardees } from '../plateforme/preference
 import { formulaireFin } from './fin-seance.js';
 import { tableauKm } from './sports.js';
 import { choisirSport } from './carte.js';
+import { projet } from './sortie-prete.js';
 import { boutonSos } from './sos.js';
 import { consignes, seancePrevue } from './consignes.js';
 import { carteMeteoSortie } from './meteo-sortie.js';
+import { avisCourse } from './charge.js';
+import { plafondCourse } from '../logique/charge.js';
+import { jourLocal } from '../logique/dates.js';
+import { dansUneMontee, grossesMontees, monteeAAnnoncer, texteMontee } from '../logique/cotes.js';
 import { morceaux, situerMorceau, titreMorceau, texteMorceau, TOUT_FAIT, PLUS_COURT } from '../logique/morceaux.js';
 
-const projet = { sport: 'velo', trajet: null, prevue: null, chrono: '' };
-export function preparerSortie(sport, trajet = null, prevue = null) { Object.assign(projet, { sport, trajet, prevue, chrono: '' }); }
 // Les étapes à chronométrer : celles de la séance prévue, ou celles choisies au départ.
 const etapesDuChrono = () => { const prevues = seancePrevue(projet.prevue)?.etapes; return projet.sport !== 'course' ? null : morceaux(prevues) ? prevues : { 5: PLUS_COURT, 8: TOUT_FAIT }[projet.chrono] ?? null; };
 
@@ -42,7 +45,7 @@ const chrono = (ms) => { const s = Math.floor(ms / 1000), m = Math.floor(s / 60)
 gps.ecouter(() => {
   const b = etat.brouillons.gps, p = gps.direct.derniere;
   if (b?.trajet && b.repriseLe && p) guider(b, p);
-  if (b?.repriseLe && p) annoncer(b);
+  if (b?.repriseLe && p) { annoncer(b); prevenirMontee(b); prevenirDuree(b); }
   dessiner();
 });
 setInterval(() => { battreMorceaux(); if (ecran) ecrireChiffres(); }, 1000);
@@ -81,8 +84,23 @@ function annoncer(b) {
   dire(texteAnnonce(palier, gps.tempsActif(b), b.sport));
 }
 
+// « Grosse montée dans 300 mètres » : une seule fois, et jamais par-dessus un virage tout proche.
+function prevenirMontee(b) {
+  if (!b.trajet || nav?.trajet !== b.trajet || !nav.rejoint || nav.fini || !situation || situation.hors || situation.prochaine?.dans < 100 || Date.now() - derniereVoix < 6000) return;
+  const m = monteeAAnnoncer(nav.montees, situation.fait, nav.grimpees);
+  if (m) { nav.grimpees.add(m.n); dire(texteMontee(m.montee, m.dans)); }
+}
+// À la course, une seule fois : tu viens de dépasser ce que tes jambes connaissent.
+let limiteDite = null;
+function prevenirDuree(b) {
+  if (b.sport !== 'course' || b.prevue || limiteDite === b.cle || Date.now() - derniereVoix < 8000) return;
+  const p = plafondCourse(etat.activites, jourLocal()), minutes = gps.tempsActif(b) / 60000;
+  if (minutes < p.minutes) return;
+  limiteDite = b.cle;
+  if (minutes < p.minutes + 5) dire(`${p.minutes} minutes de course. ${p.longue ? 'C’est déjà plus que ta plus longue du mois' : 'Tu n’as pas couru depuis un mois'} : pense à rentrer, ou marche.`); // appli rouverte bien après : on se tait
+}
 function guider(b, p) {
-  if (nav?.trajet !== b.trajet) { nav = { trajet: b.trajet, prep: preparer(b.trajet), i: 0, rejoint: enRoute, dit: new Set(), horsDepuis: 0, echecs: 0, prochainEssai: enRoute ? Date.now() + ENTRE_DEUX : 0, fini: false }; enRoute = false; }
+  if (nav?.trajet !== b.trajet) { nav = { trajet: b.trajet, prep: preparer(b.trajet), montees: grossesMontees(b.trajet, b.sport), grimpees: new Set(), i: 0, rejoint: enRoute, dit: new Set(), horsDepuis: 0, echecs: 0, prochainEssai: enRoute ? Date.now() + ENTRE_DEUX : 0, fini: false }; enRoute = false; }
   if (p.precision > 60) return;
   const s = situation = situer(nav.prep, [p.lat, p.lon], nav.i, p.precision);
   nav.i = s.i;
@@ -135,9 +153,9 @@ function ecrireGuide(b, p) {
     zone.replaceChildren(h('div', { class: 'pousse' }, h('p', { class: 'fort' }, nav.rejoint ? 'Tu n’es plus sur le trajet' : `Le trajet est à ${metresLisibles(s.ecart)}`), h('p', {}, reste)),
       h('button', { type: 'button', class: 'bouton', onclick: () => recalculer(b, p) }, nav.rejoint ? 'Recalculer' : 'M’y guider'));
   } else {
-    const x = s.prochaine, fleche = h('span', { class: 'fleche' }, icone('fleche'));
+    const x = s.prochaine, cote = dansUneMontee(nav.montees, s.fait), fleche = h('span', { class: 'fleche' }, icone('fleche'));
     if (x) fleche.style.transform = `rotate(${angleIndication(x)}deg)`;
-    zone.replaceChildren(fleche, h('div', { class: 'pousse' }, h('p', { class: 'fort' }, x ? `${metresLisibles(x.dans)} : ${texteIndication(x).toLowerCase()}` : 'Suis le tracé jusqu’au bout'), h('p', {}, reste)));
+    zone.replaceChildren(fleche, h('div', { class: 'pousse' }, h('p', { class: 'fort' }, x ? `${metresLisibles(x.dans)} : ${texteIndication(x).toLowerCase()}` : 'Suis le tracé jusqu’au bout'), cote && h('p', {}, `Encore ${cote.reste} m à grimper, sur ${metresLisibles(cote.distance)}`), h('p', {}, reste)));
   }
 }
 // Tu t'es trompé de chemin : après quelques secondes hors du trajet, un nouveau chemin arrive tout seul.
@@ -225,6 +243,7 @@ export function ecranGps({ aller, rafraichir }) {
         projet.chrono && h('p', { class: 'discret' }, `10 min tranquille, ${projet.chrono} fois 1 min vite puis 1 min en trottinant, 5 min calme. La voix te dit quand changer.`)),
       !t && h('div', { class: 'choix-guide' }, h('p', { class: 'fort' }, icone('son'), 'Tu veux que la voix te guide ?'),
         h('div', { class: 'deux-boutons' }, h('a', { class: 'bouton secondaire', href: '#/carte/circuits' }, 'Un circuit'), h('a', { class: 'bouton secondaire', href: '#/carte/trajet', onclick: () => choisirSport(projet.sport) }, 'Un trajet'))),
+      projet.sport === 'course' && !projet.prevue && avisCourse(t ? tempsEstime({ ...t, sport: 'course' }, etat.activites).minutes : null),
       carteMeteoSortie(t, projet.sport, rafraichir),
       h('p', { class: 'discret' }, 'Garde l’appli ouverte et l’écran allumé pendant la sortie. Pour le mettre dans ta poche, touche le cadenas : l’écran devient noir et ne réagit plus. N’éteins pas le téléphone, le GPS s’arrêterait.'),
       h('button', { type: 'button', class: 'bouton haut depart-gps', id: 'demarrer', onclick: () => essayer(async () => { suivre = true; nav = null; situation = null; morceauDit = null; await gps.demarrer(projet.sport, t, projet.prevue, etapesDuChrono()); projet.prevue = null; projet.chrono = ''; battreMorceaux(); if (t) dire('J’attends ta position.'); }) }, icone('jouer'), 'C’est parti'),

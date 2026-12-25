@@ -35,5 +35,5 @@ export function ecranGuidee({ aller }) {
     carteGuide('guidee', s?.etapes, { toutes: true }),
     consignes(b.prevue, { ouvert: !b.guide }),
     // Aucun appui pendant la séance, donc pas de vrai chrono : on propose la durée prévue.
-    formulaireFin({ ...b, duree: b.duree ?? (s && String(s.duree)) }, { retour, aller, details: () => ({ sport: b.sport, ...(s?.genre === 'souplesse' && { titre: s.titre, douce: true }) }) })] }; // une reprise reste sans titre : le journal peut être publié, la blessure ne regarde que toi
+    formulaireFin({ ...b, duree: b.duree ?? (s && String(s.duree)) }, { retour, aller, effort: s?.genre !== 'souplesse', details: () => ({ sport: b.sport, ...(s?.genre === 'souplesse' && { titre: s.titre, douce: true }) }) })] }; // une reprise reste sans titre : le journal peut être publié, la blessure ne regarde que toi
 }

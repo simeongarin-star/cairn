@@ -334,7 +334,7 @@ body:has(#onglets:not([hidden])) #messages:not(:empty) { padding-bottom: 32px; }
 .bandeau-accueil::after, .bandeau-profil::after { content: ''; position: absolute; inset: 0; background: linear-gradient(100deg, color-mix(in srgb, var(--scene-pres) 72%, transparent) 20%, transparent 66%); pointer-events: none; } /* le texte reste lisible, même sur un ciel clair */
 :is(.bandeau-accueil, .bandeau-profil) > :not(.panorama) { z-index: 1; }
 .affiche-texte { display: grid; align-content: start; gap: var(--e2); min-height: 232px; max-width: 205px; }
-.affiche-texte h2 { font-size: var(--texte-geant); font-weight: 800; line-height: 1.02; }
+.affiche-texte h2 { font-size: min(var(--texte-geant), 45px); font-weight: 800; line-height: 1.02; }
 .bandeau-accueil .bouton { min-height: 58px; font-size: var(--texte-moyen); }
 .bouton path[d^="M8 5.500"], .depart-jouer path { fill: currentColor; }
 .glisse { display: flex; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
@@ -414,7 +414,7 @@ body:has(#onglets:not([hidden])) #messages:not(:empty) { padding-bottom: 32px; }
 .stat > :nth-child(n + 3) { grid-column: 1 / -1; }
 .stat-suite { line-height: 1.3; text-wrap: balance; }
 .stats li:last-child:nth-child(odd), .petit-sport:last-child:nth-child(odd) { grid-column: 1 / -1; }
-.durees { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+.durees { display: grid; grid-template-columns: repeat(auto-fit, minmax(3.5rem, 1fr)); gap: 6px; } /* en grand texte : deux lignes, jamais un mot coupé */
 .durees .puce { padding-inline: 0; border-color: var(--bord); font-size: var(--texte-petit); white-space: nowrap; }
 .carte-seance .valeur { font: 700 1.25rem/1.2 var(--police-titre); }
 .stat > .jauge { align-self: end; background: var(--surface-2); }
@@ -591,3 +591,10 @@ body:has(#onglets:not([hidden])) #messages:not(:empty) { padding-bottom: 32px; }
 .recette dd { margin: 0; }
 .classement { display: grid; gap: var(--e3); padding: 0; list-style: none; }
 .classement li { display: grid; gap: var(--e1); }
+/* Ma charge, et les fiches de secours. */
+.charge .barre.douce { opacity: 0.45; }
+.trop { color: var(--danger); }
+.gestes li { font-weight: normal; }
+.interdits { display: grid; gap: var(--e2); padding: 0; margin: 0; list-style: none; }
+.interdits li { display: flex; gap: var(--e2); align-items: flex-start; }
+.interdits .icone { flex: none; width: 20px; height: 20px; margin-top: 2px; color: var(--danger); }

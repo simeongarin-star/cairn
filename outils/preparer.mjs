@@ -10,16 +10,18 @@ export function calculer() {
     .filter((f) => f.isFile())
     .map((f) => pathToFileURL(`${f.parentPath}/${f.name}`).href.slice(APP.href.length))
     .filter((f) => f !== 'sw.js' && !f.startsWith('apk/')).sort(); // l'APK n'a rien à faire dans la copie hors ligne
-  const empreinte = createHash('sha256');
+  const empreinte = createHash('sha256'), liste = { './': '', 'index.html': '' }; // la page peut être complétée par le serveur : toujours reprise
   for (const f of fichiers) {
-    const contenu = readFileSync(new URL(f, APP));
+    const brut = readFileSync(new URL(f, APP));
     // Windows et Linux ne terminent pas les lignes pareil : on ignore cette différence.
-    empreinte.update(f).update(/\.(png|woff2)$/.test(f) ? contenu : contenu.toString('utf8').replaceAll('\r\n', '\n'));
+    const contenu = /\.(png|woff2)$/.test(f) ? brut : brut.toString('utf8').replaceAll('\r\n', '\n');
+    empreinte.update(f).update(contenu);
+    liste[f] ??= createHash('sha256').update(contenu).digest('hex').slice(0, 10); // le service worker s'en sert pour ne reprendre que ce qui change
   }
   const actuel = readFileSync(new URL('sw.js', APP), 'utf8');
   const nouveau = actuel
     .replace(/^const VERSION = .*$/m, `const VERSION = '${empreinte.digest('hex').slice(0, 12)}';`)
-    .replace(/^const FICHIERS = .*$/m, `const FICHIERS = ${JSON.stringify(['./', ...fichiers])};`);
+    .replace(/^const FICHIERS = .*$/m, `const FICHIERS = ${JSON.stringify(liste)};`);
   return { actuel, nouveau };
 }
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {

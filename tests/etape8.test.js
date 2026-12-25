@@ -58,7 +58,8 @@ test('reprise : chaque séance se suit au chrono, sans saut avant l’étape des
 });
 test('coach : pendant une reprise, il ménage la zone et rend les séances peu à peu', () => {
   const forme = { douleur: 0, fatigue: 0, sommeil: 0 }, seances = (genre) => ({ id: 's', date: jour(20), genre, titre: SEANCES[genre].titre, sport: SEANCES[genre].sport, duree: 40, ...(SEANCES[genre].toujours ?? SEANCES[genre].maison)({ series: 3, variante: 0 }) });
-  const voir = (genre, reprise, f = forme) => conseil({ forme: f, seance: genre && seances(genre), reprise }, jour(20));
+  const activites = [{ id: 'c', sport: 'course', debut: `${jour(12)}T10:00`, duree: 30 }]; // il a déjà couru ce mois-ci
+  const voir = (genre, reprise, f = forme) => conseil({ forme: f, seance: genre && seances(genre), reprise, activites }, jour(20));
   const etape = (n) => rep(Array.from({ length: n * 2 }, (_, i) => bon(i + 1)));
   assert.equal(voir('dunk', null).nouvelle, null);
   for (const n of [0, 1, 2]) { const c = voir('dunk', etape(n)); assert.ok(c.nouvelle && !aDesSauts(c.nouvelle), `étape ${n}`); assert.match(c.raisons.join(), /tu reprends après une blessure à la cheville/); assert.equal(c.medecin, false); }

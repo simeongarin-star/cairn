@@ -1,5 +1,7 @@
 // L'assistant de programme : des règles simples et visibles, pas de service extérieur.
 import { REGLES, SEANCES, SUITES } from '../config/programme.js';
+import { HAUT, JAMBES } from '../config/coach.js';
+import { COURSE } from '../config/charge.js';
 import { ajouterJours, debutSemaine, jourVersNombre } from './dates.js';
 
 const minutes = (h) => { const [a, b] = h.split(':').map(Number); return a * 60 + b; };
@@ -19,8 +21,8 @@ export function joursDeSauts(jours, club = []) {
   let mieux = null;
   for (const a of jours) for (const b of jours) {
     if (b <= a || ecart(a, b) < REGLES.ecartSauts) continue;
-    const colle = (j) => club.some((c) => ecart(c, j) === 1); // la veille ou le lendemain du club
-    const note = ecart(a, b) - 3 * (club.includes(a) + club.includes(b)) - (colle(a) + colle(b));
+    const gene = (j) => 6 * club.includes(j) + 3 * club.includes((j + 6) % 7) + club.includes((j + 1) % 7); // jour de club, lendemain, veille
+    const note = ecart(a, b) - gene(a) - gene(b);
     if (!mieux || note > mieux.note) mieux = { note, jours: [a, b] };
   }
   const seul = jours.find((j) => !club.includes(j)) ?? jours[0];
@@ -32,30 +34,61 @@ export function erreurProgramme({ jours, debut }, aujourdhui) {
   if (debut < aujourdhui) return 'Choisis une date de départ à partir d’aujourd’hui.';
   return null;
 }
-// Renvoie { seances, sansPlace } : la liste complète, prête à mettre au planning.
-export function creerProgramme({ objectif, jours, semaines, lieu, douleur, vacances = [], debut }, emploi = []) {
-  const tries = [...jours].sort((a, b) => a - b);
-  const club = emploi.filter((c) => c.type === 'club').map((c) => c.jour);
-  const sauts = objectif === 'detente' && !douleur ? joursDeSauts(tries, club) : [];
-  let reste = SUITES[objectif].reste;
-  // Genou douloureux : ni sauts, ni course, ni jambes chargées.
-  if (douleur) reste = ['haut', 'velo', 'haut', 'velo'];
-  const plan = new Map();
-  let n = 0;
-  for (const j of tries) plan.set(j, sauts.includes(j) ? (sauts.indexOf(j) === 0 ? 'force' : 'dunk') : reste[n++ % reste.length]);
-  const seances = [], sansPlace = new Set(), lundi = debutSemaine(debut);
+// Range les séances dans la semaine pour qu'un gros jour soit suivi d'un jour plus calme. fixes : les jours de sauts, déjà choisis.
+const estLourd = (g) => JAMBES.genres.includes(g), estHaut = (g) => HAUT.genres.includes(g);
+function placer(jours, genres, fixes, club) {
+  const note = (plan) => { let t = 0;
+    for (let j = 0; j < 7; j++) {
+      const a = plan.get(j), b = plan.get((j + 1) % 7), clubA = club.includes(j), clubB = club.includes((j + 1) % 7);
+      if ((estLourd(a) || clubA) && estLourd(b)) t += clubA ? 4 : 6; // les jambes n'ont pas récupéré
+      if (estLourd(a) && clubA) t += 5;
+      if (estLourd(a) && clubB) t += 1;
+      if ((estHaut(a) || a === 'complet') && (estHaut(b) || b === 'complet') && (estHaut(a) || estHaut(b))) t += 5; // les bras non plus
+    }
+    return t; };
+  let mieux = null;
+  const essayer = (plan, i, libres) => {
+    if (mieux?.t === 0) return;
+    if (i === jours.length) { const t = note(plan); if (!mieux || t < mieux.t) mieux = { t, plan: new Map(plan) }; return; }
+    libres.forEach((g, k) => { if (libres.indexOf(g) !== k) return; plan.set(jours[i], g); essayer(plan, i + 1, libres.filter((_, x) => x !== k)); plan.delete(jours[i]); });
+  };
+  essayer(new Map(fixes), 0, genres);
+  return new Map([...mieux.plan].sort(([a], [b]) => a - b));
+}
+// Renvoie { seances, sansPlace, plan, paliers, enleves } : la liste complète, prête à mettre au planning.
+// habitude : { jours, course }, tes jours de sport par semaine et ta plus longue course (min) ces dernières semaines. On part de là, et on monte peu à peu.
+export function creerProgramme({ objectif, jours, semaines, lieu, douleur, vacances = [], debut, habitude = {} }, emploi = []) {
+  const club = [...new Set(emploi.filter((c) => c.type === 'club').map((c) => c.jour))], { reste, garder } = SUITES[objectif];
+  let tries = [...jours].sort((a, b) => a - b);
+  // Sept jours de sport avec le club : on libère un jour.
+  const enleves = new Set([...tries, ...club]).size > REGLES.joursMax ? tries.filter((j) => !club.includes(j)).slice(-1) : [];
+  tries = tries.filter((j) => !enleves.includes(j));
+  // Jamais de gros sauts un jour de club ni le lendemain : le coach les annulerait. Et le club fait déjà sauter.
+  const surs = tries.filter((j) => !club.includes(j) && !club.includes((j + 6) % 7)), place = Math.min(REGLES.sautsParSemaine, REGLES.sautsAvecClub - club.length);
+  const sauts = objectif === 'detente' && !douleur && surs.length && place > 0 ? joursDeSauts(surs, club).slice(0, place) : [];
+  const fixes = new Map(sauts.map((j, i) => [j, i === 0 ? 'force' : 'dunk'])), autres = tries.filter((j) => !fixes.has(j));
+  // Genou douloureux : ni sauts, ni course, ni jambes chargées. Pas de place pour les sauts à cause du club : de la force à la place.
+  const suite = douleur ? ['haut', 'velo', 'haut', 'velo', 'haut', 'velo'] : objectif === 'detente' && !sauts.length ? ['complet', 'haut', 'shoot', 'facile', 'haut', 'velo'] : reste;
+  const plan = placer(autres, autres.map((_, i) => suite[i % suite.length]), fixes, club);
+  const rang = (g) => { const i = garder.indexOf(g); return i < 0 ? 99 : i; }, moinsUtiles = [...plan].filter(([j]) => !club.includes(j)).sort((a, b) => rang(b[1]) - rang(a[1]) || b[0] - a[0]);
+  const actifs = new Set([...plan.keys(), ...club]).size, depart = Math.max(REGLES.joursAuDebut, Math.ceil(habitude.jours ?? 0) + 1);
+  const seances = [], sansPlace = new Set(), paliers = [], lundi = debutSemaine(debut);
+  let course = Math.max(COURSE.depart, Math.floor((habitude.course ?? 0) * COURSE.plus + 1e-6));
   for (let s = 0; s < semaines; s++) {
     const allegee = (s + 1) % REGLES.allegeeToutesLes === 0;
-    const c = { allegee, series: allegee || s < 2 ? 2 : 3, contrebas: s + 1 >= REGLES.contrebasDes && !allegee, variante: Math.floor(s / 2), semaine: s + 1 };
+    const c = { allegee, series: allegee || s < 2 ? 2 : 3, contrebas: s + 1 >= REGLES.contrebasDes && !allegee, variante: Math.floor(s / 2), semaine: s + 1, course };
+    const enTrop = Math.max(0, actifs - depart - Math.floor(s / 2)), laisses = new Set(moinsUtiles.slice(0, enTrop).map(([j]) => j));
+    paliers.push(plan.size - laisses.size);
+    if (!allegee && [...plan.values()].some((g) => SEANCES[g].sport === 'course')) course = Math.floor(course * COURSE.plus + 1e-6);
     for (const [j, genre] of plan) {
       const date = ajouterJours(lundi, s * 7 + j);
-      if (date < debut) continue;
+      if (date < debut || laisses.has(j)) continue;
       const m = SEANCES[genre], contenu = (m.toujours ?? m[lieu])(c), h = heureLibre(emploi, j, m.duree, vacances.includes(debutSemaine(date)));
       if (!h) sansPlace.add(j);
-      seances.push({ date, ...(h && { heure: h }), titre: m.titre, genre, sport: m.sport, duree: m.duree, etapes: contenu.etapes, ...(contenu.exercices && { exercices: contenu.exercices }), semaine: s + 1, allegee, programme: true });
+      seances.push({ date, ...(h && { heure: h }), titre: m.titre, genre, sport: m.sport, duree: contenu.duree ?? m.duree, etapes: contenu.etapes, ...(contenu.exercices && { exercices: contenu.exercices }), semaine: s + 1, allegee, programme: true });
     }
   }
-  return { seances, sansPlace: [...sansPlace] };
+  return { seances, sansPlace: [...sansPlace], plan, paliers, enleves };
 }
 // Le type de séance du programme. Les programmes créés avant ce champ se reconnaissent à leur titre.
 export const genreDe = (s) => (SEANCES[s.genre] ? s.genre : s.programme ? Object.keys(SEANCES).find((g) => SEANCES[g].titre === s.titre) : undefined);
@@ -68,7 +101,7 @@ function correspond(s, a) {
   return true;
 }
 // L'activité lancée depuis cette séance compte, quel que soit le jour. Sinon, une activité qui lui ressemble ce jour-là.
-const activiteDe = (s, activites) => activites.find((a) => a.prevue === s.id && s.id) ??
+export const activiteDe = (s, activites) => activites.find((a) => a.prevue === s.id && s.id) ??
   activites.find((a) => !a.prevue && a.debut.slice(0, 10) === s.date && correspond(s, a));
 export const estFaite = (s, activites) => Boolean(s.fait) || Boolean(activiteDe(s, activites));
 
@@ -78,16 +111,19 @@ export const seancesRatees = (seances, activites, aujourdhui) => seances
   .sort((a, b) => a.date.localeCompare(b.date));
 // Le premier jour où la rattraper sans danger, dans les 7 jours : { date, heure }, ou null s'il vaut mieux la laisser.
 export function jourDeRattrapage(s, { seances, activites, emploi = [], vacances = [] }, aujourdhui, maintenant) {
-  const sauts = (x) => Boolean(SEANCES[genreDe(x)]?.sauts);
+  const sauts = (x) => Boolean(SEANCES[genreDe(x)]?.sauts), club = (j) => emploi.some((c) => c.type === 'club' && c.jour === (j + 7) % 7), jambes = (x) => estLourd(genreDe(x)), bras = (x) => estHaut(genreDe(x));
   const autres = seances.filter((x) => x.id !== s.id && (x.date >= aujourdhui || estFaite(x, activites)))
-    .map((x) => ({ date: activiteDe(x, activites)?.debut.slice(0, 10) ?? x.date, sauts: sauts(x) }));
+    .map((x) => ({ date: activiteDe(x, activites)?.debut.slice(0, 10) ?? x.date, sauts: sauts(x), jambes: jambes(x), bras: bras(x) }));
   for (let i = 0; i < 7; i++) {
     const date = ajouterJours(aujourdhui, i), jour = numeroJour(date), lundi = debutSemaine(date);
     const semaine = autres.filter((x) => debutSemaine(x.date) === lundi);
-    if (semaine.some((x) => x.date === date) || new Set(semaine.map((x) => x.date)).size >= REGLES.joursMax) continue;
+    const actifs = new Set([...semaine.map((x) => numeroJour(x.date)), ...[0, 1, 2, 3, 4, 5, 6].filter(club)]);
+    if (semaine.some((x) => x.date === date) || (!actifs.has(jour) && actifs.size >= REGLES.joursMax)) continue;
+    const voisins = autres.filter((x) => Math.abs(jourVersNombre(x.date) - jourVersNombre(date)) === 1);
+    if ((jambes(s) && voisins.some((x) => x.jambes)) || (bras(s) && voisins.some((x) => x.bras))) continue; // deux gros jours de suite pour les mêmes muscles
     if (sauts(s)) {
       const proches = autres.some((x) => x.sauts && Math.abs(jourVersNombre(x.date) - jourVersNombre(date)) < REGLES.ecartSauts);
-      if (proches || semaine.filter((x) => x.sauts).length >= REGLES.sautsParSemaine || emploi.some((c) => c.type === 'club' && c.jour === jour)) continue;
+      if (proches || semaine.filter((x) => x.sauts).length >= REGLES.sautsParSemaine || club(jour) || club(jour - 1)) continue;
     }
     const h = heureLibre(emploi, jour, s.duree, vacances.includes(lundi), i ? undefined : maintenant);
     if (h) return { date, heure: h };

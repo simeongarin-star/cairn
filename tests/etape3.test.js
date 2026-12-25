@@ -105,7 +105,8 @@ test('programme : repos, 48 h entre les sauts, semaine légère', () => {
   const toutes = Array.from({ length: 126 }, (_, i) => i + 1).map((n) => [0, 1, 2, 3, 4, 5, 6].filter((j) => n & (1 << j)));
   for (const jours of toutes) for (const { id: objectif } of OBJECTIFS) for (const lieu of ['salle', 'maison']) {
     const { seances } = creerProgramme({ ...base, objectif, jours, lieu });
-    assert.equal(seances.length, jours.length * 8);
+    assert.ok(seances.length <= jours.length * 8 && seances.filter((s) => s.semaine === 7).length === jours.length); // les premières semaines ont moins de jours
+    assert.ok(seances.filter((s) => s.semaine <= 2).length <= 8);
     const sauts = seances.filter((s) => ['Sauts et force', 'Sauts avec élan'].includes(s.titre)).map((s) => jourVersNombre(s.date)).sort((a, b) => a - b);
     for (let i = 1; i < sauts.length; i++) assert.ok(sauts[i] - sauts[i - 1] >= 2, `${objectif} ${jours}`);
     for (const s of seances) {
@@ -176,7 +177,7 @@ test('séance ratée : rattrapée sans danger, ou laissée', () => {
   assert.deepEqual(jour([]), { date: auj, heure: '17:00' });
   assert.deepEqual(jour([], {}, '18:10'), { date: auj, heure: '18:15' }); assert.equal(jour([], {}, '21:00').date, '2026-12-31');
   assert.equal(jour([s('d', '2026-12-31', 'dunk')]).date, '2027-01-02'); // 48 h entre deux séances de sauts
-  assert.equal(jour([], { emploi: [{ jour: 2, type: 'club', debut: '18:00', fin: '19:00' }] }).date, '2026-12-31'); // pas de gros sauts un jour de club
+  assert.equal(jour([], { emploi: [{ jour: 2, type: 'club', debut: '18:00', fin: '19:00' }] }).date, '2027-01-01'); // pas de gros sauts un jour de club, ni le lendemain
   const plein = ['2026-12-31', '2027-01-04', '2027-01-07'].map((d, i) => s(`p${i}`, d, 'dunk'));
   assert.equal(jour([...plein, s('h', '2027-01-02', 'haut'), s('i', '2027-01-03', 'haut')]), null);
   const semaine = [1, 3, 4, 5, 6, 7, 8].map((n) => s(`s${n}`, `2027-01-0${n}`, 'haut'));

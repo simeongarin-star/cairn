@@ -72,7 +72,7 @@ export function ecranBasket({ rafraichir, aller }) {
     h('section', { class: 'carte' }, h('h2', {}, 'Mes matchs'),
       !m && h('p', { class: 'discret' }, 'Aucun match pour l’instant.'),
       m && h('p', { class: 'discret' }, `Moyennes sur ${pluriel(m.nombre, 'match')}`),
-      m && h('dl', { class: 'chiffres' }, chiffre('Points', nombre(m.points, 1)), chiffre('Rebonds', nombre(m.rebonds, 1)), chiffre('Passes', nombre(m.passes, 1)), chiffre('Temps de jeu', duree(m.duree)),
+      m && h('dl', { class: 'chiffres' }, chiffre('Points', nombre(m.points, 1)), chiffre('Rebonds', nombre(m.rebonds, 1)), chiffre('Passes', nombre(m.passes, 1)), m.minutes !== null && chiffre('Minutes jouées', duree(m.minutes)), m.dix !== null && chiffre('Pts pour 10 min', nombre(m.dix, 1)),
         m.interceptions !== null && chiffre('Interceptions', nombre(m.interceptions, 1)), m.contres !== null && chiffre('Contres', nombre(m.contres, 1))),
       m?.paniers.length > 0 && h('ul', { class: 'barres zones' }, m.paniers.map((p) => h('li', {}, h('span', {}, p.nom), h('span', { class: 'piste piste-pleine' }, h('span', { class: 'barre', largeur: `${p.pct}%` })), h('span', { class: 'valeur' }, `${p.marques}/${p.tentes} · ${nombre(p.pct)} %`)))),
       m?.resultats.some(Boolean) && h('p', { class: 'fort' }, [pluriel(m.resultats[0], 'victoire'), pluriel(m.resultats[1], 'défaite'), m.resultats[2] > 0 && `${m.resultats[2]} à égalité`].filter(Boolean).join(' · ')),

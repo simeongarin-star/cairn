@@ -6,7 +6,7 @@ import { etat } from '../donnees/magasin.js';
 import { SPORTS, sportParId } from '../config/sports.js';
 import { jeton } from '../interface/seance.js';
 import { nouvelleSeance } from './fin-seance.js';
-import { preparerSortie } from './gps.js';
+import { preparerSortie } from './sortie-prete.js';
 
 // Séances commencées et pas encore enregistrées : [adresse, nom, sport].
 const EN_COURS = { gps: ['#/gps', 'Ta sortie GPS'], shoot: ['#/shoot', 'Ta séance de shoot', 'basket'], muscu: ['#/seance', 'Ta séance de muscu', 'muscu'], peche: ['#/peche/sortie', 'Ta sortie pêche', 'peche'], guidee: ['#/guidee', 'Ta séance guidée'] };

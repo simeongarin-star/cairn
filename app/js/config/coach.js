@@ -3,6 +3,7 @@ export const QUESTIONS = [
   { id: 'douleur', nom: 'As-tu mal quelque part ?', choix: [[0, 'Non'], [1, 'Une gêne'], [2, 'Oui, mal']] },
   { id: 'fatigue', nom: 'Tes jambes ?', choix: [[0, 'Fraîches'], [1, 'Normales'], [2, 'Lourdes']] },
   { id: 'sommeil', nom: 'Ta nuit ?', choix: [[0, 'Bonne'], [1, 'Moyenne'], [2, 'Mauvaise']] },
+  { id: 'malade', nom: 'Es-tu malade ?', choix: [[0, 'Non'], [1, 'Rhume'], [2, 'Fièvre']] },
 ];
 // « Où as-tu mal ? » evite : les exercices qui font travailler cette zone. seances : les séances entières à éviter. bas : la zone sert à courir et à sauter.
 // De quoi rester prudent, pas un diagnostic. Dans le doute, un exercice est dans la liste.
@@ -28,10 +29,12 @@ export const URGENCES = 'Mal à la poitrine, malaise, choc à la tête, ou membr
 export const LIMITES = {
   joursDeSauts: 4,   // sur 7 jours, matchs et club compris. Choix prudent, pas un chiffre d'étude.
   gene: 3,           // une gêne notée 3 fois en 7 jours : il faut la montrer
+  zoneQuiDure: 5,    // la même zone, 5 jours sur 14 : pareil
   gardes: 60,        // réponses gardées
 };
 // Ce qui fatigue vraiment les jambes : le coach n'enchaîne pas dessus. Repères prudents, à ajuster ici.
 export const JAMBES = {
+  basket: 75,                                       // minutes de basket sans match
   seriesMuscu: 5,                                   // séries d'exercices du groupe « Jambes » dans la séance
   sorties: {                                        // à partir de cette durée (min), cette distance (km) ou cette montée (m)
     course: { duree: 60, distance: 10, denivele: 400 }, velo: { duree: 120, distance: 50, denivele: 800 },

@@ -1,0 +1,30 @@
+// QUE FAIRE EN ATTENDANT LES SECOURS. Lisible sans réseau. Écrit avec nos mots à partir des pages citées, relues le 25 décembre 2026.
+// Ça ne remplace ni les secours, ni un médecin, ni une vraie formation (PSC : une journée, dès 10 ans).
+// urgence : ce qui fait appeler tout de suite. etapes : dans l'ordre. non : ce qu'il ne faut pas faire. apres : la suite.
+export const FICHES = [
+  { id: 'saignement', nom: 'Ça saigne beaucoup', resume: 'Appuie fort, tout de suite', icone: 'pluie',
+    urgence: { quand: 'Le sang coule beaucoup, imbibe un tissu en quelques secondes, ou ne s’arrête pas.', numero: true },
+    etapes: ['Appuie fort sur la plaie, avec un tissu propre. Si c’est quelqu’un d’autre, protège ta main : gant ou sac plastique.', 'Allonge la personne.', 'Fais appeler le 112 par quelqu’un, ou mets le téléphone en haut-parleur.', 'Continue d’appuyer sans relâcher jusqu’aux secours. Ça traverse ? Ajoute un tissu par-dessus et appuie plus fort.', 'Seul et obligé de lâcher pour appeler : un tissu épais sur la plaie, serré avec un lien large qui fait deux tours.'],
+    non: ['Ne soulève pas le tissu pour regarder.', 'Un objet est planté dedans : ne l’enlève pas, et n’appuie pas dessus.'],
+    apres: 'Lave-toi les mains. Si tu as touché le sang de quelqu’un, parles-en à un médecin.', source: ['Croix-Rouge française', 'https://www.croix-rouge.fr/les-gestes-de-premiers-secours/hemorragie'] },
+  { id: 'tete', nom: 'Choc à la tête', resume: 'Tu sors du jeu, même si ça va', icone: 'attention',
+    urgence: { quand: 'Perte de connaissance, convulsions, vomissements qui se répètent, mal de tête violent ou qui augmente, somnolence, confusion, vue double, mal au cou, ou un bras ou une jambe qui répond mal.', numero: true },
+    etapes: ['Arrête tout de suite. Pas de retour au jeu le même jour, même si tu te sens bien.', 'Mal au cou : ne bouge plus la tête, et attends les secours.', 'Ne reste pas seul : quelqu’un te surveille, surtout les premières 24 heures.', 'Préviens un parent et ton entraîneur, même si tu trouves ça ridicule.', 'Vois un médecin dans les jours qui suivent, et tout de suite si un signe apparaît.'],
+    non: ['Ne rentre pas seul à vélo.', 'Ne reprends pas avant que tout ait disparu et qu’un médecin soit d’accord : un deuxième choc trop tôt peut être très grave.'],
+    apres: 'La reprise se fait par étapes, avec le médecin.', source: ['Manuel MSD, commotion et sport', 'https://www.msdmanuals.com/fr/accueil/l%C3%A9sions-et-intoxications/traumatismes-cr%C3%A2niens/commotion-li%C3%A9e-aux-sports'] },
+  { id: 'chaleur', nom: 'Coup de chaleur', resume: 'Stop, ombre, eau sur la peau', icone: 'soleil',
+    urgence: { quand: 'La personne dit n’importe quoi, tient mal debout, perd connaissance ou convulse. Ou ça ne passe pas vite avec le repos au frais.', numero: true },
+    etapes: ['Les premiers signes : très chaud, tout rouge, mal à la tête, envie de vomir, vertiges, vue trouble. Arrête-toi.', 'Va à l’ombre ou dans un endroit frais, et enlève ce qui serre.', 'Refroidis vite : mouille la peau et évente. De l’eau froide ou de la glace dans un tissu sur les cuisses et les bras.', 'Bois par petites gorgées, seulement si tu es bien réveillé.', 'Ne reste pas seul, et préviens quelqu’un.'],
+    non: ['Ne reprends pas, même si ça va mieux.', 'Ne donne rien à boire à quelqu’un de confus ou d’endormi.'],
+    apres: 'Des crampes ou une grosse fatigue par forte chaleur : repos au frais et boire. Si ça dure plus d’une heure, vois un médecin.', source: ['Ministère des Sports, sport et canicule', 'https://www.sports.gouv.fr/sport-et-canicule-105'] },
+  { id: 'cheville', nom: 'Cheville tordue', resume: 'Arrête-toi et regarde ces signes', icone: 'marche',
+    urgence: { quand: 'Déformée, engourdie, toute froide, plaie avec l’os, ou impossible de faire 4 pas : urgences.', numero: false },
+    etapes: ['Arrête la séance. Ne teste pas en resautant dessus.', 'Assieds-toi, jambe surélevée.', 'Du froid contre la douleur : 10 à 20 min, toujours avec un tissu entre la glace et la peau.', 'Tu marches encore : rentre doucement, par le plus court, avec quelqu’un si possible.', 'Vois un médecin ou un kiné, si possible dans les 24 h, si la douleur t’a arrêté, si ça gonfle dans la journée ou si marcher reste difficile.'],
+    non: ['Pas de chaleur ni de massage au début.', 'Ne rejoue pas dessus parce que « ça a chauffé » : c’est comme ça qu’on se la retord.'],
+    apres: 'La rééducation compte plus que le repos long. Quand le médecin est d’accord, suis les étapes de reprise.', lien: ['Ma reprise après une blessure', '#/reprise'], source: ['Haute Autorité de santé, 2025', 'https://has-sante.fr/jcms/p_3602839/fr/entorse-de-cheville'] },
+  { id: 'hamecon', nom: 'Hameçon planté', resume: 'Près de l’œil ou profond : n’y touche pas', icone: 'peche',
+    urgence: { quand: 'Dans l’œil ou près de l’œil : n’y touche pas, couvre sans appuyer, et va aux urgences. Pareil au visage, au cou, dans une articulation, ou si c’est profond.', numero: false },
+    etapes: ['Coupe la ligne et enlève le leurre. Hameçon triple : couvre ou coupe les autres pointes.', 'Pas sûr de toi, ou ça fait très mal ? Laisse-le en place, protège-le, et va chez un médecin. C’est toujours un bon choix.', 'Seulement s’il est juste sous la peau, avec un adulte : passe un fil solide dans la courbe de l’hameçon.', 'Appuie sur la tige vers la peau pour décrocher l’ardillon, et garde-la appuyée.', 'Tire le fil d’un coup sec, à plat le long de la peau, à l’opposé de la pointe. Personne en face : il part vite. Lunettes pour tout le monde.', 'Lave à l’eau et au savon, puis un pansement simple.'],
+    non: ['Ne tire pas en arrière sans appuyer : l’ardillon déchire.', 'Pas de fil sur l’oreille ou une peau qui bouge.'],
+    apres: 'Vérifie ton vaccin contre le tétanos. Rouge, chaud, gonflé ou de plus en plus douloureux : médecin.', source: ['HealthLink BC, méthode du fil (en anglais)', 'https://www.healthlinkbc.ca/healthwise/string-pull-method-removing-fish-hook'] },
+];

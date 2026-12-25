@@ -34,6 +34,9 @@ Puis ouvrir http://localhost:8123.
 | les exercices de coordination | `app/js/config/coordination.js` |
 | les poissons trouvés partout en France | `node outils/poissons.mjs`, une fois par an, puis `npm run preparer` |
 | les règles et les conseils du coach | `app/js/config/coach.js` |
+| la charge : points par sport, limites, repos | `app/js/config/charge.js` |
+| les fiches de premiers secours | `app/js/config/secours.js` |
+| les seuils de chaleur, de froid, de vent et l’eau | `app/js/config/temps.js` |
 | les couleurs (sports, rangs), polices, espacements, arrondis | `app/style/variables.css` |
 | les hauts de page colorés des sports | `app/js/interface/bandeau.js` |
 | le cairn du profil et la bienvenue | `app/js/interface/scene.js` |
@@ -75,7 +78,7 @@ Aucune donnée personnelle n'est écrite dans le code. Sans compte, le profil et
 
 **Signaler un bug** (`js/ecrans/bug.js`) : prépare un message avec la version, le type de téléphone et les dernières erreurs techniques, sans texte entre guillemets, adresse ni position. La personne le relit et l'envoie elle-même.
 
-**SOS** (`js/ecrans/sos.js`) : la position reste à l'écran. Elle ne part que si tu l'envoies toi-même.
+**SOS** (`js/ecrans/sos.js`) : la position reste à l'écran. Elle ne part que si tu l'envoies toi-même. Les fiches « Que faire ? » (`js/ecrans/secours.js`) se lisent sans réseau.
 
 ## Carte, GPS et trajets
 
@@ -97,7 +100,7 @@ Tous gratuits et sans clé. Ils sont dans `app/js/config/cartes.js` et `app/js/p
 | Waymarked Trails, IGN | circuits de rando et de vélo, altitudes | la zone affichée, le tracé du circuit ouvert |
 | IGN Géoplateforme | recherche de lieux (France) | le texte cherché |
 | BRouter | trajets, boucles, nouveau chemin si on se trompe, retour au départ | le départ, les points choisis, l'arrivée ; ta position au moment du nouveau calcul |
-| Open-Meteo | météo de pêche, orage, pluie et nuit avant une sortie | une position arrondie à 10 km |
+| Open-Meteo | météo de pêche, orage, pluie, nuit, chaleur, froid et vent avant une sortie | une position arrondie à 10 km |
 | IGN (BD TOPO) | reconnaître la rivière ou le lac, placer les étangs | le point touché, la zone affichée sur la carte de pêche |
 | Géo-IDE (État) | catégorie de pêche 1 ou 2 | la zone autour du point |
 | equipements.sports.gouv.fr | terrains de basket, sites de pêche | la zone cherchée |
@@ -143,7 +146,7 @@ Des règles écrites dans `app/js/config/programme.js`, sans intelligence artifi
 
 Une séance ratée depuis moins de 7 jours peut être déplacée, seulement sur un jour qui respecte ces règles. Sinon, l'appli conseille de la laisser. Une séance se coche avec l'activité lancée depuis le planning, ou avec une activité du même genre le même jour (un match ne coche pas une séance de sauts).
 
-**Coach du jour** (`app/js/logique/coach.js`) : trois questions (douleur, jambes, nuit), puis il garde, allège ou remplace la séance. Il compte les matchs et le club comme des jours de sauts. Les réponses restent sur le téléphone.
+**Coach du jour** (`app/js/logique/coach.js`) : quatre questions (douleur, jambes, nuit, maladie), puis il garde, allège ou remplace la séance, ou demande du repos. Il regarde aussi la charge (`app/js/logique/charge.js`) : le temps multiplié par la difficulté, comparé aux 4 semaines d'avant. Il ne rajoute jamais d'effort. `tests/coach.test.js` simule des saisons au hasard (`DEPART=1000 SAISONS=2000 node --test tests/coach.test.js` pour en faire plus). Ce sont des règles prudentes, pas un avis médical. Il compte les matchs et le club comme des jours de sauts. Les réponses restent sur le téléphone.
 
 ## Sécurité
 
