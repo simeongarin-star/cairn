@@ -12,13 +12,13 @@ import * as gps from '../donnees/enregistreur.js';
 import { SPORTS_TRAJET, PROFILS } from '../config/cartes.js';
 import { sportParId } from '../config/sports.js';
 import { resumer, vitesseActuelle, enSegments, pasAnnonce, texteAnnonce } from '../logique/gps.js';
-import { preparer, situer, metresLisibles } from '../logique/navigation.js';
+import { preparer, situer, metresLisibles, pointDeReprise, demiTour } from '../logique/navigation.js';
 import { texteIndication, angleIndication, raccorder, vitessePerso } from '../logique/trajets.js';
-import { distance } from '../logique/geo.js';
+import { boutonEnvoi } from '../interface/boutons.js';
 import { vitesse, nombre, duree } from '../logique/nombres.js';
 import { itineraire } from '../plateforme/reseau.js';
 import { dire as parler, seTaire, vibrer } from '../plateforme/voix.js';
-import { voixActive, activerVoix } from '../plateforme/preferences.js';
+import { voixActive, activerVoix, cartesGardees } from '../plateforme/preferences.js';
 import { formulaireFin } from './fin-seance.js';
 import { tableauKm } from './sports.js';
 import { choisirSport } from './carte.js';
@@ -30,6 +30,7 @@ export function preparerSortie(sport, trajet = null, prevue = null) { Object.ass
 // Les étapes à chronométrer : celles de la séance prévue, ou celles choisies au départ.
 const etapesDuChrono = () => { const prevues = seancePrevue(projet.prevue)?.etapes; return projet.sport !== 'course' ? null : morceaux(prevues) ? prevues : { 5: PLUS_COURT, 8: TOUT_FAIT }[projet.chrono] ?? null; };
 
+let actualiser = null; // redessine tout l'écran de la sortie
 let ecran = null; // les morceaux de l'écran à mettre à jour, ou null si l'écran est fermé
 let suivre = true, nav = null, situation = null;
 
@@ -79,14 +80,14 @@ function annoncer(b) {
 }
 
 function guider(b, p) {
-  if (nav?.trajet !== b.trajet) nav = { trajet: b.trajet, prep: preparer(b.trajet), i: 0, rejoint: false, dit: new Set(), alerte: 0, fini: false };
+  if (nav?.trajet !== b.trajet) { nav = { trajet: b.trajet, prep: preparer(b.trajet), i: 0, rejoint: enRoute, dit: new Set(), horsDepuis: 0, echecs: 0, prochainEssai: enRoute ? Date.now() + ENTRE_DEUX : 0, fini: false }; enRoute = false; }
   if (p.precision > 60) return;
   const s = situation = situer(nav.prep, [p.lat, p.lon], nav.i, p.precision);
   nav.i = s.i;
   if (!s.hors && !nav.rejoint) { nav.rejoint = true; dire('C’est parti.'); }
   if (nav.fini) return;
   if (s.arrive) { nav.fini = true; dire('Tu es arrivé.'); return; }
-  if (s.hors && nav.rejoint && Date.now() - nav.alerte > 45000) { nav.alerte = Date.now(); dire('Tu t’éloignes du trajet.'); }
+  if (!s.hors) { nav.horsDepuis = 0; nav.echecs = 0; } else if (nav.rejoint) corriger(b, p);
   if (!s.hors && s.prochaine && s.prochaine.code !== 1) {
     const [loin, pres] = b.sport === 'velo' ? [150, 40] : [60, 15];
     const cle = `${s.prochaine.i}`;
@@ -137,23 +138,56 @@ function ecrireGuide(b, p) {
     zone.replaceChildren(fleche, h('div', { class: 'pousse' }, h('p', { class: 'fort' }, x ? `${metresLisibles(x.dans)} : ${texteIndication(x).toLowerCase()}` : 'Suis le tracé jusqu’au bout'), h('p', {}, reste)));
   }
 }
+// Tu t'es trompé de chemin : après quelques secondes hors du trajet, un nouveau chemin arrive tout seul.
+const ATTENTE = 10000, ENTRE_DEUX = 40000; // ms : un écart très court ne compte pas, et on ne redemande pas sans arrêt
+function corriger(b, p) {
+  const t = Date.now();
+  nav.horsDepuis ||= t;
+  if (t - nav.horsDepuis < ATTENTE || t < (nav.prochainEssai ?? 0) || calcul) return;
+  nav.prochainEssai = t + ENTRE_DEUX * (1 + (nav.echecs ?? 0)); // sans réseau, on essaie de moins en moins souvent
+  if (!nav.echecs) dire('Tu n’es plus sur le trajet. Je cherche un autre chemin.');
+  recalculer(b, p, true);
+}
+let enRoute = false; // le chemin vient de changer pendant la sortie : pas besoin de redire « C'est parti »
 let calcul = false;
-async function recalculer(b, p) {
+async function recalculer(b, p, seul = false) {
   if (calcul) return;
   calcul = true;
+  const avant = nav;
   message('Je calcule le chemin pour rejoindre le trajet…');
   try {
-    const pts = b.trajet.points, ici = [p.lat, p.lon];
-    let i = nav.i;
-    for (let k = nav.i; k < pts.length; k++) if (distance(pts[k], ici) < distance(pts[i], ici)) i = k;
-    const detour = await itineraire([ici, pts[i]], PROFILS[b.sport]?.[0][0] ?? 'trekking');
+    const ici = [p.lat, p.lon], i = pointDeReprise(nav.prep, ici, nav.i);
+    const pts = b.trajet.points, detour = await itineraire([ici, pts[i]], PROFILS[b.sport]?.[0][0] ?? 'trekking');
+    if (etat.brouillons.gps?.trajet !== b.trajet || (seul && avant === nav && !situation?.hors)) { calcul = false; return; } // trajet changé, ou déjà retrouvé tout seul
     await gps.changerTrajet(raccorder(detour, b.trajet, i));
-    nav = null; situation = null;
+    nav = null; situation = null; enRoute = true;
+    dire('Nouveau chemin.');
     guider(etat.brouillons.gps, gps.direct.derniere);
-    poserTrajet(etat.brouillons.gps.trajet); dessiner();
+    if (ecran) { poserTrajet(etat.brouillons.gps.trajet); dessiner(); }
     message('Nouveau chemin prêt.');
-  } catch (e) { message(e.message); }
+  } catch (e) {
+    if (nav) { nav.echecs = (nav.echecs ?? 0) + 1; if (seul && nav.echecs === 1) dire('Je n’ai pas trouvé d’autre chemin. Reviens sur tes pas.'); }
+    message(e.message);
+  }
   calcul = false;
+}
+// « Ramène-moi au départ » : par le plus court (il faut du réseau), ou par où tu es venu.
+let retourOuvert = false;
+async function ramener(court) {
+  const b = etat.brouillons.gps, p = gps.direct.derniere, segs = enSegments(gps.direct.points).map((s) => s.map((x) => [x.lat, x.lon, x.alt])), depart = segs[0]?.[0];
+  if (!depart || !p) { message('J’attends ta position. Réessaie dans un instant.'); return; }
+  const avant = b.trajet;
+  let t = null;
+  if (court) try { message('Je cherche le chemin du retour…'); t = { ...await itineraire([[p.lat, p.lon], depart], PROFILS[b.sport]?.[0][0] ?? 'trekking'), nom: 'Retour au départ', sport: b.sport }; } catch (e) { console.warn(e); }
+  const secours = !t;
+  t ??= demiTour([...segs, [[p.lat, p.lon, p.alt]]], b.sport);
+  if (!t) { message('Tu es encore au départ.'); return; }
+  if (!etat.brouillons.gps) return; // sortie terminée pendant le calcul
+  const poser = async (x) => { await gps.changerTrajet(x); nav = null; situation = null; enRoute = true; if (ecran) carte.effacer('trajet'); actualiser?.(); };
+  retourOuvert = false;
+  await poser(t);
+  dire(`${court && secours ? 'Pas de réseau. ' : ''}Je te ramène au départ, à ${String(Math.round(t.distance * 10) / 10).replace('.', ',')} kilomètres.`);
+  message(court && secours ? 'Pas de réponse : je te ramène par où tu es venu.' : 'Retour au départ lancé.', 'Annuler', () => poser(avant), 10);
 }
 function poserTrajet(t) {
   carte.effacer('trajet');
@@ -169,15 +203,16 @@ function chiffresBloques() {
   return [m && !m.fini ? [titreMorceau(m.morceau), chrono(m.reste * 1000)] : ['Temps', chrono(ms)], ['Distance', `${nombre(km, 2)} km`],
     [b.sport === 'course' ? 'Allure moyenne' : 'Moyenne', ms > 10000 ? vitesse(km / (ms / 3600000), b.sport) : '–']];
 }
-export function fermerGps() { ecran = null; debloquer(); }
+export function fermerGps() { ecran = null; actualiser = null; carte.prendreCarteGardee(null); debloquer(); }
 
 export function ecranGps({ aller, rafraichir }) {
-  ecran = null;
+  ecran = null; actualiser = rafraichir;
   const b = etat.brouillons.gps;
   if (b?.fini) return bilanSortie(b, aller);
   const zone = carte.plan({ auGlisse: () => { suivre = false; } }, h('div', { class: 'carte-boutons bas' }, h('button', { type: 'button', class: 'rond', id: 'recentrer', 'aria-label': 'Recentrer sur moi', onclick: () => { suivre = true; dessiner(); } }, icone('position'))));
   if (!b) {
     const t = projet.trajet;
+    carte.prendreCarteGardee(cartesGardees()[t?.id]?.zoom);
     if (t) { poserTrajet(t); carte.cadrer(t.points, `sortie|${t.nom}|${t.points.length}`); }
     return { titre: 'Sortie', plein: true, sansOnglets: true, sport: projet.sport, contenu: [zone, panneau('Nouvelle sortie',
       h('div', { class: 'panneau-titre' }, h('a', { class: 'rond', href: t ? '#/carte/resultat' : '#/sports', 'aria-label': 'Retour' }, icone('gauche')), h('h2', {}, t ? t.nom : 'Prêt à partir ?')),
@@ -197,6 +232,8 @@ export function ecranGps({ aller, rafraichir }) {
   const [nomM, resteM, suiteM] = ['p', 'p', 'p'].map((x, i) => h(x, { class: ['fort', 'grand-chrono', 'discret'][i], role: i === 1 ? 'timer' : null })), passer = h('button', { type: 'button', class: 'lien', id: 'passer-morceau', onclick: passerMorceau }, 'Passer');
   const morceau = b.etapes && { bloc: h('section', { class: 'morceau' }, h('div', { class: 'pousse' }, nomM, suiteM), resteM, passer), nom: nomM, reste: resteM, suite: suiteM, passer };
   ecran = { chiffres, guide, signal, morceau, premier: true };
+  if (b.carte === undefined && b.trajet) modifierBrouillon('gps', { carte: b.trajet.id ?? null }, { silencieux: true }).catch(console.error); // un nouveau chemin garde la même carte
+  carte.prendreCarteGardee(cartesGardees()[b.carte ?? b.trajet?.id]?.zoom);
   if (b.trajet) poserTrajet(b.trajet);
   if (gps.direct.reprise) { gps.direct.reprise = false; message('L’appli s’était fermée : ta sortie continue, rien n’est perdu.'); }
   const ligne = (nom, cle) => h('div', {}, h('dt', { class: 'discret' }, nom), chiffres[cle]);
@@ -213,6 +250,11 @@ export function ecranGps({ aller, rafraichir }) {
       b.repriseLe ? h('button', { type: 'button', id: 'pause', class: 'bouton secondaire haut', onclick: () => essayer(gps.mettreEnPause) }, 'Pause')
         : h('button', { type: 'button', id: 'pause', class: 'bouton haut', onclick: () => essayer(gps.reprendre) }, 'Reprendre'),
       h('button', { type: 'button', id: 'terminer', class: `bouton haut${b.repriseLe ? '' : ' secondaire'}`, onclick: () => essayer(async () => { seTaire(); await gps.terminer(); }) }, 'Terminer')),
+    retourOuvert ? h('div', { class: 'encadre' }, h('p', { class: 'fort' }, 'Revenir au départ'),
+      h('div', { class: 'deux-boutons' }, boutonEnvoi('Le plus court', () => ramener(true), 'bouton'), boutonEnvoi('Par où je suis venu', () => ramener(false))),
+      b.trajet && h('p', { class: 'discret' }, 'Ça remplace le trajet que tu suis.'),
+      h('button', { type: 'button', class: 'lien', onclick: () => { retourOuvert = false; rafraichir(); } }, 'Fermer'))
+      : h('button', { type: 'button', class: 'bouton secondaire', id: 'ramener', onclick: () => { retourOuvert = true; rafraichir(); } }, icone('accueil'), 'Ramène-moi au départ'),
     h('a', { class: 'lien', href: '#/carte' }, 'Voir la carte sans arrêter'))] };
 }
 

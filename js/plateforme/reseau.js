@@ -1,6 +1,6 @@
 // Les seuls échanges avec l'extérieur, toujours à ta demande : un trajet, une recherche, un sentier, la météo,
 // l'eau que tu touches sur la carte (et les poissons recensés autour) ou les terrains de basket d'une zone. Ton profil, ton journal et la liste de tes spots ne partent jamais.
-import { urlTrajet, urlBoucle, lireBrouter, sansCulDeSac, rayonDepart, rayonCorrige } from '../logique/trajets.js';
+import { urlTrajet, urlBoucle, lireBrouter, sansCulDeSac, rayonDepart, rayonCorrige, assembler, sansDetour } from '../logique/trajets.js';
 import { depuisMercator, versMercator } from '../logique/geo.js';
 import { lireEau, lireCategorie, lirePoissons, lireSites } from '../logique/peche.js';
 import { lireCircuits, echantillon, poserAltitudes } from '../logique/circuits.js';
@@ -57,6 +57,13 @@ export async function boucle(depart, profil, km, direction) {
     rayon = rayonCorrige(rayon, km, t.distance);
   }
   return mieux;
+}
+
+// Une boucle qui passe par les points choisis. Avec un seul point, le retour prend un autre chemin que l'aller.
+export async function boucleParPoints(depart, etapes, profil) {
+  if (etapes.length > 1) return sansDetour(await itineraire([depart, ...etapes, depart], profil), etapes);
+  const allee = await itineraire([depart, etapes[0]], profil), retour = await itineraire([etapes[0], depart], profil, 1).catch(() => itineraire([etapes[0], depart], profil));
+  return sansDetour(assembler(allee, retour), etapes);
 }
 
 export async function chercherLieu(texte) {

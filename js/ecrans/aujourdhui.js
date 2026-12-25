@@ -19,6 +19,7 @@ import { duree } from '../logique/nombres.js';
 import { objectifSemaine, derniereSauvegarde, premiersPasCaches, cacherPremiersPas } from '../plateforme/preferences.js';
 import { enPause, pauses } from './pauses.js';
 import { avisCalendrier } from './calendrier.js';
+import { cartesButs } from './buts.js';
 import { enCours, toutesEnCours, carteReprise, rangeeSports } from './lancer.js';
 
 export const vuesAccueil = () => amisPossibles() && vues('Accueil', [['#/accueil', 'Moi'], ['#/amis', 'Mes amis', demandesRecues() > 0 && 'Nouvelle demande']]);
@@ -79,6 +80,7 @@ export function ecranAujourdhui({ aller, rafraichir }) {
     avisCalendrier(),
     debute && premiersPas(rafraichir),
     semaine(),
+    cartesButs(),
     rang(c),
     !debute && premiersPas(rafraichir),
     recentes.length > 0 && [h('div', { class: 'entre titre-liste' }, h('h2', {}, 'Dernières séances'), h('a', { class: 'lien au-bord', href: '#/journal' }, 'Tout voir')), recentes.map(carteSeance)],

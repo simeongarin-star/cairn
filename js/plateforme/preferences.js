@@ -37,6 +37,9 @@ export const choisirRappelCalendrier = (x) => ecrire('rappelCalendrier', x);
 // Ce qui a été envoyé au calendrier du téléphone, pour prévenir quand le planning change après.
 export const calendrierEnvoye = () => lireJson('calendrierEnvoye', null);
 export const noterCalendrierEnvoye = (e) => ecrire('calendrierEnvoye', JSON.stringify(e));
+// Les trajets dont la carte est gardée sur ce téléphone.
+export const cartesGardees = () => lireJson('cartesGardees', {});
+export const noterCartesGardees = (c) => ecrire('cartesGardees', JSON.stringify(c));
 export const voixActive = () => lire('voix') !== 'non';
 export const activerVoix = (oui) => ecrire('voix', oui ? 'oui' : 'non');
 export const ancienneBaseReprise = () => lire('ancienneBase') === 'reprise';

@@ -6,7 +6,22 @@ import { FONDS, CREDIT_SENTIERS } from '../config/cartes.js';
 import { DEPARTEMENTS, adresseCategorie, styleCategorie, CREDIT_CATEGORIES } from '../config/peche.js';
 import { vueCarte, noterVueCarte, choixCarte, noterChoixCarte } from '../plateforme/preferences.js';
 
+import { lireTuile } from '../plateforme/cartes-gardees.js';
+import { ZOOMS } from '../logique/tuiles.js';
+
 const L = globalThis.L;
+// Le plan de l'IGN qui regarde d'abord dans le téléphone, puis sur internet.
+const PlanGarde = L.TileLayer.extend({ createTile(coords, fini) {
+  const img = document.createElement('img'), url = this.getTileUrl(coords);
+  img.alt = '';
+  lireTuile(url).then((image) => {
+    const local = image && URL.createObjectURL(image), finir = (e) => { if (local) URL.revokeObjectURL(local); fini(e, img); };
+    img.onload = () => finir(null); img.onerror = () => finir(new Error('carré absent'));
+    img.src = local || url;
+  });
+  return img;
+} });
+let garde = null; // le zoom le plus précis gardé pour le trajet suivi, ou null
 const toile = h('div', { class: 'toile' });
 let map = null, fond = null, sentiers = null, surTap = null, surGlisse = null, dernierCadre = null;
 const groupes = new Map();
@@ -24,12 +39,15 @@ function ouvrir() {
   appliquer();
 }
 function appliquer() {
-  const c = choixCarte(), f = FONDS.find((x) => x.id === c.fond) ?? FONDS[0];
+  const c = choixCarte(), f = FONDS.find((x) => x.id === (garde ? 'ign' : c.fond)) ?? FONDS[0];
   fond?.remove();
-  fond = L.tileLayer(f.url, { attribution: f.credit, maxNativeZoom: f.zoomMax, maxZoom: 20, subdomains: 'abc' }).addTo(map).bringToBack();
+  fond = garde ? new PlanGarde(f.url, { attribution: f.credit, maxNativeZoom: navigator.onLine === false ? garde : f.zoomMax, maxZoom: 20 }).addTo(map).bringToBack() : L.tileLayer(f.url, { attribution: f.credit, maxNativeZoom: f.zoomMax, maxZoom: 20, subdomains: 'abc' }).addTo(map).bringToBack();
   sentiers?.remove();
   sentiers = c.sentiers ? L.tileLayer(`https://tile.waymarkedtrails.org/${c.sentiers}/{z}/{x}/{y}.png`, { attribution: CREDIT_SENTIERS, maxNativeZoom: 18, maxZoom: 20 }).addTo(map) : null;
 }
+// Pendant une sortie : prend la carte gardée du trajet, s'il y en a une.
+export function prendreCarteGardee(zoom = null) { if (zoom === garde) return; garde = zoom && Math.min(zoom, ZOOMS.at(-1)); if (map) appliquer(); }
+for (const e of ['online', 'offline']) addEventListener(e, () => { if (map && garde) appliquer(); });
 export function changerFond(x) { noterChoixCarte({ ...choixCarte(), ...x }); if (map) appliquer(); }
 
 // Passe du plan à la vue satellite, et retour.

@@ -12,6 +12,7 @@ import { lireNombre, nombre } from '../logique/nombres.js';
 import { sautFilme, allongeEstimee, hauteurTouchee, longueurPas, pasEstime, pasPourSprint, tempsSprint, margeToucher, margeSprint, creerDetecteur, partChangee, RALENTIS, SPRINT } from '../logique/tests-filmes.js';
 import { ouvrirCamera, fermerCamera, filmer, saitFilmer, milieuGris, chaqueImage, preparerSon, bip } from '../plateforme/camera.js';
 import { garderAllume } from '../plateforme/ecran.js';
+import { allongeVieille } from '../logique/corps.js';
 
 const vue = { facon: { detente: 'vol', elan: 'toucher' }, delai: '25', placer: '10' };
 let course = 0; // change quand on quitte ou relance : les anciennes images sont ignorées
@@ -114,10 +115,11 @@ function testToucher(id, aller) {
     };
     zone.replaceChildren(h('section', { class: 'carte' }, consigne, lecteurVideo(f, { surTouche, surErreur: message, lent: ici }), h('p', { class: 'discret' }, 'Pose le téléphone droit, loin et de côté. Saute juste sous le panier, sinon le résultat est faux. Compte au moins 5 à 10 cm d’erreur : le temps en l’air est plus précis.')));
   };
-  return [avant, h('section', { class: 'carte' }, h('h2', {}, 'Jusqu’où tu touches'), h('p', { class: 'discret' }, id === 'elan' ? 'Avec 2 ou 3 pas d’élan, sur un ou deux pieds.' : 'Sur place, sans élan.'),
+  const pris = allongeVieille(p);
+  return [avant, pris > 0 && h('p', { class: 'avertissement fort' }, `Tu as pris ${nombre(pris, 1)} cm depuis ta dernière mesure d’allonge : refais-la, bras levé contre un mur.`), h('section', { class: 'carte' }, h('h2', {}, 'Jusqu’où tu touches'), h('p', { class: 'discret' }, id === 'elan' ? 'Avec 2 ou 3 pas d’élan, sur un ou deux pieds.' : 'Sur place, sans élan.'),
     champ('Allonge bras levé (cm)', allonge, { id: 'allonge', aide: estimee ? 'Estimée avec ta taille, à plusieurs cm près. Mesure-la contre un mur, pieds à plat.' : 'Mesurée contre un mur, pieds à plat.' }),
     champ('Hauteur touchée (cm)', touche, { id: 'touche', aide: 'Le cercle est à 305 cm, le bas de la planche à 290 cm.' }), resultat,
-    h('button', { type: 'button', class: 'bouton', onclick: () => { const d = lire(); enregistrer(id, 'toucher', { ...d, estimee: Number(estimee && !corrigee), marge: marge() }, aller, corrigee && d.allonge >= 130 && d.allonge <= 320 ? { allonge: d.allonge } : {}); } }, 'Enregistrer')),
+    h('button', { type: 'button', class: 'bouton', onclick: () => { const d = lire(); enregistrer(id, 'toucher', { ...d, estimee: Number(estimee && !corrigee), marge: marge() }, aller, corrigee && d.allonge >= 130 && d.allonge <= 320 ? { allonge: d.allonge, allongeTaille: p.taille ?? null } : {}); } }, 'Enregistrer')),
   h('section', { class: 'carte' }, h('h2', {}, 'Mesurer sur une vidéo'), h('p', { class: 'discret' }, 'Le cercle sert de règle pour trouver la hauteur de tes doigts.'), filmerOuChoisir(zone, ouvrir, 'Cadre du sol au panier', 'bouton secondaire')), zone];
 }
 

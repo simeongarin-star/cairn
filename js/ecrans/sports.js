@@ -20,6 +20,8 @@ import { choisirSport, trajetDepuis, montrerTrajet } from './carte.js';
 import { lancer, toutesEnCours, carteReprise, sportsTries, court } from './lancer.js';
 import { enTete, chiffre, jeton, troisChiffres } from '../interface/seance.js';
 import { compter } from '../logique/basket.js';
+import { lienCouper } from './couper.js';
+import { surCeParcours, secondesDe } from '../logique/parcours.js';
 
 const ADRESSES = { basket: '#/basket', muscu: '#/muscu', peche: '#/peche' };
 
@@ -101,8 +103,21 @@ export function tableauKm(a) {
   return h('div', { class: 'par-km' }, h('h3', {}, pasAnnonce(a.sport) > 1 ? `Tous les ${pasAnnonce(a.sport)} km` : 'Kilomètre par kilomètre'), h('ul', { class: 'barres zones' }, lignes.slice(0, 12)),
     lignes.length > 12 && h('details', {}, h('summary', { class: 'lien au-bord' }, `Voir les ${lignes.length - 12} suivants`), h('ul', { class: 'barres zones' }, lignes.slice(12))));
 }
+// Les autres fois sur ce parcours : le classement, et l'écart avec la dernière fois.
+function carteParcours(a) {
+  const p = a.trace?.length ? surCeParcours(a, etat.activites) : null;
+  if (!p) return null;
+  const temps = secondesDe(a), ecart = p.avant ? Math.round(temps - secondesDe(p.avant)) : 0;
+  return h('section', { class: 'carte' }, h('h2', {}, 'Sur ce parcours'),
+    h('p', { class: 'fort' }, p.rang === 1 ? `Ton meilleur temps sur ${pluriel(p.total, 'sortie')}` : `${p.rang}e temps sur ${p.total}`),
+    p.avant && h('p', { class: 'discret' }, ecart === 0 ? 'Le même temps que la fois d’avant.' : `${chronoCourt(Math.abs(ecart))} de ${ecart < 0 ? 'moins' : 'plus'} que la fois d’avant, le ${dateCourte(p.avant.debut)}.`),
+    h('ul', { class: 'liste' }, p.liste.map((x, i) => [x, i]).filter(([x, i]) => i < 5 || x === a).map(([x, i]) => h('li', {}, h('a', { class: 'ligne', href: `#/activite/${encodeURIComponent(x.id)}`, 'aria-current': x === a ? 'true' : null },
+      h('span', { class: 'numero' }, i + 1), h('span', { class: 'pousse' }, h('span', { class: x === a ? 'fort bloc' : 'bloc' }, x === a ? 'Cette sortie' : dateCourte(x.debut)), h('span', { class: 'discret' }, vitesse(kmh(x), x.sport))), h('span', { class: 'valeur' }, chronoCourt(secondesDe(x))))))),
+    h('p', { class: 'discret' }, 'Même chemin, même sens, au GPS près. Les pauses ne comptent pas.'));
+}
 // Le résumé d'une séance enregistrée, avec sa carte s'il y a un tracé.
-export function resumeSeance(a) {
+export const resumeSeance = (a) => [resume(a), carteParcours(a)];
+function resume(a) {
   let zone = null;
   if (a.trace) {
     const points = a.trace.flat();
@@ -115,7 +130,7 @@ export function resumeSeance(a) {
   const plus = [kmh(a) > 0 && ['Moyenne', vitesse(kmh(a), a.sport)], a.vitesseMax > 0 && ['Max', vitesse(a.vitesseMax, a.sport)], a.match && ['Temps', duree(a.duree)]].filter(Boolean);
   return h('section', { class: 'carte' }, zone, enTete(a), h('dl', { class: 'chiffres' }, [...troisChiffres(a), ...plus].map(([n, v]) => chiffre(n, v))),
     a.avec?.length > 0 && h('p', { class: 'discret' }, `Avec ${a.avec.join(', ')}`), a.notes && h('p', { class: 'texte-libre' }, a.notes),
-    a.trace && [altitude(a.trace), tableauKm(a)],
+    a.trace && [altitude(a.trace), tableauKm(a), lienCouper(a)],
     a.trace && h('details', {}, h('summary', { class: 'lien au-bord' }, 'Exporter le tracé'),
       h('p', { class: 'discret' }, 'Ce fichier montre où tu pars et où tu arrives, donc peut-être ton adresse. Fais attention à qui tu l’envoies.'),
       h('button', { type: 'button', class: 'bouton secondaire', onclick: () => essayer(() => exporterFichier(`${a.sport}-${a.debut.slice(0, 10)}.gpx`, ecrireGpx(nomActivite(a), a.trace, new Date(a.debut).getTime()), 'application/gpx+xml')) }, 'Exporter en GPX')));

@@ -25,7 +25,7 @@ export function ecranCarnet({ rafraichir }) {
     h('div', { class: 'filtres' },
       choix([['', 'Toutes les espèces'], ...especes.map((x) => [x, x])], vue.espece, { id: 'carnet-espece', 'aria-label': 'Espèce', onchange: regler('espece') }),
       choix([['date', 'Les plus récentes'], ['taille', 'Les plus grandes'], ['poids', 'Les plus lourdes']], vue.tri, { id: 'carnet-tri', 'aria-label': 'Ordre', onchange: regler('tri') })),
-    h('p', { class: 'discret' }, pluriel(montrees.length, 'prise')),
+    h('p', { class: 'discret' }, [pluriel(montrees.length, 'prise'), montrees.some((p) => p.gardee === false) && `dont ${pluriel(montrees.filter((p) => p.gardee === false).length, 'relâchée')}`].filter(Boolean).join(', ')),
     montrees.length ? galerie(montrees) : h('p', {}, vue.tri === 'taille' ? 'Aucune taille notée.' : 'Aucun poids noté.'),
     heures && h('section', { class: 'carte' }, h('h2', {}, 'Tes meilleures heures'), h('p', {}, `${heures.part} % de tes prises entre ${heures.debut} h et ${heures.fin} h`),
       h('p', { class: 'discret' }, `Sur ${pluriel(heures.total, 'prise')} avec l’heure notée. Ça dépend aussi des heures où tu pêches.`))] };
@@ -38,7 +38,7 @@ export function ecranPrise({ id }) {
   return { titre: p.espece, retour: '#/peche/carnet', contenu: [
     p.photo && h('img', { class: 'photo-entiere', src: p.photo, alt: `Photo : ${p.espece}` }),
     h('section', { class: 'carte' }, h('table', {}, h('tbody', {},
-      ligne('Taille', p.taille && `${nombre(p.taille, 1)} cm`), ligne('Poids', p.poids && `${nombre(p.poids, 2)} kg`), ligne('Leurre ou appât', p.leurre),
+      ligne('Taille', p.taille && `${nombre(p.taille, 1)} cm`), ligne('Poids', p.poids && `${nombre(p.poids, 2)} kg`), ligne('Leurre ou appât', p.leurre), ligne('Ensuite', p.gardee === true ? 'Gardé' : p.gardee === false && 'Relâché'),
       ligne('Date', dateLongue(p.jour)), ligne('Heure', p.heure && p.heure.replace(/^0/, '').replace(':', ' h ')), ligne('Spot', spot ? h('a', { class: 'lien-texte', href: `#/spot/${encodeURIComponent(spot.id)}` }, spot.nom) : p.lieu)))),
     h('a', { class: 'bouton secondaire', href: `#/activite/${encodeURIComponent(p.sortie)}` }, 'Voir la sortie')] };
 }

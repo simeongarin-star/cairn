@@ -5,6 +5,7 @@ import { essayer, message } from '../interface/message.js';
 import { etat, ajouterMesure, supprimerMesure, nouvelId } from '../donnees/magasin.js';
 import { courbe } from '../interface/courbe.js';
 import { cartePauses } from './pauses.js';
+import { carteBut } from './buts.js';
 import { calculerProfil, phraseManque, phraseCalcul, afficherValeur } from '../logique/profil.js';
 import { METHODES, mesurer, avecErreur, resumeMesure } from '../logique/mesures.js';
 import { rang } from '../logique/rangs.js';
@@ -39,6 +40,7 @@ export function ecranStat({ id, rafraichir }) {
     s.historique.length > 1 && h('section', { class: 'carte' }, h('h2', {}, 'Ma progression'),
       courbe(s.historique.map(({ date, valeur }) => ({ date, valeur })).reverse(), stat.unite, stat.decimales),
       stat.sens === 'bas' && h('p', { class: 'discret' }, 'Plus la courbe descend, plus tu es rapide.')),
+    carteBut(s),
     s.historique.length === 1 && h('p', { class: 'discret' }, 'Ta courbe de progression apparaîtra à la 2e mesure.'),
     stat.id === 'regularite' && cartePauses(),
     stat.methodes.length > 0 && formulaireMesure(s, rafraichir),

@@ -11,6 +11,8 @@ export const REGLES = [
   'Brochet : 50 cm minimum, souvent 60 cm selon le département.',
   '2e catégorie : 3 brochets, sandres et black-bass par jour en tout, dont 2 brochets au plus.',
 ];
+// Combien on peut en garder par jour. Le département peut être plus strict (voir peche-locale.js).
+export const LIMITES = [{ nom: 'Brochets, sandres et black-bass', especes: ['brochet', 'sandre', 'black-bass'], max: 3, dont: { nom: 'brochets', espece: 'brochet', max: 2 } }];
 export const LIENS_PECHE = [
   ['Règlement de ton département', 'https://www.federationpeche.fr/'],
   ['Où pêcher (Géopêche)', 'https://www.geopeche.com/'],

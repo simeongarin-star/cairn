@@ -7,6 +7,10 @@ import { jourVersNombre } from './dates.js';
 export const exerciceParId = (id, perso = []) =>
   [...EXERCICES, ...perso].find((e) => e.id === id) ?? { id, nom: 'Exercice supprimé', type: 'charge' };
 
+// Les exercices d'une séance, sans doublon, dans l'ordre.
+export const exercicesDe = (a) => [...new Set((a.muscu?.exercices ?? []).map((e) => e.exo))];
+export const memeListe = (a, b) => a.length === b.length && a.every((x) => b.includes(x));
+
 // Ce que vaut une série, pour comparer 60 kg × 8 et 65 kg × 5.
 export function valeurSerie(exo, { poids, reps, secondes }) {
   if (exo.type === 'temps') return secondes ?? null;

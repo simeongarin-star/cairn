@@ -154,3 +154,7 @@ input[type="range"] { padding: 0; border: 0; accent-color: var(--accent); backgr
 .resultat-test:empty { display: none; }
 .question { display: grid; gap: var(--e2); }
 .zone-test:empty { display: none; }
+.rail.serre > li { flex-basis: min(46%, 190px); }
+.rail.serre .fiche[aria-pressed="true"] { outline: 3px solid var(--accent); outline-offset: -1px; }
+.rail.serre .fiche > .discret { font-size: var(--texte-petit); }
+.repere-carte.numero { display: grid; place-items: center; width: 30px; height: 30px; margin: -15px 0 0 -15px; background: var(--accent); color: var(--sur-accent); font-weight: var(--gras); }

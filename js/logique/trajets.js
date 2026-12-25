@@ -79,4 +79,29 @@ export function raccorder(detour, trajet, iReprise) {
   return { ...trajet, points, distance: longueur(points) / 1000,
     indications: [...detour.indications, ...(trajet.indications ?? []).filter((x) => x.i > iReprise).map((x) => ({ ...x, i: x.i - iReprise - 1 + n }))] };
 }
+// Le côté où part une boucle. Sans choix, on regarde tout autour ; avec un choix, on reste dans ce quart.
+export const COTES = [['', 'Tous'], ['0', 'Nord'], ['90', 'Est'], ['180', 'Sud'], ['270', 'Ouest']];
+export function directionBoucle(cote, i) {
+  const ecarts = cote === '' ? [0, 180, 90, 270, 45, 225, 135, 315] : [0, 30, -30, 15, -15, 42, -42];
+  return (Number(cote || 0) + ecarts[i % ecarts.length] + Math.floor(i / ecarts.length) * 8 + 360) % 360;
+}
+const VERS = ['vers le nord', 'vers le nord-est', 'vers l’est', 'vers le sud-est', 'vers le sud', 'vers le sud-ouest', 'vers l’ouest', 'vers le nord-ouest'];
+export function coteDe(points) {
+  const [a, b] = points[0], n = points.length, lat = points.reduce((t, p) => t + p[0], 0) / n - a, lon = (points.reduce((t, p) => t + p[1], 0) / n - b) * Math.cos((a * Math.PI) / 180);
+  return VERS[Math.round(((Math.atan2(lon, lat) * 180) / Math.PI + 360) / 45) % 8];
+}
+// Range les propositions sans changer leur numéro. La montée se compare par kilomètre.
+export const TRIS = [['', 'Toutes'], ['plat', 'Plus plates'], ['monte', 'Plus de montée']];
+export function ranger(options, tri) {
+  const pente = (i) => (options[i].denivele ?? 0) / Math.max(0.1, options[i].distance), ordre = options.map((_, i) => i);
+  return tri ? ordre.sort((a, b) => (tri === 'plat' ? 1 : -1) * (pente(a) - pente(b)) || a - b) : ordre;
+}
+// Le doigt tombe vite dans une petite rue : on retire l'aller-retour, sauf si le chemin ne passe plus assez près d'un point choisi.
+export function sansDetour(t, etapes, metres = 300) {
+  const net = sansCulDeSac(t);
+  return etapes.every((e) => net.points.some((p) => distance(p, e) < metres)) ? net : t;
+}
+// Met deux morceaux de chemin bout à bout.
+export const assembler = (a, b) => ({ ...a, points: [...a.points, ...b.points.slice(1)], distance: a.distance + b.distance, denivele: (a.denivele ?? 0) + (b.denivele ?? 0),
+  indications: [...a.indications, ...b.indications.filter((x) => x.i > 0).map((x) => ({ ...x, i: x.i - 1 + a.points.length }))] });
 export const estBoucle = (t) => distance(t.points[0], t.points.at(-1)) < 150;

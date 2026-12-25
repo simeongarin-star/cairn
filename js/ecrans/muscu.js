@@ -16,6 +16,9 @@ import { jourLocal } from '../logique/dates.js';
 import { bandeau } from '../interface/bandeau.js';
 import { nouvelleSeance, formulaireFin } from './fin-seance.js';
 import { consignes, seancePrevue } from './consignes.js';
+import { carteGuide } from './guide.js';
+import { GESTES } from '../config/coach.js';
+import { carteFavorites, boutonRefaire } from './favorites.js';
 
 const perso = () => etat.profil?.exercices ?? [];
 const exercice = (id) => exerciceParId(id, perso());
@@ -38,6 +41,7 @@ export function ecranMuscu({ aller }) {
       h('p', { class: 'discret' }, 'Touche un exercice, la séance démarre avec lui.'),
       h('ul', { class: 'liste' }, DEPART.map(([id, pourquoi]) => h('li', {}, h('button', { type: 'button', class: 'ligne', onclick: () => demarrer(id) },
         h('span', { class: 'pousse' }, h('span', { class: 'fort bloc' }, exercice(id).nom), h('span', { class: 'discret' }, pourquoi)), icone('droite')))))),
+    carteFavorites(aller),
     faits.length > 0 && h('section', { class: 'carte' }, h('h2', {}, 'Mes exercices'),
       h('ul', { class: 'liste' }, faits.map((id) => {
         const exo = exercice(id), bilan = bilanExercice(exo, historiqueExercice(etat.activites, id));
@@ -47,8 +51,8 @@ export function ecranMuscu({ aller }) {
             bilan.record && h('span', { class: 'discret bloc' }, `Record : ${texteSerie(exo, bilan.record.mieux.serie)}`)), icone('droite')));
       }))),
     seances.length > 0 && h('section', { class: 'carte' }, h('h2', {}, 'Dernières séances'),
-      h('ul', { class: 'liste' }, seances.slice(0, 5).map((a) => h('li', {}, h('a', { class: 'ligne', href: `#/activite/${encodeURIComponent(a.id)}` },
-        h('span', { class: 'pousse' }, h('span', { class: 'fort' }, dateCourte(a.debut)), h('span', { class: 'discret bloc' }, resumeActivite(a))), icone('droite')))))),
+      h('ul', { class: 'liste' }, seances.slice(0, 5).map((a) => h('li', { class: 'ligne' }, h('a', { class: 'pousse', href: `#/activite/${encodeURIComponent(a.id)}` },
+        h('span', { class: 'fort' }, dateCourte(a.debut)), h('span', { class: 'discret bloc' }, resumeActivite(a))), boutonRefaire(a, aller, 'lien au-bord'))))),
   ] };
 }
 
@@ -58,6 +62,7 @@ export function ecranExercice({ id }) {
   const b = bilanExercice(exo, historique);
   const force = exo.type === 'charge';
   return { titre: exo.nom, retour: '#/muscu', contenu: [
+    GESTES[id] && h('section', { class: 'carte' }, h('h2', {}, 'Le geste'), h('p', {}, GESTES[id].split(' : ').slice(1).join(' : ').replace(/^./, (x) => x.toUpperCase()))),
     b.record && h('section', { class: 'carte' }, h('h2', {}, 'Mon record'),
       h('p', { class: 'fort' }, texteSerie(exo, b.record.mieux.serie)),
       h('p', { class: 'discret' }, [dateCourte(b.record.date), force && `max estimé ${nombre(b.record.mieux.valeur, 1)} kg`].filter(Boolean).join(' · ')),
@@ -75,6 +80,7 @@ export function ecranSeance({ aller, rafraichir }) {
   if (!b) return null;
   const changer = (x) => essayer(() => modifierBrouillon('muscu', x));
   return { titre: b.original ? 'Modifier la séance' : 'Séance de muscu', retour: '#/muscu', contenu: [
+    (b.guide || !b.exercices.some((e) => e.series.length)) && carteGuide('muscu', seancePrevue(b.prevue)?.etapes ?? ['Échauffement 5 min']),
     consignes(b.prevue, { ouvert: !b.exercices.some((e) => e.series.length) }),
     b.exercices.map((e, i) => (i === b.actif ? carteActive(e, i) : h('section', { class: 'carte' },
       h('button', { type: 'button', class: 'ligne exercice-ferme', onclick: () => changer({ actif: i }) },
@@ -161,6 +167,7 @@ function carteActive(e, i) {
       prevu(b, exo) && h('p', { class: 'fort' }, prevu(b, exo)),
       propose && h('div', { class: 'encadre serre' }, h('p', { class: 'fort' }, `Aujourd’hui : ${texteSerie(exo, propose.serie)}`), h('p', { class: 'discret' }, `${propose.raison}${exo.type === 'charge' ? ' Garde 2 répétitions de réserve.' : ''}`)),
       h('p', { class: 'discret' }, bilan.derniere ? `Dernière fois (${dateCourte(bilan.derniere.date)}) : ${texteSeries(exo, bilan.derniere.series)}` : 'Première fois : commence léger et soigne le geste.'),
+      GESTES[exo.id] && h('p', { class: 'geste' }, h('span', { class: 'fort' }, 'Le geste : '), GESTES[exo.id].split(' : ').slice(1).join(' : ')),
       bilan.record && h('p', { class: 'discret' }, `Record : ${texteSerie(exo, bilan.record.mieux.serie)}${exo.type === 'charge' ? ` (max estimé ${nombre(bilan.record.mieux.valeur, 1)} kg)` : ''}`)),
     e.series.length > 0 && h('ol', { class: 'liste series' }, e.series.map((s, n) => h('li', {},
       h('span', { class: 'discret' }, `Série ${n + 1}`), h('span', { class: 'fort' }, texteSerie(exo, s)),
