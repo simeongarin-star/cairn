@@ -25,4 +25,17 @@
   window.appliquerTheme();
   addEventListener('load', window.appliquerTheme);
   systeme.addEventListener('change', window.appliquerTheme);
+  // La taille de texte choisie dans les réglages de l'iPhone : 17 est la taille normale. Au-delà d'une fois et demie, les écrans ne tiendraient plus.
+  // Un Mac a le même nom de police avec une autre taille : on ne le fait que sur un écran tactile. Android agrandit déjà les pages tout seul.
+  const suivreTaille = () => {
+    if (!(navigator.maxTouchPoints > 1 && CSS.supports('font', '-apple-system-body'))) return;
+    const essai = document.createElement('span');
+    essai.style.font = '-apple-system-body';
+    document.documentElement.append(essai);
+    const px = parseFloat(getComputedStyle(essai).fontSize);
+    essai.remove();
+    if (px > 0) document.documentElement.style.fontSize = `${Math.round(Math.min(1.5, Math.max(0.9, px / 17)) * 100)}%`;
+  };
+  suivreTaille();
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) suivreTaille(); }); // changée pendant que l'appli attendait
 })();

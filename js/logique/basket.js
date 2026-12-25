@@ -63,27 +63,35 @@ export const pointsDesTirs = (m) => PANIERS.reduce((t, [c]) => t + VALEURS[c] * 
 // Lit la feuille remplie : { points, rebonds, passes } et seulement ce qui a été rempli en plus.
 export function lireMatch(v) {
   const m = { points: lireNombre(v.points), rebonds: lireNombre(v.rebonds), passes: lireNombre(v.passes) };
-  for (const c of ['nous', 'eux', 'interceptions', 'contres']) if (estNote(lireNombre(v[c]))) m[c] = lireNombre(v[c]);
+  for (const c of ['nous', 'eux', 'interceptions', 'contres', 'minutes']) if (estNote(lireNombre(v[c]))) m[c] = lireNombre(v[c]);
   for (const [c] of PANIERS) { const p = [lireNombre(v[`${c}-ok`]), lireNombre(v[`${c}-total`])]; if (p.some(estNote)) m[c] = p; }
   if (v.adversaire?.trim()) m.adversaire = v.adversaire.trim();
   if (m.points === null && PANIERS.some(([c]) => m[c])) m.points = pointsDesTirs(m);
   return m;
 }
+// Points pour 10 minutes passées sur le terrain. null si on ne sait pas, ou si c'est trop court pour vouloir dire quelque chose.
+export const pourDix = (m) => (m.minutes >= 4 ? (10 * m.points) / m.minutes : null);
 export const resultatMatch = (m) => (estNote(m.nous) && estNote(m.eux) ? (m.nous > m.eux ? 'Gagné' : m.nous < m.eux ? 'Perdu' : 'Égalité') : null);
+function tempsDeJeu(matchs) {
+  const l = matchs.filter((a) => a.match.minutes > 0), minutes = l.reduce((t, a) => t + a.match.minutes, 0);
+  return { minutes: l.length ? minutes / l.length : null, dix: minutes >= 10 ? (10 * l.reduce((t, a) => t + a.match.points, 0)) / minutes : null };
+}
 export function moyennesMatchs(activites) {
   const matchs = activites.filter((a) => a.match);
   if (!matchs.length) return null;
   const moyenne = (f) => matchs.reduce((t, a) => t + f(a), 0) / matchs.length;
   return {
-    nombre: matchs.length, duree: moyenne((a) => a.duree),
+    nombre: matchs.length, duree: moyenne((a) => a.duree), ...tempsDeJeu(matchs),
     points: moyenne((a) => a.match.points), rebonds: moyenne((a) => a.match.rebonds), passes: moyenne((a) => a.match.passes),
     ...Object.fromEntries(['interceptions', 'contres'].map((c) => { const l = matchs.filter((a) => estNote(a.match[c])); return [c, l.length ? l.reduce((t, a) => t + a.match[c], 0) / l.length : null]; })),
     paniers: PANIERS.map(([c, nom]) => { const l = matchs.filter((a) => a.match[c]), marques = l.reduce((t, a) => t + a.match[c][0], 0), tentes = l.reduce((t, a) => t + a.match[c][1], 0); return { nom, marques, tentes, pct: tentes ? (100 * marques) / tentes : null }; }).filter((p) => p.tentes),
     resultats: ['Gagné', 'Perdu', 'Égalité'].map((r) => matchs.filter((a) => resultatMatch(a.match) === r).length),
   };
 }
-export function erreursMatch(m) {
+export function erreursMatch(m, duree = Infinity) {
   const e = {};
+  if (estNote(m.minutes) && !(Number.isInteger(m.minutes) && m.minutes >= 0 && m.minutes <= 80)) e.minutes = 'Un nombre entier entre 0 et 80.';
+  else if (m.minutes > duree) e.minutes = 'Plus long que le match lui-même.';
   for (const [c, max] of [['points', 200], ['rebonds', 100], ['passes', 100]]) {
     if (!(Number.isInteger(m[c]) && m[c] >= 0 && m[c] <= max)) e[c] = `Un nombre entier entre 0 et ${max}.`;
   }

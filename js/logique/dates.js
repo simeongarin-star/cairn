@@ -8,10 +8,14 @@ export const dateHeureLocale = (d = new Date()) =>
 
 // On calcule en UTC pour que le changement d'heure ne décale jamais un jour.
 export const jourVersNombre = (jour) => {
-  const [a, m, j] = jour.slice(0, 10).split('-').map(Number);
-  return Date.UTC(a, m - 1, j) / 86400000;
+  return Date.UTC(Number(jour.slice(0, 4)), Number(jour.slice(5, 7)) - 1, Number(jour.slice(8, 10))) / 86400000;
 };
-export const nombreVersJour = (n) => new Date(n * 86400000).toISOString().slice(0, 10);
+const dejaVus = new Map(); // écrire une date est lent, et on demande toujours les mêmes
+export const nombreVersJour = (n) => {
+  let jour = dejaVus.get(n);
+  if (!jour) { jour = new Date(n * 86400000).toISOString().slice(0, 10); if (dejaVus.size > 2000) dejaVus.clear(); dejaVus.set(n, jour); }
+  return jour;
+};
 export const ajouterJours = (jour, n) => nombreVersJour(jourVersNombre(jour) + n);
 
 export const jourValide = (jour) =>

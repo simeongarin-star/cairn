@@ -11,11 +11,13 @@ import { periode, debutSemaine, jourLocal, ajouterJours, jourValide, dateHeureLo
 import { lireNombre, duree } from '../logique/nombres.js';
 import { nouvelleSeance } from './fin-seance.js';
 import { commencerGuidee, listeEtapes } from './consignes.js';
-import { preparerSortie } from './gps.js';
+import { preparerSortie } from './sortie-prete.js';
 import { vuesSuivi } from '../interface/vues.js';
 import { raccourcis } from '../interface/bandeau.js';
 import { avisCalendrier } from './calendrier.js';
 import { carteAjoutCoordination } from './coordination.js';
+import { avisSeance } from './charge.js';
+import { joursHabituels, plafondCourse } from '../logique/charge.js';
 
 const JOURS = ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi', 'Dimanche'];
 const vue = { decalage: 0 };
@@ -84,9 +86,9 @@ export function ecranProgramme({ aller, rafraichir }) {
   const a = assistant;
   a.debut ??= jourLocal();
   const choisir = (x) => { Object.assign(a, x); rafraichir(); };
-  const erreur = erreurProgramme(a, jourLocal()), p = erreur ? null : creerProgramme({ ...a, vacances: vacances() }, emploi());
+  const erreur = erreurProgramme(a, jourLocal()), p = erreur ? null : creerProgramme({ ...a, vacances: vacances(), habitude: { jours: joursHabituels(etat.activites, jourLocal()), course: plafondCourse(etat.activites, jourLocal()).longue } }, emploi());
   const futures = etat.seances.filter((s) => s.programme && s.date >= jourLocal() && !estFaite(s, etat.activites));
-  const semaineType = p?.seances.filter((s) => s.semaine === 3) ?? [];
+  const semaineType = p?.seances.filter((s) => s.semaine === 7) ?? []; // une semaine complète : les premières peuvent avoir moins de jours
   return { titre: 'Mon programme', retour: '#/planning', contenu: [
     h('section', { class: 'carte' },
       h('h2', {}, 'Ton objectif'), segments('Objectif', OBJECTIFS.map((o) => [o.id, o.nom]), a.objectif, (objectif) => choisir({ objectif })),
@@ -105,7 +107,9 @@ export function ecranProgramme({ aller, rafraichir }) {
       h('ul', { class: 'liste' }, semaineType.map((s) => h('li', { class: 'ligne' }, h('span', { class: 'jeton', 'data-sport': s.sport }, icone(s.sport)),
         h('span', { class: 'pousse' }, h('span', { class: 'fort bloc' }, `${JOURS[numeroJour(s.date)]} : ${s.titre}`), h('span', { class: 'discret' }, [s.heure ? hh(s.heure) : 'heure à choisir', duree(s.duree)].join(' · ')))))),
       p.sansPlace.length > 0 && h('p', { class: 'discret' }, `Pas de créneau libre trouvé : ${p.sansPlace.map((j) => JOURS[j].toLowerCase()).join(', ')}. Choisis l’heure toi-même.`),
-      h('p', { class: 'discret' }, 'Les 2 premières semaines sont légères, puis une semaine sur 4.'),
+      p.enleves.length > 0 && h('p', {}, h('span', { class: 'fort' }, `${JOURS[p.enleves[0]]} reste libre. `), 'Avec ton club, ça faisait 7 jours de sport. C’est au repos que tu progresses.'),
+      p.paliers[0] < p.paliers[6] && h('p', {}, h('span', { class: 'fort' }, `Tu commences avec ${pluriel(p.paliers[0], 'séance')} par semaine`), `, puis ça monte jusqu’à ${p.paliers[6]}.`),
+      h('p', { class: 'discret' }, 'Les 2 premières semaines sont légères, puis une semaine sur 4. Chaque jour, le coach peut encore alléger selon ta forme.'),
       a.objectif === 'detente' && !a.douleur && h('p', { class: 'discret' }, 'À quoi t’attendre : dans les études, environ 2 à 5 cm de détente en plus après 8 semaines ou plus. Méfie-toi des promesses de +30 cm.'),
       !a.douleur && a.lieu === 'salle' && h('p', { class: 'discret' }, 'Fais vérifier tes gestes au squat et au soulevé par un adulte formé. Pas de maximum à tester.'),
       h('p', { class: 'discret' }, 'Si une douleur apparaît, arrête la séance et relance l’assistant.'),
@@ -152,7 +156,7 @@ export function ecranEmploi({ rafraichir }) {
       h('ul', { class: 'liste' }, l.map((c) => h('li', {}, h('button', { type: 'button', class: 'ligne', 'aria-label': `Modifier ${c.nom}, ${nom}`, onclick: () => ouvrir(c.id) },
         h('span', { class: 'pousse' }, h('span', { class: 'fort bloc' }, c.nom), h('span', { class: 'discret' }, `${hh(c.debut)} – ${hh(c.fin)}`)), icone('droite')))))); })),
     etat.profil && formulaire,
-    h('p', { class: 'discret' }, 'L’assistant place tes séances autour de ces créneaux et évite les gros sauts les jours de club.')] };
+    h('p', { class: 'discret' }, 'L’assistant place tes séances autour de ces créneaux et évite les gros sauts les jours de club et le lendemain.')] };
 }
 
 export function ecranSeancePrevue({ id, aller }) {
@@ -195,7 +199,7 @@ export function ecranSeancePrevue({ id, aller }) {
       s.allegee && h('p', { class: 'discret' }, 'Semaine légère : fais-en moins, c’est voulu.'),
       s.etapes?.length > 0 && listeEtapes(s),
       s.etapes?.includes(ECHAUFFEMENT) && h('p', { class: 'discret' }, 'Exemple d’échauffement en vidéo : ', h('a', { class: 'lien-texte', href: 'https://ucalgary.ca/shred-injuries/all-sports/basketball', target: '_blank', rel: 'noopener' }, 'SHRED Basketball'), ' (université de Calgary, en anglais).'),
-      faite ? h('p', { class: 'fait' }, 'Séance faite') : [s.date === jourLocal() && s.programme && !etat.profil?.forme?.some((f) => f.jour === s.date) && h('a', { class: 'bouton secondaire', href: '#/coach' }, 'Vérifier ma forme d’abord'),h('button', { type: 'button', class: 'bouton', onclick: commencer }, s.sport === 'muscu' && etat.brouillons.muscu ? 'Reprendre ma séance en cours' : 'Commencer'),
+      faite ? h('p', { class: 'fait' }, 'Séance faite') : [s.date === jourLocal() && avisSeance(s), s.date === jourLocal() && s.programme && !etat.profil?.forme?.some((f) => f.jour === s.date) && h('a', { class: 'bouton secondaire', href: '#/coach' }, 'Vérifier ma forme d’abord'),h('button', { type: 'button', class: 'bouton', onclick: commencer }, s.sport === 'muscu' && etat.brouillons.muscu ? 'Reprendre ma séance en cours' : 'Commencer'),
         h('button', { type: 'button', class: 'bouton secondaire', onclick: () => essayer(() => enregistrerSeance({ ...s, fait: true })) }, 'Marquer comme faite')],
       s.fait && h('button', { type: 'button', class: 'lien', onclick: () => essayer(() => enregistrerSeance({ ...s, fait: false })) }, 'Pas faite finalement')),
     formulaire] };

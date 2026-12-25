@@ -131,7 +131,7 @@ export async function meteoIci([lat, lon]) {
 
 // Avant une sortie : orage, pluie et coucher du soleil, aujourd'hui et demain. Position arrondie à 10 km elle aussi.
 export async function meteoSortie([lat, lon]) {
-  const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat.toFixed(1)}&longitude=${lon.toFixed(1)}&hourly=temperature_2m,precipitation,precipitation_probability,weather_code&daily=sunrise,sunset&forecast_days=2&timezone=auto`;
+  const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat.toFixed(1)}&longitude=${lon.toFixed(1)}&hourly=temperature_2m,apparent_temperature,precipitation,precipitation_probability,weather_code,wind_speed_10m,wind_gusts_10m&daily=sunrise,sunset&forecast_days=2&timezone=auto`;
   const meteo = lireMeteoSortie(await demander(url, 12));
   memoire.delete(url);
   return meteo;

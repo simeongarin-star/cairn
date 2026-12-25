@@ -118,7 +118,7 @@ export function ecranSortiePeche({ aller }) {
     b.prises.length > 0 && h('section', { class: 'carte' }, h('h2', {}, pluriel(b.prises.length, 'prise')), listePrises(b.prises, (i) => garder({ prises: b.prises.filter((_, n) => n !== i) }), prevenir, (i) => { const p = b.prises[i], avis = !p.gardee && avisLimite(limites, duJour(), p.espece); garder({ prises: b.prises.map((x, n) => (n === i ? { ...x, gardee: !x.gardee } : x)) }); if (avis) message(avis, null, null, 8); }),
       carteLimites),
     prise, infos, boutonSos('lien sos'),
-    formulaireFin(b, { retour: '#/peche', aller, details: () => { const x = etat.brouillons.peche; return { sport: 'peche', peche: { prises: x.prises, ...(x.spot && { spot: x.spot }), ...(x.lieu?.trim() && { lieu: x.lieu.trim() }), ...(x.meteo?.trim() && { meteo: x.meteo.trim() }) } }; } })] };
+    formulaireFin(b, { retour: '#/peche', aller, effort: false, details: () => { const x = etat.brouillons.peche; return { sport: 'peche', peche: { prises: x.prises, ...(x.spot && { spot: x.spot }), ...(x.lieu?.trim() && { lieu: x.lieu.trim() }), ...(x.meteo?.trim() && { meteo: x.meteo.trim() }) } }; } })] };
 }
 
 export function cartePeche(a, aller) {

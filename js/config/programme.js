@@ -11,7 +11,9 @@ export const OBJECTIFS = [
 export const REGLES = {
   ecartSauts: 2,        // jours entre deux séances de sauts (48 h)
   sautsParSemaine: 2,
-  joursMax: 6,          // toujours au moins un jour de repos
+  joursMax: 6,          // toujours au moins un jour de repos, club compris
+  joursAuDebut: 4,      // jours de sport les 2 premières semaines, club compris (ou un de plus que d'habitude). Puis un de plus toutes les 2 semaines
+  sautsAvecClub: 4,     // jours de sauts par semaine en tout, entraînements en club compris
   allegeeToutesLes: 4,  // une semaine plus légère sur 4
   contrebasDes: 7,      // sauts en contrebas : pas avant la semaine 7
   semaines: [8, 10, 12],
@@ -32,7 +34,10 @@ const RESERVE = 'garde 2 répétitions de réserve';
 const COORDO = (pour) => (c = {}) => etapeCoordination(pour, { niveau: niveauDe(c.variante), minutes: c.allegee ? 3 : 5, decalage: c.semaine ?? 0 });
 const APPUIS_JAMBES = COORDO('detente'), BALLON = COORDO('basket');
 
-// c : { series (2 ou 3), contrebas, allegee, variante }. nombre : le total de sauts, affiché par le coach.
+// Pas plus de minutes que ce que tes jambes connaissent (voir COURSE dans charge.js).
+const courir = (minutes, c) => Math.min(minutes, c.course ?? Infinity);
+
+// c : { series (2 ou 3), contrebas, allegee, variante, course }. course : les minutes de course à ne pas dépasser. nombre : le total de sauts, affiché par le coach.
 export const SEANCES = {
   force: { titre: 'Sauts et force', sport: 'muscu', duree: 65, sauts: true, nombre: (c) => c.series * 5,
     salle: (c) => ({ exercices: ['squat', 'trap-bar', 'mollets', 'gainage'], etapes: [ECHAUFFEMENT, APPUIS_JAMBES(c), `${SAUTS[(c.variante ?? 0) % SAUTS.length]} : ${c.series} × 5, 2 min de repos`, `Squat : ${c.series} × 6, ${RESERVE}`,
@@ -48,17 +53,17 @@ export const SEANCES = {
   complet: { titre: 'Tout le corps', sport: 'muscu', duree: 55,
     salle: (c) => ({ exercices: ['squat', 'developpe-couche', 'rowing', 'gainage'], etapes: [ECHAUFFEMENT, `Squat : ${c.series} × 8, ${RESERVE}`, `Développé couché : ${c.series} × 8`, `Rowing : ${c.series} × 10`, 'Gainage : 3 × 30 s'] }),
     maison: (c) => ({ exercices: ['fentes', 'pompes', 'gainage'], etapes: [ECHAUFFEMENT, `Fentes : ${c.series} × 10 par jambe`, `Pompes : ${c.series} × 10, ${RESERVE}`, 'Gainage : 3 × 30 s'] }) },
-  facile: { titre: 'Endurance facile', sport: 'course', duree: 35, toujours: (c) => ({ etapes: [`${c.allegee ? 20 : 30} min à une allure où tu peux parler`, '5 min de marche pour finir'] }) },
+  facile: { titre: 'Endurance facile', sport: 'course', duree: 35, toujours: (c) => { const n = courir(c.allegee ? 20 : 30, c); return { duree: n + 5, etapes: [`${n} min à une allure où tu peux parler`, '5 min de marche pour finir'] }; } },
   velo: { titre: 'Vélo tranquille', sport: 'velo', duree: 45, toujours: (c) => ({ etapes: [`${c.allegee ? 30 : 45} min à une allure où tu peux parler`] }) },
-  rythme: { titre: 'Course par morceaux', sport: 'course', duree: 40, toujours: (c) => ({ etapes: ['10 min de footing facile', `${c.allegee ? 5 : 8} fois : 1 min vite, 1 min en trottinant`, '5 min de retour au calme'] }) },
-  longue: { titre: 'Sortie longue', sport: 'course', duree: 55, toujours: (c) => ({ etapes: [`${c.allegee ? 35 : 50} min lentement, marche si besoin`] }) },
+  rythme: { titre: 'Course par morceaux', sport: 'course', duree: 40, toujours: (c) => { const n = Math.max(3, Math.min(c.allegee ? 5 : 8, Math.floor((courir(99, c) - 15) / 2))); return { duree: 15 + 2 * n, etapes: ['10 min de footing facile', `${n} fois : 1 min vite, 1 min en trottinant`, '5 min de retour au calme'] }; } },
+  longue: { titre: 'Sortie longue', sport: 'course', duree: 55, toujours: (c) => { const n = courir(c.allegee ? 35 : 50, c); return { duree: n + 5, etapes: [`${n} min lentement, marche si besoin`] }; } },
   appuis: { titre: 'Coordination pour sauter', sport: 'basket', duree: 15, toujours: (c) => ({ etapes: ['Échauffement 5 min', APPUIS_JAMBES(c)] }) },
   ballon: { titre: 'Coordination au ballon', sport: 'basket', duree: 15, toujours: (c) => ({ etapes: ['Échauffement 5 min', BALLON(c)] }) },
   shoot: { titre: 'Tirs tranquilles', sport: 'basket', duree: 45, toujours: (c) => ({ etapes: ['Échauffement 5 min', BALLON(c), '5 spots, 10 tirs par spot', '20 lancers francs', 'Sans sauts maximum'] }) },
 };
 // L'ordre dans lequel les autres jours se remplissent.
 export const SUITES = {
-  detente: { reste: ['haut', 'shoot', 'facile', 'haut'] },
-  forme: { reste: ['complet', 'facile', 'haut', 'shoot', 'complet', 'velo'] },
-  endurance: { reste: ['facile', 'rythme', 'complet', 'longue', 'velo', 'haut'] },
-};
+  detente: { reste: ['haut', 'shoot', 'facile', 'haut'], garder: ['force', 'dunk', 'complet', 'haut', 'facile', 'shoot', 'velo'] },
+  forme: { reste: ['complet', 'facile', 'haut', 'shoot', 'complet', 'velo'], garder: ['complet', 'facile', 'haut', 'velo', 'shoot'] },
+  endurance: { reste: ['facile', 'rythme', 'complet', 'longue', 'velo', 'haut'], garder: ['facile', 'longue', 'rythme', 'complet', 'velo', 'haut'] },
+}; // garder : ce qui reste en premier quand il y a trop de jours au début

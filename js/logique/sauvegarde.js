@@ -6,7 +6,7 @@ import { jourValide, dateHeureValide } from './dates.js';
 
 export const APPLICATION = 'cairn';
 const NOMS_ACCEPTES = [APPLICATION, 'rang-s']; // les sauvegardes faites avant le nom Cairn restent lisibles
-export const FORMAT = 8; // 2 : trajets, spots de pêche et planning. 3 : exercices en secondes. 4 : terrains de basket. 5 : détente avec élan. 6 : matchs complets, buts, favorites, taille et poids dans le temps. 7 : zones douloureuses, tests des 6 semaines. 8 : reprise après une blessure. À augmenter si la structure des données change
+export const FORMAT = 9; // 2 : trajets, spots de pêche et planning. 3 : exercices en secondes. 4 : terrains de basket. 5 : détente avec élan. 6 : matchs complets, buts, favorites, taille et poids dans le temps. 7 : zones douloureuses, tests des 6 semaines. 8 : reprise après une blessure. 9 : effort ressenti, maladie, temps de jeu. À augmenter si la structure des données change
 const TAILLE_PHOTO_MAX = 2_000_000;
 
 export const creerSauvegarde = ({ profil, mesures, activites, trajets = [], spots = [], seances = [], terrains = [] }, maintenant = new Date()) => ({
@@ -29,7 +29,7 @@ const tirValide = (t) => objet(t) && typeof t.ok === 'boolean' && (t.lf === true
 const entier = (x) => Number.isInteger(x) && x >= 0 && x < 1000;
 const panier = (x) => Array.isArray(x) && x.length === 2 && x.every(entier) && x[0] <= x[1]; // [marqués, tentés]
 const matchValide = (m) => objet(m) && positif(m.points) && positif(m.rebonds) && positif(m.passes) && facultatif(m.adversaire, texte) &&
-  ['nous', 'eux', 'interceptions', 'contres'].every((c) => facultatif(m[c], entier)) && ['deux', 'trois', 'lf'].every((c) => facultatif(m[c], panier));
+  ['nous', 'eux', 'interceptions', 'contres', 'minutes'].every((c) => facultatif(m[c], entier)) && ['deux', 'trois', 'lf'].every((c) => facultatif(m[c], panier));
 const muscuValide = (m) => objet(m) && facultatif(m.poidsCorps, positif) &&
   liste(m.exercices, (e) => objet(e) && identifiant(e.exo) && liste(e.series, (s) => objet(s) && positif(s.poids) && (positif(s.reps) || positif(s.secondes))));
 
@@ -61,7 +61,7 @@ const profilValide = (p) => objet(p) && facultatif(p.reprise, repriseValide) && 
   facultatif(p.favorites, (l) => liste(l, favoriteValide)) && facultatif(p.corps, (l) => liste(l, corpsValide)) && facultatif(p.buts, (l) => liste(l, butValide)) &&
   facultatif(p.modeles, (l) => liste(l, identifiant)) && facultatif(p.athletes, (l) => liste(l, athletePerso)) &&
   facultatif(p.exercices, (l) => liste(l, exoPerso)) && facultatif(p.emploi, (l) => liste(l, creneauValide)) && facultatif(p.vacances, (l) => liste(l, jourValide)) && facultatif(p.coefs, (c) => objet(c) && Object.values(c).every((x) => positif(x) && x <= 10)) && facultatif(p.pauses, (l) => liste(l, jourValide)) &&
-  facultatif(p.sports, (l) => liste(l, (x) => SPORTS.some((s) => s.id === x))) && facultatif(p.forme, (l) => liste(l, (f) => objet(f) && jourValide(f.jour) && ['douleur', 'fatigue', 'sommeil'].every((c) => [0, 1, 2].includes(f[c])) && facultatif(f.zones, (z) => liste(z, identifiant) && z.length <= 12))) && facultatif(p.points, (l) => liste(l, jourValide) && l.length <= 200);
+  facultatif(p.sports, (l) => liste(l, (x) => SPORTS.some((s) => s.id === x))) && facultatif(p.forme, (l) => liste(l, (f) => objet(f) && jourValide(f.jour) && ['douleur', 'fatigue', 'sommeil'].every((c) => [0, 1, 2].includes(f[c])) && facultatif(f.malade, de0a2) && facultatif(f.zones, (z) => liste(z, identifiant) && z.length <= 12))) && facultatif(p.points, (l) => liste(l, jourValide) && l.length <= 200);
 const mesureValide = (m) => objet(m) && identifiant(m.id) && TOUTES_STATS.some((s) => s.id === m.stat) &&
   jourValide(m.date) && Number.isFinite(m.valeur) && facultatif(m.details, objet);
 const activiteValide = (a) => objet(a) && identifiant(a.id) && SPORTS.some((s) => s.id === a.sport) &&
@@ -69,7 +69,7 @@ const activiteValide = (a) => objet(a) && identifiant(a.id) && SPORTS.some((s) =
   facultatif(a.denivele, positif) && facultatif(a.notes, texte) &&
   facultatif(a.tirs, (l) => liste(l, tirValide)) && facultatif(a.match, matchValide) && facultatif(a.muscu, muscuValide) &&
   facultatif(a.trace, traceValide) && facultatif(a.peche, pecheValide) && facultatif(a.secondes, positif) && facultatif(a.vitesseMax, positif) && facultatif(a.titre, texte) && facultatif(a.prevue, identifiant) &&
-  facultatif(a.terrain, identifiant) && facultatif(a.douce, (x) => typeof x === 'boolean') && facultatif(a.avec, (l) => liste(l, texte) && l.length <= 50) && facultatif(a.photos, (l) => liste(l, photoValide) && l.length <= 10);
+  facultatif(a.terrain, identifiant) && facultatif(a.effort, (x) => [1, 2, 3].includes(x)) && facultatif(a.douce, (x) => typeof x === 'boolean') && facultatif(a.avec, (l) => liste(l, texte) && l.length <= 50) && facultatif(a.photos, (l) => liste(l, photoValide) && l.length <= 10);
 
 // On vérifie TOUT avant de toucher aux données : un fichier abîmé ne casse rien.
 export function lireSauvegarde(contenu) {

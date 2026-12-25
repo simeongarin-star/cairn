@@ -24,7 +24,7 @@ import { filtrer } from '../logique/journal.js';
 import { ecrireGpx, lireGpx } from '../logique/gpx.js';
 import { jourLocal, ajouterJours } from '../logique/dates.js';
 import { nombre, duree } from '../logique/nombres.js';
-import { preparerSortie } from './gps.js';
+import { preparerSortie } from './sortie-prete.js';
 
 // Gardé en mémoire tant que l'appli est ouverte.
 const vue = { sport: 'velo', profil: 'trekking', genre: 'boucle', km: 20, cote: '', etapes: [], depart: null, arrivee: null, cible: 'depart',

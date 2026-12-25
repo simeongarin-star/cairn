@@ -15,7 +15,7 @@ import { pasAnnonce } from '../logique/gps.js';
 import { vitesse, nombre, duree } from '../logique/nombres.js';
 import { lireGpx, ecrireGpx, activiteGpx } from '../logique/gpx.js';
 import { exporterFichier, tropGros } from '../plateforme/fichiers.js';
-import { preparerSortie } from './gps.js';
+import { preparerSortie } from './sortie-prete.js';
 import { choisirSport, trajetDepuis, montrerTrajet } from './carte.js';
 import { lancer, toutesEnCours, carteReprise, sportsTries, court } from './lancer.js';
 import { enTete, chiffre, jeton, troisChiffres } from '../interface/seance.js';

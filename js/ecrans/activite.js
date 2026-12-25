@@ -6,6 +6,7 @@ import { etat, enregistrerActivite, supprimerActivite, nouvelId } from '../donne
 import { erreursActivite } from '../logique/journal.js';
 import { erreursMatch, lireMatch } from '../logique/basket.js';
 import { champsMatch, feuilleMatch } from './match.js';
+import { choixEffort } from './charge.js';
 import { exerciceParId, texteSeries } from '../logique/muscu.js';
 import { calculerProfil } from '../logique/profil.js';
 import { dateHeureLocale, jourLocal } from '../logique/dates.js';
@@ -45,11 +46,11 @@ export function ecranActivite({ id, aller, rafraichir }) {
       duree: (lireNombre(v.heures) ?? 0) * 60 + (lireNombre(v.duree) ?? 0),
       distance: fige ? a.distance ?? null : avecDistance ? lireNombre(v.distance) : null,
       denivele: fige ? a.denivele ?? null : avecDistance ? lireNombre(v.denivele) : null,
-      notes: v.notes.trim() };
+      notes: v.notes.trim(), effort: Number(v.effort) || undefined };
     if (nouveau.duree !== a.duree) delete nouveau.secondes; // la durée a été corrigée à la main
     Object.assign(nouveau, nouveau.sport === 'basket' ? detailsBasket(v['terrain-basket'], v['avec-qui']) : { terrain: undefined, avec: undefined });
     if (a.match) nouveau.match = lireMatch(v);
-    const erreurs = { ...erreursActivite(nouveau), ...(a.match && erreursMatch(nouveau.match)) }, plus = formulaire.querySelector('#match-plus');
+    const erreurs = { ...erreursActivite(nouveau), ...(a.match && erreursMatch(nouveau.match, nouveau.duree)) }, plus = formulaire.querySelector('#match-plus');
     if (plus && Object.keys(erreurs).some((id) => plus.querySelector(`#${id}`))) plus.open = true; // l'erreur doit se voir
     if (montrerErreurs(formulaire, erreurs)) return;
     await essayer(async () => {
@@ -62,12 +63,13 @@ export function ecranActivite({ id, aller, rafraichir }) {
     });
   } },
     !fige && sport,
-    h('h2', {}, a.match ? 'Temps de jeu' : 'Combien de temps ?'),
+    h('h2', {}, a.match ? 'Le match, du début à la fin' : 'Combien de temps ?'),
     !a.match && h('div', { class: 'durees' }, [30, 45, 60, 90, 120].map((m) => h('button', { type: 'button', class: 'puce', onclick: () => remplir(m) }, duree(m)))),
     h('div', { class: 'deux' },
       champ('Heures', saisieNombre(a.duree ? Math.floor(a.duree / 60) : null, { placeholder: '0' }), { id: 'heures' }),
       champ('Minutes', saisieNombre(a.duree ? a.duree % 60 : null, { placeholder: '0' }), { id: 'duree' })),
     a.match && champsMatch(a.match),
+    !a.douce && !a.peche && choixEffort(a.effort),
     champ('Début', h('input', { type: 'datetime-local', value: a.debut, max: dateHeureLocale() }), { id: 'debut' }),
     !fige && sorties, basket,
     h('details', { open: !nouvelle }, h('summary', { class: 'lien au-bord' }, 'Ajouter des détails'), h('div', { class: 'pile' },

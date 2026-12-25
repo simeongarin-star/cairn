@@ -1,121 +1,81 @@
 import { h } from './interface/dom.js';
 import { icone } from './interface/icones.js';
 import { message } from './interface/message.js';
-import { charger, abonner, etat } from './donnees/magasin.js';
+import { charger as ouvrirDonnees, abonner, etat } from './donnees/magasin.js';
 import { abonnerAmis, chercherServeur, amisPossibles, aRepondre, prendreAnnonce } from './donnees/amis.js';
-import { ecranBienvenue, ecranVisite } from './ecrans/accueil.js';
-import { ecranAmis, ecranAmi, ecranPublication } from './ecrans/amis.js';
-import { ecranPublier } from './ecrans/publier.js';
-import { ecranProposer } from './ecrans/proposer.js';
 import { suivreMisesAJour, peutRecharger } from './plateforme/mise-a-jour.js';
 import { suivreSauvegarde, abonnerAuto } from './donnees/sauvegarde-auto.js';
-import { ecranCompte } from './ecrans/compte.js';
-import { ecranProfil } from './ecrans/profil.js';
-import { ecranProfilModifier } from './ecrans/profil-modifier.js';
-import { ecranStat } from './ecrans/stat.js';
-import { ecranCorps } from './ecrans/corps.js';
-import { ecranPoint } from './ecrans/point.js';
-import { ecranRecords } from './ecrans/records.js';
-import { ecranSos } from './ecrans/sos.js';
-import { ecranBilanImage } from './ecrans/bilan-image.js';
-import { ecranTest } from './ecrans/tests-filmes.js';
-import { ecranAujourdhui } from './ecrans/aujourdhui.js';
 import { toutesEnCours } from './ecrans/lancer.js';
-import { ecranJournal } from './ecrans/journal.js';
-import { ecranActivite } from './ecrans/activite.js';
-import { ecranBasket, ecranShoot } from './ecrans/basket.js';
-import { ecranMuscu, ecranSeance, ecranExercice } from './ecrans/muscu.js';
-import { ecranModeles } from './ecrans/modeles.js';
 import { reprendreRepos } from './interface/repos.js';
-import { ecranReglages } from './ecrans/reglages.js';
-import { ecranInstaller } from './ecrans/installer.js';
-import { ecranSports, ecranSport } from './ecrans/sports.js';
-import { ecranCarte } from './ecrans/carte.js';
-import { ecranGps, fermerGps } from './ecrans/gps.js';
-import { ecranPeche, ecranSortiePeche } from './ecrans/peche.js';
-import { ecranSpot, ecranSpotModifier, ecranRegles } from './ecrans/spots.js';
-import { ecranCartePeche } from './ecrans/peche-carte.js';
 import { proposerPosition } from './ecrans/position.js';
-import { ecranMeteoPeche } from './ecrans/peche-meteo.js';
-import { ecranCarnet, ecranPrise } from './ecrans/carnet.js';
-import { ecranTerrains, ecranTerrain, ecranTerrainModifier } from './ecrans/terrains.js';
-import { ecranGuidee } from './ecrans/consignes.js';
-import { ecranStory } from './ecrans/story.js';
-import { ecranCouper } from './ecrans/couper.js';
-import { ecranPlanning, ecranProgramme, ecranEmploi, ecranSeancePrevue } from './ecrans/planning.js';
-import { ecranCalendrier } from './ecrans/calendrier.js';
-import { ecranCoach } from './ecrans/coach.js';
-import { ecranCoordination } from './ecrans/coordination.js';
-import { ecranReprise } from './ecrans/reprise.js';
-import { ecranSouplesse } from './ecrans/souplesse.js';
-import { ecranBug } from './ecrans/bug.js';
-import { ecranReussites } from './ecrans/reussites.js';
-import { ecranLancer, ecranWidgets, suivreWidgets } from './ecrans/widgets.js';
+import { suivreWidgets } from './ecrans/widgets.js';
 import { retrouver } from './donnees/enregistreur.js';
 
 // Chaque adresse (#/…) correspond à un écran : le bouton retour du téléphone marche tout seul.
+// 'sos.ecranSos' : la fonction ecranSos du fichier ecrans/sos.js, chargé seulement quand il faut.
 const ROUTES = [
-  [/^#\/accueil$/, ecranAujourdhui, 'accueil'],
-  [/^#\/profil$/, ecranProfil, 'profil'],
-  [/^#\/profil\/modifier$/, ecranProfilModifier, 'profil'],
-  [/^#\/stat\/([^/]+)$/, ecranStat, 'profil'],
-  [/^#\/test\/([a-z]+)$/, ecranTest, 'profil'],
-  [/^#\/modeles$/, ecranModeles, 'profil'],
-  [/^#\/corps$/, ecranCorps, 'profil'],
-  [/^#\/point$/, ecranPoint, 'profil'],
-  [/^#\/records$/, ecranRecords, 'profil'],
-  [/^#\/sos$/, ecranSos, 'sports'],
-  [/^#\/basket$/, ecranBasket, 'sports'],
-  [/^#\/shoot$/, ecranShoot, 'sports'],
-  [/^#\/basket\/terrains$/, ecranTerrains, 'sports'],
-  [/^#\/terrain\/(nouveau)$/, ecranTerrainModifier, 'sports'],
-  [/^#\/terrain\/([^/]+)\/modifier$/, ecranTerrainModifier, 'sports'],
-  [/^#\/terrain\/([^/]+)$/, ecranTerrain, 'sports'],
-  [/^#\/muscu$/, ecranMuscu, 'sports'],
-  [/^#\/seance$/, ecranSeance, 'sports'],
-  [/^#\/exercice\/([^/]+)$/, ecranExercice, 'sports'],
-  [/^#\/journal$/, ecranJournal, 'journal'],
-  [/^#\/activite\/([^/]+)$/, ecranActivite, 'journal'],
-  [/^#\/sports$/, ecranSports, 'sports'],
-  [/^#\/sport\/([^/]+)$/, ecranSport, 'sports'],
-  [/^#\/peche$/, ecranPeche, 'sports'],
-  [/^#\/peche\/sortie$/, ecranSortiePeche, 'sports'],
-  [/^#\/peche\/carnet$/, ecranCarnet, 'sports'],
-  [/^#\/peche\/reussites$/, ecranReussites, 'sports'],
-  [/^#\/prise\/([^/]+)$/, ecranPrise, 'sports'],
-  [/^#\/peche\/carte$/, ecranCartePeche, 'sports'],
-  [/^#\/peche\/regles$/, ecranRegles, 'sports'],
-  [/^#\/peche\/meteo(?:\/([^/]+))?$/, ecranMeteoPeche, 'sports'],
-  [/^#\/spot\/(nouveau)$/, ecranSpotModifier, 'sports'],
-  [/^#\/spot\/([^/]+)\/modifier$/, ecranSpotModifier, 'sports'],
-  [/^#\/spot\/([^/]+)$/, ecranSpot, 'sports'],
-  [/^#\/carte(?:\/([a-z]+))?$/, ecranCarte, 'carte'],
-  [/^#\/gps$/, ecranGps, 'carte'],
-  [/^#\/planning$/, ecranPlanning, 'journal'],
-  [/^#\/coach$/, ecranCoach, 'journal'],
-  [/^#\/coordination(?:\/(detente|basket))?$/, ecranCoordination, 'sports'],
-  [/^#\/reprise$/, ecranReprise, 'journal'],
-  [/^#\/souplesse$/, ecranSouplesse, 'sports'],
-  [/^#\/planning\/programme$/, ecranProgramme, 'journal'],
-  [/^#\/planning\/emploi$/, ecranEmploi, 'journal'],
-  [/^#\/planning\/calendrier$/, ecranCalendrier, 'journal'],
-  [/^#\/prevue\/([^/]+)$/, ecranSeancePrevue, 'journal'],
-  [/^#\/guidee$/, ecranGuidee, 'journal'],
-  [/^#\/reglages$/, ecranReglages, 'profil'],
-  [/^#\/bug$/, ecranBug, 'profil'],
-  [/^#\/installer$/, ecranInstaller, 'profil'],
-  [/^#\/widgets$/, ecranWidgets, 'profil'],
-  [/^#\/lancer\/(basket|muscu|course|velo|rando|marche|peche|autre)$/, ecranLancer, 'sports'],
-  [/^#\/visite$/, ecranVisite, 'profil'],
-  [/^#\/amis$/, ecranAmis, 'accueil'],
-  [/^#\/proposer$/, ecranProposer, 'accueil'],
-  [/^#\/publication\/([^/]+)$/, ecranPublication, 'accueil'],
-  [/^#\/compte(?:\/([a-z]+))?$/, ecranCompte, 'accueil'],
-  [/^#\/ami\/([^/]+)$/, ecranAmi, 'accueil'],
-  [/^#\/publier\/([^/]+)$/, ecranPublier, 'accueil'],
-  [/^#\/story\/([^/]+)$/, ecranStory, 'journal'],
-  [/^#\/bilan\/([^/]+)$/, ecranBilanImage, 'journal'],
-  [/^#\/couper\/([^/]+)$/, ecranCouper, 'journal'],
+  [/^#\/accueil$/, 'aujourdhui.ecranAujourdhui', 'accueil'],
+  [/^#\/profil$/, 'profil.ecranProfil', 'profil'],
+  [/^#\/profil\/modifier$/, 'profil-modifier.ecranProfilModifier', 'profil'],
+  [/^#\/stat\/([^/]+)$/, 'stat.ecranStat', 'profil'],
+  [/^#\/test\/([a-z]+)$/, 'tests-filmes.ecranTest', 'profil'],
+  [/^#\/modeles$/, 'modeles.ecranModeles', 'profil'],
+  [/^#\/corps$/, 'corps.ecranCorps', 'profil'],
+  [/^#\/point$/, 'point.ecranPoint', 'profil'],
+  [/^#\/records$/, 'records.ecranRecords', 'profil'],
+  [/^#\/sos$/, 'sos.ecranSos', 'sports'],
+  [/^#\/secours\/([a-z]+)$/, 'secours.ecranSecours', 'sports'],
+  [/^#\/basket$/, 'basket.ecranBasket', 'sports'],
+  [/^#\/shoot$/, 'basket.ecranShoot', 'sports'],
+  [/^#\/basket\/terrains$/, 'terrains.ecranTerrains', 'sports'],
+  [/^#\/terrain\/(nouveau)$/, 'terrains.ecranTerrainModifier', 'sports'],
+  [/^#\/terrain\/([^/]+)\/modifier$/, 'terrains.ecranTerrainModifier', 'sports'],
+  [/^#\/terrain\/([^/]+)$/, 'terrains.ecranTerrain', 'sports'],
+  [/^#\/muscu$/, 'muscu.ecranMuscu', 'sports'],
+  [/^#\/seance$/, 'muscu.ecranSeance', 'sports'],
+  [/^#\/exercice\/([^/]+)$/, 'muscu.ecranExercice', 'sports'],
+  [/^#\/journal$/, 'journal.ecranJournal', 'journal'],
+  [/^#\/activite\/([^/]+)$/, 'activite.ecranActivite', 'journal'],
+  [/^#\/sports$/, 'sports.ecranSports', 'sports'],
+  [/^#\/sport\/([^/]+)$/, 'sports.ecranSport', 'sports'],
+  [/^#\/peche$/, 'peche.ecranPeche', 'sports'],
+  [/^#\/peche\/sortie$/, 'peche.ecranSortiePeche', 'sports'],
+  [/^#\/peche\/carnet$/, 'carnet.ecranCarnet', 'sports'],
+  [/^#\/peche\/reussites$/, 'reussites.ecranReussites', 'sports'],
+  [/^#\/prise\/([^/]+)$/, 'carnet.ecranPrise', 'sports'],
+  [/^#\/peche\/carte$/, 'peche-carte.ecranCartePeche', 'sports'],
+  [/^#\/peche\/regles$/, 'spots.ecranRegles', 'sports'],
+  [/^#\/peche\/meteo(?:\/([^/]+))?$/, 'peche-meteo.ecranMeteoPeche', 'sports'],
+  [/^#\/spot\/(nouveau)$/, 'spots.ecranSpotModifier', 'sports'],
+  [/^#\/spot\/([^/]+)\/modifier$/, 'spots.ecranSpotModifier', 'sports'],
+  [/^#\/spot\/([^/]+)$/, 'spots.ecranSpot', 'sports'],
+  [/^#\/carte(?:\/([a-z]+))?$/, 'carte.ecranCarte', 'carte'],
+  [/^#\/gps$/, 'gps.ecranGps', 'carte'],
+  [/^#\/planning$/, 'planning.ecranPlanning', 'journal'],
+  [/^#\/coach$/, 'coach.ecranCoach', 'journal'],
+  [/^#\/coordination(?:\/(detente|basket))?$/, 'coordination.ecranCoordination', 'sports'],
+  [/^#\/reprise$/, 'reprise.ecranReprise', 'journal'],
+  [/^#\/souplesse$/, 'souplesse.ecranSouplesse', 'sports'],
+  [/^#\/planning\/programme$/, 'planning.ecranProgramme', 'journal'],
+  [/^#\/planning\/emploi$/, 'planning.ecranEmploi', 'journal'],
+  [/^#\/planning\/calendrier$/, 'calendrier.ecranCalendrier', 'journal'],
+  [/^#\/prevue\/([^/]+)$/, 'planning.ecranSeancePrevue', 'journal'],
+  [/^#\/guidee$/, 'consignes.ecranGuidee', 'journal'],
+  [/^#\/reglages$/, 'reglages.ecranReglages', 'profil'],
+  [/^#\/bug$/, 'bug.ecranBug', 'profil'],
+  [/^#\/installer$/, 'installer.ecranInstaller', 'profil'],
+  [/^#\/widgets$/, 'widgets.ecranWidgets', 'profil'],
+  [/^#\/lancer\/(basket|muscu|course|velo|rando|marche|peche|autre)$/, 'widgets.ecranLancer', 'sports'],
+  [/^#\/visite$/, 'accueil.ecranVisite', 'profil'],
+  [/^#\/amis$/, 'amis.ecranAmis', 'accueil'],
+  [/^#\/proposer$/, 'proposer.ecranProposer', 'accueil'],
+  [/^#\/publication\/([^/]+)$/, 'amis.ecranPublication', 'accueil'],
+  [/^#\/compte(?:\/([a-z]+))?$/, 'compte.ecranCompte', 'accueil'],
+  [/^#\/ami\/([^/]+)$/, 'amis.ecranAmi', 'accueil'],
+  [/^#\/publier\/([^/]+)$/, 'publier.ecranPublier', 'accueil'],
+  [/^#\/story\/([^/]+)$/, 'story.ecranStory', 'journal'],
+  [/^#\/bilan\/([^/]+)$/, 'bilan-image.ecranBilanImage', 'journal'],
+  [/^#\/couper\/([^/]+)$/, 'couper.ecranCouper', 'journal'],
 ];
 // Les écrans d'un sport prennent sa couleur.
 const COULEURS = [[/^#\/(basket|shoot|terrain|coordination)/, 'basket'], [/^#\/(muscu|seance|exercice)/, 'muscu'], [/^#\/(peche|spot|prise)/, 'peche']];
@@ -123,23 +83,39 @@ const COULEURS = [[/^#\/(basket|shoot|terrain|coordination)/, 'basket'], [/^#\/(
 const ONGLETS = [['accueil', 'Accueil', 'accueil'], ['carte', 'Carte', 'carte'], ['sports', 'Démarrer', 'jouer'], ['journal', 'Suivi', 'suivi'], ['profil', 'Profil', 'profil']];
 const SUR_PLACE = ['#/amis', '#/planning']; // on y va par un bouton en haut de l'écran : pas de glissement
 const moment = (x = new Date().getHours()) => (x < 5 || x >= 21 ? 'nuit' : x < 9 ? 'aube' : x < 18 ? 'jour' : 'soir');
-const SANS_PROFIL = /^#\/(profil\/modifier|reglages|installer|bug|sos|compte(\/[a-z]+)?)$/; // tout le reste attend que le profil existe
+const SANS_PROFIL = /^#\/(profil\/modifier|reglages|installer|bug|sos|secours\/[a-z]+|compte(\/[a-z]+)?)$/; // tout le reste attend que le profil existe
 
 const lireId = (x) => { try { return x && decodeURIComponent(x); } catch { return ''; } }; // adresse abîmée : on revient à l'accueil
 const aller = (adresse) => { location.hash = adresse; };
 
-function afficher() {
-  if (!etat.profil && !SANS_PROFIL.test(location.hash)) { montrer(ecranBienvenue()); return; }
-  for (const [motif, ecran, onglet] of ROUTES) {
-    const trouve = location.hash.match(motif);
-    if (!trouve) continue;
-    if (ecran !== ecranGps) fermerGps();
-    const vue = ecran({ id: lireId(trouve[1]), aller, rafraichir });
-    if (!vue) break; // élément introuvable
-    montrer(vue, onglet);
+const modules = new Map(); // les écrans déjà chargés
+const charger = async (fichier) => { if (!modules.has(fichier)) modules.set(fichier, await import(`./ecrans/${fichier}.js`)); };
+let attente = null; // l'écran demandé, en train d'arriver
+// ensuite : ce qu'il faut faire une fois l'écran affiché.
+function afficher(ensuite = () => {}) {
+  const trouvee = !etat.profil && !SANS_PROFIL.test(location.hash) ? [/^/, 'accueil.ecranBienvenue'] : ROUTES.find(([motif]) => motif.test(location.hash));
+  if (!trouvee) { location.replace('#/accueil'); return; }
+  const [motif, ecran, onglet] = trouvee, [fichier, nom] = ecran.split('.');
+  if (!modules.has(fichier)) {
+    if (attente?.hash === location.hash) return; // déjà demandé
+    const moi = attente = { hash: location.hash };
+    charger(fichier).then(() => { if (attente === moi) { attente = null; afficher(ensuite); } }, (e) => {
+      console.error(e);
+      if (attente === moi) { attente = null; message('Cet écran n’a pas pu se charger. Vérifie ta connexion.', 'Réessayer', () => location.reload()); }
+    });
     return;
   }
-  location.replace('#/accueil');
+  attente = null;
+  if (fichier !== 'gps') modules.get('gps')?.fermerGps();
+  const vue = modules.get(fichier)[nom]({ id: lireId(location.hash.match(motif)[1]), aller, rafraichir });
+  if (!vue) { location.replace('#/accueil'); return; } // élément introuvable
+  montrer(vue, onglet);
+  ensuite();
+}
+// Une fois l'appli ouverte, les autres écrans arrivent un par un pendant que le téléphone ne fait rien : les ouvrir est ensuite immédiat, même sans réseau.
+async function chargerLeReste() {
+  const libre = () => new Promise((ok) => { if (globalThis.requestIdleCallback) requestIdleCallback(ok, { timeout: 2000 }); else setTimeout(ok, 60); });
+  for (const fichier of new Set(ROUTES.map(([, ecran]) => ecran.split('.')[0]))) { await libre(); try { await charger(fichier); } catch (e) { console.warn(e); return; } }
 }
 function montrer(vue, onglet) {
   document.body.classList.toggle('plein', Boolean(vue.plein));
@@ -198,7 +174,9 @@ function rafraichir() {
 }
 
 async function demarrer() {
-  try { await charger(); } catch (e) {
+  const premier = ROUTES.find(([motif]) => motif.test(location.hash || '#/accueil'));
+  if (premier) charger(premier[1].split('.')[0]).catch(() => {}); // en même temps que tes données : rien n'attend
+  try { await ouvrirDonnees(); } catch (e) {
     console.error(e);
     document.getElementById('ecran').replaceChildren(h('section', { class: 'carte' }, h('h2', {}, 'Impossible d’ouvrir tes données'),
       h('p', {}, 'Le navigateur bloque le stockage. Quitte la navigation privée, puis recharge la page.')));
@@ -206,10 +184,10 @@ async function demarrer() {
   }
   abonner(rafraichir);
   abonnerAmis(() => { if (/^#\/(amis|ami\/|compte|publication\/|profil$|accueil$|activite\/|reglages$)/.test(location.hash) && !document.activeElement?.matches('input, textarea')) rafraichir(); else dessinerOnglets(); });
-  addEventListener('hashchange', () => { const retour = retourPrevu; afficher(); animer(retour); scrollTo(0, 0); document.querySelector('h1')?.focus({ preventScroll: true }); proposerPosition(); });
+  addEventListener('hashchange', () => { const retour = retourPrevu; afficher(() => { animer(retour); scrollTo(0, 0); document.querySelector('h1')?.focus({ preventScroll: true }); proposerPosition(); }); });
   if (await retrouver()) location.replace('#/gps'); // une sortie GPS était en cours
-  afficher();
-  proposerPosition();
+  afficher(proposerPosition);
+  setTimeout(chargerLeReste, 1500);
   reprendreRepos();
   suivreWidgets();
   suivreSauvegarde();
