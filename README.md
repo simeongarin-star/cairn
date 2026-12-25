@@ -36,6 +36,7 @@ Puis ouvrir http://localhost:8123.
 | les règles et les conseils du coach | `app/js/config/coach.js` |
 | la charge : points par sport, limites, repos | `app/js/config/charge.js` |
 | les tutos des tests (étapes, erreurs) | `app/js/config/tutos-tests.js` (dessins : `app/js/interface/dessins-tests.js`) |
+| les bases du shoot et les séances guidées (endroits, nombre de tirs) | `app/js/config/shoot.js` (dessins : `app/js/interface/dessins-shoot.js`) |
 | les fiches de premiers secours | `app/js/config/secours.js` |
 | les nœuds de pêche et les montages (textes) | `app/js/config/noeuds.js` (dessins : `app/js/logique/noeuds.js`) |
 | ce qu'il faut emporter, l'eau et le casse-croûte | `app/js/config/sac.js` |

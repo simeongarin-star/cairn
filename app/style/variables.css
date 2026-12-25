@@ -98,6 +98,7 @@
   --ton-marche: #5f7512;
   --ton-peche: #0a7590;
   --ton-autre: #56636f;
+  --peau: #c98a5e; --peau-loin: #a66e47; --cheveux: #2b1d16; --maillot: #2370cd; --maillot-loin: #174f94; /* le joueur des bases du shoot */
   --sport-noir: #0f1b2a; /* texte des boutons blancs posés sur une couleur */
   --lisere: #ffffff;
   --sur-trace: #ffffff;
@@ -145,6 +146,7 @@
   --ton-marche: #b9cf62;
   --ton-peche: #63cfe6;
   --ton-autre: #b3c0cd;
+  --cheveux: #160d08; --maillot: #4d94e8; --maillot-loin: #2f6cb4;
   --ombre-carte: inset 0 0 0 1px rgb(255 255 255 / 0.06);
   --ombre-haute: 0 -1px 0 rgb(255 255 255 / 0.08);
   --ombre-barre: inset 0 0 0 1px rgb(255 255 255 / 0.12), 0 10px 32px rgb(0 0 0 / 0.55);

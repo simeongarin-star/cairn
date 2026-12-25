@@ -1,0 +1,74 @@
+/* Le shoot : le joueur des bases, la cible des ratés, les séances guidées. */
+.j-peau, .dessin-test .j-peau { stroke: var(--peau); }
+.dessin-test .j-peau.loin { stroke: var(--peau-loin); }
+.dessin-test .j-peau.contour { stroke: var(--ton-basket); stroke-width: 13; }
+.dessin-test .j-maillot { stroke: var(--maillot); }
+.dessin-test .j-maillot.loin, .dessin-test .j-short.loin { stroke: var(--maillot-loin); }
+.dessin-test .j-short { stroke: var(--maillot-loin); }
+.dessin-test .j-maillot.plein { fill: var(--maillot); stroke: none; }
+.dessin-test .j-short.plein { fill: var(--maillot-loin); stroke: none; }
+.dessin-test .j-chaussure { stroke: var(--encre); }
+.dessin-test .j-chaussure.loin { stroke: var(--encre-2); }
+.dessin-test path.j-cheveux { fill: var(--cheveux); }
+.j-tete, .j-paume { fill: var(--peau); }
+.j-paume.loin { fill: var(--peau-loin); }
+.j-oeil { fill: var(--cheveux); }
+.dessin-test .j-couture { stroke: var(--cheveux); }
+.dessin-test path.j-semelle { fill: var(--encre); }
+.j-chaussette { fill: var(--surface); }
+.dessin-test .j-lacet { stroke: var(--surface); stroke-width: 2; }
+.essai-base { padding: var(--e3); border-radius: var(--arrondi); background: var(--surface-2); }
+
+/* La cible : le cercle au milieu, les ratés autour. */
+.cible { position: relative; display: grid; grid-template: minmax(52px, auto) minmax(96px, auto) minmax(52px, auto) / minmax(0, 1fr) 96px minmax(0, 1fr); grid-template-areas: "l l l" "g m d" "c c c"; gap: var(--e2); }
+.cible-ok:active:not(:disabled) { transform: scale(0.95); }
+.cible button { font: var(--gras) var(--texte)/1.2 var(--police-titre); }
+.cible-rate { display: flex; align-items: center; justify-content: center; gap: var(--e2); min-width: 0; padding: var(--e1) var(--e2); border: var(--trait) solid var(--bord-champ); border-radius: var(--arrondi); background: var(--surface); color: var(--encre); }
+.cible-rate .icone { flex: none; width: 20px; height: 20px; color: var(--encre-2); }
+.cible-rate.long { grid-area: l; border-radius: var(--arrondi-carte) var(--arrondi-carte) var(--arrondi) var(--arrondi); }
+.cible-rate.court { grid-area: c; border-radius: var(--arrondi) var(--arrondi) var(--arrondi-carte) var(--arrondi-carte); }
+.cible-rate.gauche { grid-area: g; flex-direction: column; }
+.cible-rate.droite { grid-area: d; flex-direction: column; }
+.cible-ok { grid-area: m; align-self: center; width: 96px; height: 96px; padding: 4px; border: 5px solid var(--ton-basket); border-radius: 50%; background: var(--accent) content-box; color: var(--sur-accent); }
+.cible button:disabled { opacity: .45; }
+.cible-rate.court .icone { transform: rotate(180deg); }
+.cible-rate.gauche .icone { transform: rotate(-90deg); }
+.cible-rate.droite .icone { transform: rotate(90deg); }
+.cible-rate:active:not(:disabled) { background: var(--accent); color: var(--sur-accent); }
+.cible-rate:active .icone { color: inherit; }
+
+.bulles-rates { display: block; width: 100%; border-radius: var(--arrondi); background: var(--surface-2); }
+.anneau { fill: none; stroke: var(--ton-basket); stroke-width: 7; }
+.bulle-rate { fill: var(--surface); stroke: var(--encre-2); stroke-width: 2; }
+.bulle-rate.forte { fill: var(--graphique); stroke: none; }
+.bulle-nombre { fill: var(--encre); font: 700 17px var(--police-titre); }
+.bulle-nombre.forte { fill: var(--scene-encre); }
+.bulle-nom { fill: var(--encre); font: 600 15px var(--police-titre); }
+.rate-place { fill: var(--graphique); stroke: var(--surface); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+.rate-fleche { fill: none; stroke: var(--scene-encre); stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.rate-point { fill: var(--scene-encre); }
+
+/* Les séances guidées */
+.tir-spot { fill: var(--ton-basket); stroke: var(--surface); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+.tir-suivant { fill: none; stroke: var(--encre-2); stroke-width: 2; stroke-dasharray: 4 4; vector-effect: non-scaling-stroke; }
+.mini-terrain { flex: none; width: 92px; }
+.mini-terrain .terrain { border-radius: var(--e2); }
+.mini-terrain .ligne-terrain { stroke-width: 1; }
+.mini-terrain .tir-spot { r: 0.75px; stroke-width: 1; }
+.plan-shoot { display: grid; gap: var(--e2); }
+.plan-shoot p, .plan-shoot h2 { margin: 0; }
+.plan-shoot p { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; } /* une seule ligne : les boutons ne doivent pas bouger d'un endroit à l'autre */
+
+/* La réussite, une ligne par zone */
+.zones-progres { display: grid; }
+.zone-progres { display: grid; grid-template-columns: minmax(0, 1fr) 70px 6.5em; align-items: center; gap: var(--e3); min-height: 60px; padding: var(--e2); border: 0; border-top: var(--trait) solid var(--bord); background: none; color: var(--encre); font: inherit; text-align: left; }
+.zone-progres[aria-pressed="true"] { border-radius: var(--arrondi); border-color: transparent; background: var(--surface-2); }
+.zone-progres svg { width: 70px; height: 28px; }
+.zone-progres polyline { fill: none; stroke: var(--encre-2); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.zone-progres circle { fill: var(--encre-2); }
+.zone-progres[aria-pressed="true"] polyline { stroke: var(--graphique); }
+.zone-progres[aria-pressed="true"] circle { fill: var(--graphique); }
+.zone-pct { text-align: right; }
+.zone-pct .discret { font-size: var(--texte-petit); }
+.dessin-test .t-pointille.vert { stroke: var(--ton-rando); }
+.dessin-test .t-pointille.rouge { stroke: var(--danger); }

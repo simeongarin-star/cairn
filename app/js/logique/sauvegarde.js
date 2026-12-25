@@ -2,6 +2,7 @@ import { TOUTES_STATS } from '../config/seuils.js';
 import { SPORTS } from '../config/sports.js';
 import { EAUX, ACCES, CATEGORIES } from '../config/peche.js';
 import { ZONES_CORPS } from '../config/coach.js';
+import { RATES } from '../config/shoot.js';
 import { jourValide, dateHeureValide } from './dates.js';
 
 export const APPLICATION = 'cairn';
@@ -25,11 +26,12 @@ export const photoValide = (x) =>
 const liste = (x, test) => Array.isArray(x) && x.every(test);
 const exoPerso = (e) => objet(e) && identifiant(e.id) && texte(e.nom) && ['charge', 'corps', 'temps'].includes(e.type);
 const athletePerso = (a) => objet(a) && identifiant(a.id) && texte(a.nom) && objet(a.chiffres) && Object.values(a.chiffres).every(positif);
-const tirValide = (t) => objet(t) && typeof t.ok === 'boolean' && (t.lf === true || (positif(t.x) && positif(t.y) && t.x <= 15 && t.y <= 14));
+const tirValide = (t) => objet(t) && typeof t.ok === 'boolean' && facultatif(t.r, (r) => Object.hasOwn(RATES, r)) && (t.lf === true || (positif(t.x) && positif(t.y) && t.x <= 15 && t.y <= 14));
 const entier = (x) => Number.isInteger(x) && x >= 0 && x < 1000;
 const panier = (x) => Array.isArray(x) && x.length === 2 && x.every(entier) && x[0] <= x[1]; // [marqués, tentés]
 const matchValide = (m) => objet(m) && positif(m.points) && positif(m.rebonds) && positif(m.passes) && facultatif(m.adversaire, texte) &&
   ['nous', 'eux', 'interceptions', 'contres', 'minutes'].every((c) => facultatif(m[c], entier)) && ['deux', 'trois', 'lf'].every((c) => facultatif(m[c], panier));
+const planValide = (p) => objet(p) && identifiant(p.id) && panier([p.marques, p.tentes]) && p.tentes > 0; // une séance de shoot guidée faite en entier
 const muscuValide = (m) => objet(m) && facultatif(m.poidsCorps, positif) &&
   liste(m.exercices, (e) => objet(e) && identifiant(e.exo) && liste(e.series, (s) => objet(s) && positif(s.poids) && (positif(s.reps) || positif(s.secondes))));
 
@@ -67,7 +69,7 @@ const mesureValide = (m) => objet(m) && identifiant(m.id) && TOUTES_STATS.some((
 const activiteValide = (a) => objet(a) && identifiant(a.id) && SPORTS.some((s) => s.id === a.sport) &&
   dateHeureValide(a.debut) && positif(a.duree) && facultatif(a.distance, positif) &&
   facultatif(a.denivele, positif) && facultatif(a.notes, texte) &&
-  facultatif(a.tirs, (l) => liste(l, tirValide)) && facultatif(a.match, matchValide) && facultatif(a.muscu, muscuValide) &&
+  facultatif(a.tirs, (l) => liste(l, tirValide)) && facultatif(a.plan, planValide) && facultatif(a.match, matchValide) && facultatif(a.muscu, muscuValide) &&
   facultatif(a.trace, traceValide) && facultatif(a.peche, pecheValide) && facultatif(a.secondes, positif) && facultatif(a.vitesseMax, positif) && facultatif(a.titre, texte) && facultatif(a.prevue, identifiant) &&
   facultatif(a.terrain, identifiant) && facultatif(a.effort, (x) => [1, 2, 3].includes(x)) && facultatif(a.douce, (x) => typeof x === 'boolean') && facultatif(a.avec, (l) => liste(l, texte) && l.length <= 50) && facultatif(a.photos, (l) => liste(l, photoValide) && l.length <= 10);
 

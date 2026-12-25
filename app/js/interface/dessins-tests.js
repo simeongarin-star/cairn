@@ -17,18 +17,18 @@ const POSES = {
   aide: { h: [0, 50], e: [6, 79], t: [10, 92], j: [[[1, 26], [0, 3], [8, 1]], [[-1, 26], [-5, 3], [3, 1]]], b: [[[17, 70], [30, 70]], [[15, 68], [29, 67]]] },
 };
 const n = (x) => Math.round(x * 10) / 10;
-const ligne = (points, classe = 't-corps') => h('path', { class: classe, d: `M${points.map(([x, y]) => `${n(x)} ${n(y)}`).join('L')}` });
+export const ligne = (points, classe = 't-corps') => h('path', { class: classe, d: `M${points.map(([x, y]) => `${n(x)} ${n(y)}`).join('L')}` });
 function bonhomme(x, pose, { y = 0, classe = '', e = E, sens = 1 } = {}) {
   const p = POSES[pose], c = ([a, b]) => [x + sens * a * e, SOL - y - b * e], l = (pts, loin) => ligne(pts.map(c), `t-corps${loin ? ' loin' : ''}`), [tx, ty] = c(p.t);
   return h('g', { class: `t-homme ${classe}` }, l([p.e, ...p.b[1]], true), l([p.h, ...p.j[1]], true), l([p.h, p.e]), l([p.h, ...p.j[0]]), l([p.e, ...p.b[0]]), h('circle', { class: 't-tete', cx: n(tx), cy: n(ty), r: n(8.5 * e) }));
 }
-const sol = (a = 16, b = 344) => ligne([[a, SOL + 3], [b, SOL + 3]], 't-sol');
-const texte = (x, y, t, classe = '') => h('text', { class: `t-texte ${classe}`, x, y, 'text-anchor': 'middle' }, t);
-const pointille = (...p) => ligne(p, 't-pointille');
+export const sol = (a = 16, b = 344) => ligne([[a, SOL + 3], [b, SOL + 3]], 't-sol');
+export const texte = (x, y, t, classe = '') => h('text', { class: `t-texte ${classe}`, x, y, 'text-anchor': 'middle' }, t);
+export const pointille = (...p) => ligne(p, 't-pointille');
 // Une flèche droite, de a vers b.
-const fleche = ([x1, y1], [x2, y2], classe = '') => { const a = Math.atan2(y2 - y1, x2 - x1), q = (d) => [x2 - 9 * Math.cos(a + d), y2 - 9 * Math.sin(a + d)]; return h('g', {}, ligne([[x1, y1], [x2, y2]], `t-fleche ${classe}`), ligne([q(0.6), [x2, y2], q(-0.6)], `t-fleche ${classe}`)); };
-const bon = (x, y = 26) => h('g', {}, h('circle', { class: 't-bon', cx: x, cy: y, r: 13 }), ligne([[x - 6, y], [x - 1.5, y + 5], [x + 6, y - 5]], 't-signe'));
-const faux = (x, y = 26) => h('g', {}, h('circle', { class: 't-faux', cx: x, cy: y, r: 13 }), ligne([[x - 5, y - 5], [x + 5, y + 5]], 't-signe'), ligne([[x + 5, y - 5], [x - 5, y + 5]], 't-signe'));
+export const fleche = ([x1, y1], [x2, y2], classe = '') => { const a = Math.atan2(y2 - y1, x2 - x1), q = (d) => [x2 - 9 * Math.cos(a + d), y2 - 9 * Math.sin(a + d)]; return h('g', {}, ligne([[x1, y1], [x2, y2]], `t-fleche ${classe}`), ligne([q(0.6), [x2, y2], q(-0.6)], `t-fleche ${classe}`)); };
+export const bon = (x, y = 26) => h('g', {}, h('circle', { class: 't-bon', cx: x, cy: y, r: 13 }), ligne([[x - 6, y], [x - 1.5, y + 5], [x + 6, y - 5]], 't-signe'));
+export const faux = (x, y = 26) => h('g', {}, h('circle', { class: 't-faux', cx: x, cy: y, r: 13 }), ligne([[x - 5, y - 5], [x + 5, y + 5]], 't-signe'), ligne([[x + 5, y - 5], [x - 5, y + 5]], 't-signe'));
 const telephone = (x, y = SOL, l = 15, H = 30) => h('rect', { class: 't-objet', x: x - l / 2, y: y - H, width: l, height: H, rx: 3 });
 const chrono = (x, y, r, part, mots) => { const a = 2 * Math.PI * part - Math.PI / 2; return h('g', {}, h('circle', { class: 't-cadran', cx: x, cy: y, r }), h('path', { class: 't-arc', d: `M${x} ${y - r}A${r} ${r} 0 ${part > 0.5 ? 1 : 0} 1 ${n(x + r * Math.cos(a))} ${n(y + r * Math.sin(a))}` }), texte(x, y + 6, mots, 'gros')); };
 const ballon = (x, y, r = 11) => h('g', {}, h('circle', { class: 't-ballon', cx: x, cy: y, r }), ligne([[x - r, y], [x + r, y]], 't-couture'), ligne([[x, y - r], [x, y + r]], 't-couture'));
