@@ -13,6 +13,21 @@ function plier(ligne) {
   for (const c of ligne) { if (taille(morceaux.at(-1) + c) > 73) morceaux.push(''); morceaux[morceaux.length - 1] += c; }
   return morceaux.join('\r\n ');
 }
+// Ce qu'on retient d'un envoi : la date et le détail de chaque séance.
+const detail = (s) => `${s.heure ?? ''}|${s.duree}|${s.titre}`;
+export const retenirEnvoi = (seances, jour) => ({ jour, seances: seances.map((s) => [s.id, s.date, detail(s)]) });
+// Compare l'envoi au planning d'aujourd'hui. Les séances passées ou faites ne comptent pas. null : tout correspond, ou rien n'a été envoyé.
+export function ecartCalendrier(envoi, seances, faite, jour) {
+  if (!Array.isArray(envoi?.seances)) return null;
+  const actuelles = new Map(seances.map((s) => [s.id, s])), envoyees = new Set(envoi.seances.map(([id]) => id)), e = { ajoutees: 0, modifiees: 0, enlevees: 0 };
+  for (const [id, date, avant] of envoi.seances) {
+    const s = actuelles.get(id);
+    if (!s || s.laissee) e.enlevees += date >= jour ? 1 : 0;
+    else if (!faite(s) && (s.date !== date || detail(s) !== avant) && (date >= jour || s.date >= jour)) e.modifiees++;
+  }
+  e.ajoutees = seances.filter((s) => s.date >= jour && !s.laissee && !faite(s) && !envoyees.has(s.id)).length;
+  return e.ajoutees + e.modifiees + e.enlevees ? e : null;
+}
 // Rappels proposés, en minutes avant la séance. '' : aucun.
 export const RAPPELS = [['', 'Aucun'], ['0', 'À l’heure'], ['30', '30 min'], ['60', '1 h']];
 

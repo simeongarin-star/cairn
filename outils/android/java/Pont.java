@@ -2,7 +2,9 @@ package io.github.simeongarinstar.cairn;
 
 import android.graphics.Color;
 import android.speech.tts.TextToSpeech;
+import android.util.Base64;
 import android.webkit.JavascriptInterface;
+import java.nio.charset.StandardCharsets;
 import java.util.Locale;
 
 /**
@@ -19,9 +21,20 @@ final class Pont {
 
   @JavascriptInterface public void enregistrer(String nom, String texte, String type) {
     String propre = nom.replaceAll("[^A-Za-z0-9._-]", "-");
-    ecran.pourCairn(() -> ecran.enregistrer(propre, texte, type));
+    ecran.pourCairn(() -> ecran.enregistrer(propre, texte.getBytes(StandardCharsets.UTF_8), type));
   }
   @JavascriptInterface public void partager(String texte) { ecran.pourCairn(() -> ecran.partager(texte)); }
+  /** L'image d'une séance, en base64 : « partager » ouvre le menu d'Android, « garder » demande où la ranger. */
+  @JavascriptInterface public void image(String action, String nom, String base64) {
+    ecran.pourCairn(() -> {
+      byte[] image = null;
+      try { if (base64.length() < Partage.MAX / 3 * 4) image = Base64.decode(base64, Base64.DEFAULT); } catch (RuntimeException e) { /* illisible : refusée juste après */ }
+      String propre = nom == null ? "" : nom.replaceAll("[^A-Za-z0-9.-]", "-");
+      if (!Partage.estImage(image)) ecran.prevenir("cairn-fichier", "erreur");
+      else if ("garder".equals(action)) ecran.enregistrer(propre, image, "image/jpeg");
+      else ecran.partagerImage(propre, image);
+    });
+  }
   @JavascriptInterface public void garderAllume(boolean oui) { ecran.pourCairn(() -> ecran.garderAllume(oui)); }
   @JavascriptInterface public void colorer(String haut, String bas) {
     if (!estCouleur(haut) || !estCouleur(bas)) return;

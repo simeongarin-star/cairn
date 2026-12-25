@@ -74,6 +74,13 @@ test('l’APK demande le minimum et n’ouvre que Cairn en https', () => {
   const accepte = new RegExp(`^${ecran.match(/r\.matches\("([^"]+)"\)/)[1]}$`);
   for (const bon of ['#/accueil', '#/lancer/basket', '#/prevue/0f-A1']) assert.match(bon, accepte);
   for (const piege of ['https://exemple.fr', 'javascript:alert(1)', '#/lancer/../x', "#/profil');alert(1)//", '#/reglages', '#/prevue/a b', '#/accueil\n']) assert.doesNotMatch(piege, accepte);
+  // L'image partagée est prêtée en lecture, par son nom exact, jamais un autre fichier de l'appli.
+  const partage = source('java/Partage.java');
+  assert.match(manifeste, /<provider android:name="\.Partage"[^>]*android:exported="false" android:grantUriPermissions="true" \/>/);
+  assert.match(partage, /FLAG_GRANT_READ_URI_PERMISSION/); assert.doesNotMatch(partage, /GRANT_WRITE|MODE_READ_WRITE|PERSISTABLE/);
+  const nomPermis = new RegExp(`^${partage.match(/NOM = "([^"]+)"/)[1].replaceAll('\\\\', '\\')}$`);
+  assert.match('cairn-2026-12-23.jpg', nomPermis);
+  for (const piege of ['../cairn.jpg', 'a/b.jpg', '.jpg', 'x.jpg.apk', 'x.html', '..']) assert.doesNotMatch(piege, nomPermis);
   // Les pages de connexion s'ouvrent dans la même fenêtre : chaque demande vérifie donc qu'elle vient de Cairn.
   for (const corps of java.split('@JavascriptInterface').slice(1)) assert.match(corps, /ecran\.(pourCairn|runOnUiThread\(\(\) -> ecran\.bagage)/);
   assert.match(ecran, /void pourCairn\(Runnable action\) \{ runOnUiThread\(\(\) -> \{ if \(etape == Demenagement\.NON && surCairn\(\)\) action\.run\(\); \}\); \}/);
@@ -83,7 +90,7 @@ test('l’APK demande le minimum et n’ouvre que Cairn en https', () => {
   assert.doesNotMatch(ecran, /\.proceed\(/);
   assert.match(manifeste, /taskAffinity=""/);
   const promises = [...java.matchAll(/@JavascriptInterface public void (\w+)/g)].map((m) => m[1]);
-  const voulues = fichiers.filter((x) => /^js\/.*\.js$/.test(x)).flatMap((f) => [...lire(f).matchAll(/\bandroid\('(\w+)'/g)].map((m) => m[1]));
+  const voulues = fichiers.filter((x) => /^js\/.*\.js$/.test(x)).flatMap((f) => [...lire(f).matchAll(/\b(?:android|parAndroid)\('(\w+)'/g)].map((m) => m[1]));
   for (const nom of voulues) assert.ok(promises.includes(nom), nom);
 });
 test('une mesure aux détails abîmés ne bloque pas l’écran', async () => {

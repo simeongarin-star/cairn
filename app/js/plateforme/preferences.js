@@ -34,6 +34,9 @@ export const reglesPeche = () => lire('reglesPeche') ?? '';
 export const choisirReglesPeche = (d) => ecrire('reglesPeche', d);
 export const rappelCalendrier = () => lire('rappelCalendrier') ?? '30';
 export const choisirRappelCalendrier = (x) => ecrire('rappelCalendrier', x);
+// Ce qui a été envoyé au calendrier du téléphone, pour prévenir quand le planning change après.
+export const calendrierEnvoye = () => lireJson('calendrierEnvoye', null);
+export const noterCalendrierEnvoye = (e) => ecrire('calendrierEnvoye', JSON.stringify(e));
 export const voixActive = () => lire('voix') !== 'non';
 export const activerVoix = (oui) => ecrire('voix', oui ? 'oui' : 'non');
 export const ancienneBaseReprise = () => lire('ancienneBase') === 'reprise';

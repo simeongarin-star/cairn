@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { SPORTS } from '../../app/js/config/sports.js';
 
-const VERSION = { nom: '1.2', numero: 3 }; // à augmenter à chaque nouvelle APK
+const VERSION = { nom: '1.3', numero: 4 }; // à augmenter à chaque nouvelle APK
 const essai = process.argv[2] === 'essai';
 
 const ICI = fileURLToPath(new URL('.', import.meta.url));
@@ -38,7 +38,7 @@ for (const x of ['drawable', 'values', 'xml']) mkdirSync(join(T, 'res', x), { re
 
 // L'essai lit l'appli du PC en http : c'est permis dans cette version seulement.
 const manifeste = readFileSync(join(ICI, 'AndroidManifest.xml'), 'utf8');
-writeFileSync(join(T, 'AndroidManifest.xml'), essai ? manifeste.replace('usesCleartextTraffic="false"', 'usesCleartextTraffic="true"').replace('label="Cairn"', 'label="Cairn essai"').replace('</application>', '<receiver android:name=".Apercus" android:exported="true" /></application>') : manifeste);
+writeFileSync(join(T, 'AndroidManifest.xml'), essai ? manifeste.replace('usesCleartextTraffic="false"', 'usesCleartextTraffic="true"').replace('label="Cairn"', 'label="Cairn essai"').replace('cairn.partage"', 'cairn.essai.partage"').replace('</application>', '<receiver android:name=".Apercus" android:exported="true" /></application>') : manifeste);
 const java_ = (nom, corps) => writeFileSync(join(T, `java/${nom}.java`), `package io.github.simeongarinstar.cairn;\nfinal class ${nom} {\n${corps}\n}\n`);
 java_('Reglages', `  static final String ADRESSE = "${adresse}", ANCIENNE = "${ancienne}";
   static final String[] CONNEXION = { ${connexion.map((x) => `"${x}"`).join(', ')} };

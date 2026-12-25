@@ -22,6 +22,8 @@
         <category android:name="android.intent.category.LAUNCHER" />
       </intent-filter>
     </activity>
+    <!-- L'image à partager : fermé, sauf pour l'appli choisie dans le menu de partage, et pour cette image seulement. -->
+    <provider android:name=".Partage" android:authorities="io.github.simeongarinstar.cairn.partage" android:exported="false" android:grantUriPermissions="true" />
     <!-- Les widgets. Rien n'est ouvert aux autres applis : seul Android peut les réveiller. -->
     <activity android:name=".Style" android:exported="false" android:theme="@style/Choix" android:excludeFromRecents="true">
       <intent-filter><action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" /></intent-filter>

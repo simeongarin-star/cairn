@@ -5,7 +5,7 @@ import { conseil, fabriquer, grosseSeance } from '../app/js/logique/coach.js';
 import { reglesIci, tailleLegale, avisTaille } from '../app/js/logique/peche.js';
 import { REGLES_LOCALES } from '../app/js/config/peche-locale.js';
 import { allure, vitesse } from '../app/js/logique/nombres.js';
-import { creerCalendrier } from '../app/js/logique/calendrier.js';
+import { creerCalendrier, ecartCalendrier, retenirEnvoi } from '../app/js/logique/calendrier.js';
 import { prochaineSerie } from '../app/js/logique/muscu.js';
 import { morceaux, situerMorceau, titreMorceau, TOUT_FAIT } from '../app/js/logique/morceaux.js';
 import { SEANCES } from '../app/js/config/programme.js';
@@ -51,6 +51,17 @@ test('un poisson trop petit est signalé, avec les doutes', () => {
 test('la course se lit en minutes par kilomètre', () => {
   assert.equal(allure(10.8), '5:33\u00a0/km'); assert.equal(allure(12), '5:00\u00a0/km'); assert.equal(allure(0), '–'); assert.equal(allure(1.2), '–');
   assert.equal(vitesse(10.8, 'velo'), '10,8\u00a0km/h'); assert.equal(vitesse(12, 'course'), '5:00\u00a0/km');
+});
+test('Cairn sait quand le calendrier envoyé ne correspond plus', () => {
+  const s = (id, date, x = {}) => ({ id, date, heure: '18:00', duree: 60, titre: 'Footing', ...x }), faites = new Set();
+  const plan = [s('a', '2026-12-26'), s('b', '2026-12-28'), s('c', '2026-12-30')], envoi = JSON.parse(JSON.stringify(retenirEnvoi(plan, '2026-12-25')));
+  const e = (l, jour = '2026-12-26') => ecartCalendrier(envoi, l, (x) => faites.has(x.id), jour);
+  assert.equal(e(plan), null); assert.equal(e(plan, '2027-01-05'), null); assert.equal(ecartCalendrier(null, plan, () => false, '2026-12-26'), null);
+  assert.deepEqual(e([s('a', '2026-12-26', { heure: '19:00' }), s('b', '2026-12-29'), s('d', '2026-12-31')]), { ajoutees: 1, modifiees: 2, enlevees: 1 });
+  assert.deepEqual(e([s('a', '2026-12-29'), plan[1], plan[2]], '2026-12-27'), { ajoutees: 0, modifiees: 1, enlevees: 0 }); // ratée puis déplacée
+  assert.equal(e(plan.slice(1), '2026-12-27'), null); // le passé n'intéresse plus personne
+  assert.deepEqual(e([{ ...plan[0], laissee: true }, plan[1], plan[2]]), { ajoutees: 0, modifiees: 0, enlevees: 1 });
+  faites.add('a'); assert.equal(e([s('a', '2026-12-26', { duree: 30 }), plan[1], plan[2]]), null);
 });
 test('le calendrier est un fichier correct, avec rappel', () => {
   const maintenant = new Date('2026-12-24T10:00:00Z');

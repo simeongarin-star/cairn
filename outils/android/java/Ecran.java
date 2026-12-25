@@ -44,7 +44,6 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.window.OnBackInvokedDispatcher;
 import java.io.OutputStream;
-import java.nio.charset.StandardCharsets;
 import org.json.JSONObject;
 
 /** Le seul écran de l'enveloppe : il affiche Cairn et lui prête la caméra, le GPS et les fichiers. */
@@ -61,7 +60,7 @@ public final class Ecran extends Activity {
   private GeolocationPermissions.Callback demandePosition;
   private String originePosition;
   private ValueCallback<Uri[]> demandeFichier;
-  private String texteAEnregistrer;
+  private byte[] aEnregistrer;
   private boolean seConnecte;
   private Demenagement etape = Demenagement.NON;
   private String bagages;
@@ -335,13 +334,13 @@ public final class Ecran extends Activity {
   }
 
   /** Ouvre l'écran d'Android qui demande où ranger le fichier. */
-  void enregistrer(String nom, String texte, String type) {
-    texteAEnregistrer = texte;
+  void enregistrer(String nom, byte[] contenu, String type) {
+    aEnregistrer = contenu;
     Intent i = new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType(type).putExtra(Intent.EXTRA_TITLE, nom);
     try { startActivityForResult(i, ENREGISTRER); } catch (ActivityNotFoundException e) { repondre("erreur"); }
   }
   private void repondre(String etat) {
-    texteAEnregistrer = null;
+    aEnregistrer = null;
     prevenir("cairn-fichier", etat);
   }
   /** Prévient la page. Le nom et le détail sont écrits dans ce fichier, jamais reçus d'ailleurs. */
@@ -365,9 +364,9 @@ public final class Ecran extends Activity {
     }
     if (code == ENREGISTRER) {
       if (resultat != RESULT_OK || donnees == null || donnees.getData() == null) { repondre("annule"); return; }
-      if (texteAEnregistrer == null) { repondre("erreur"); return; }
+      if (aEnregistrer == null) { repondre("erreur"); return; }
       try (OutputStream s = getContentResolver().openOutputStream(donnees.getData(), "wt")) {
-        s.write(texteAEnregistrer.getBytes(StandardCharsets.UTF_8));
+        s.write(aEnregistrer);
         repondre("fait");
       } catch (Exception e) { repondre("erreur"); }
     }
@@ -375,6 +374,9 @@ public final class Ecran extends Activity {
 
   void partager(String texte) {
     startActivity(Intent.createChooser(new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, texte), null));
+  }
+  void partagerImage(String nom, byte[] image) {
+    try { startActivity(Partage.preparer(this, nom, image)); prevenir("cairn-fichier", "fait"); } catch (Exception e) { prevenir("cairn-fichier", "erreur"); }
   }
   void garderAllume(boolean oui) {
     if (oui) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
