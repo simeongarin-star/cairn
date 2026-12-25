@@ -2,15 +2,21 @@ import { h } from './interface/dom.js';
 import { icone } from './interface/icones.js';
 import { message } from './interface/message.js';
 import { charger, abonner, etat } from './donnees/magasin.js';
-import { abonnerAmis, chercherServeur, amisPossibles, demandesRecues, prendreAnnonce } from './donnees/amis.js';
+import { abonnerAmis, chercherServeur, amisPossibles, aRepondre, prendreAnnonce } from './donnees/amis.js';
 import { ecranBienvenue, ecranVisite } from './ecrans/accueil.js';
 import { ecranAmis, ecranAmi, ecranPublication } from './ecrans/amis.js';
 import { ecranPublier } from './ecrans/publier.js';
+import { ecranProposer } from './ecrans/proposer.js';
+import { suivreMisesAJour, peutRecharger } from './plateforme/mise-a-jour.js';
+import { suivreSauvegarde, abonnerAuto } from './donnees/sauvegarde-auto.js';
 import { ecranCompte } from './ecrans/compte.js';
 import { ecranProfil } from './ecrans/profil.js';
 import { ecranProfilModifier } from './ecrans/profil-modifier.js';
 import { ecranStat } from './ecrans/stat.js';
 import { ecranCorps } from './ecrans/corps.js';
+import { ecranPoint } from './ecrans/point.js';
+import { ecranRecords } from './ecrans/records.js';
+import { ecranSos } from './ecrans/sos.js';
 import { ecranBilanImage } from './ecrans/bilan-image.js';
 import { ecranTest } from './ecrans/tests-filmes.js';
 import { ecranAujourdhui } from './ecrans/aujourdhui.js';
@@ -51,6 +57,9 @@ const ROUTES = [
   [/^#\/test\/([a-z]+)$/, ecranTest, 'profil'],
   [/^#\/modeles$/, ecranModeles, 'profil'],
   [/^#\/corps$/, ecranCorps, 'profil'],
+  [/^#\/point$/, ecranPoint, 'profil'],
+  [/^#\/records$/, ecranRecords, 'profil'],
+  [/^#\/sos$/, ecranSos, 'sports'],
   [/^#\/basket$/, ecranBasket, 'sports'],
   [/^#\/shoot$/, ecranShoot, 'sports'],
   [/^#\/basket\/terrains$/, ecranTerrains, 'sports'],
@@ -89,6 +98,7 @@ const ROUTES = [
   [/^#\/lancer\/(basket|muscu|course|velo|rando|marche|peche|autre)$/, ecranLancer, 'sports'],
   [/^#\/visite$/, ecranVisite, 'profil'],
   [/^#\/amis$/, ecranAmis, 'accueil'],
+  [/^#\/proposer$/, ecranProposer, 'accueil'],
   [/^#\/publication\/([^/]+)$/, ecranPublication, 'accueil'],
   [/^#\/compte(?:\/([a-z]+))?$/, ecranCompte, 'accueil'],
   [/^#\/ami\/([^/]+)$/, ecranAmi, 'accueil'],
@@ -103,7 +113,7 @@ const COULEURS = [[/^#\/(basket|shoot|terrain)/, 'basket'], [/^#\/(muscu|seance|
 const ONGLETS = [['accueil', 'Accueil', 'accueil'], ['carte', 'Carte', 'carte'], ['sports', 'Démarrer', 'jouer'], ['journal', 'Suivi', 'suivi'], ['profil', 'Profil', 'profil']];
 const SUR_PLACE = ['#/amis', '#/planning']; // on y va par un bouton en haut de l'écran : pas de glissement
 const moment = (x = new Date().getHours()) => (x < 5 || x >= 21 ? 'nuit' : x < 9 ? 'aube' : x < 18 ? 'jour' : 'soir');
-const SANS_PROFIL = /^#\/(profil\/modifier|reglages|installer)$/; // tout le reste attend que le profil existe
+const SANS_PROFIL = /^#\/(profil\/modifier|reglages|installer|sos|compte(\/[a-z]+)?)$/; // tout le reste attend que le profil existe
 
 const lireId = (x) => { try { return x && decodeURIComponent(x); } catch { return ''; } }; // adresse abîmée : on revient à l'accueil
 const aller = (adresse) => { location.hash = adresse; };
@@ -159,7 +169,7 @@ function dessinerOnglets() {
   document.getElementById('onglets').replaceChildren(...ONGLETS.map(([id, nom, dessin]) => (id === 'sports'
     ? h('a', { class: 'demarrer', href: ouvertes.length === 1 ? reprise.href : '#/sports', 'aria-current': id === ongletActif ? 'page' : null }, h('span', { class: 'galet' }, icone(dessin)), reprise ? 'Reprendre' : nom)
     : h('a', { href: `#/${id}`, 'aria-current': id === ongletActif ? 'page' : null }, icone(dessin),
-      id === 'accueil' && amisPossibles() && demandesRecues() > 0 && h('span', { class: 'point', role: 'img', 'aria-label': 'Nouvelle demande d’ami' }), nom))));
+      id === 'accueil' && amisPossibles() && aRepondre() > 0 && h('span', { class: 'point', role: 'img', 'aria-label': 'Un ami attend ta réponse' }), nom))));
 }
 
 // Ce que dit le serveur après une connexion avec le compte partagé.
@@ -185,34 +195,19 @@ async function demarrer() {
     return;
   }
   abonner(rafraichir);
-  abonnerAmis(() => { if (/^#\/(amis|ami\/|compte|publication\/|profil$|accueil$|activite\/)/.test(location.hash) && !document.activeElement?.matches('input, textarea')) rafraichir(); else dessinerOnglets(); });
+  abonnerAmis(() => { if (/^#\/(amis|ami\/|compte|publication\/|profil$|accueil$|activite\/|reglages$)/.test(location.hash) && !document.activeElement?.matches('input, textarea')) rafraichir(); else dessinerOnglets(); });
   addEventListener('hashchange', () => { const retour = retourPrevu; afficher(); animer(retour); scrollTo(0, 0); document.querySelector('h1')?.focus({ preventScroll: true }); proposerPosition(); });
   if (await retrouver()) location.replace('#/gps'); // une sortie GPS était en cours
   afficher();
   proposerPosition();
   reprendreRepos();
   suivreWidgets();
+  suivreSauvegarde();
+  abonnerAuto(() => { if (location.hash === '#/reglages' && !document.activeElement?.matches('input')) rafraichir(); });
   chercherServeur().then(() => { const a = ANNONCES[prendreAnnonce()]; if (a) message(a); });
   addEventListener('pageshow', (e) => { if (e.persisted) chercherServeur(); }); // bouton Précédent : pas de vieille page connectée
-  horsLigne();
-}
-
-// Le service worker garde une copie de l'appli pour qu'elle s'ouvre sans réseau.
-// Sur le PC de développement, il faut ajouter ?sw=1 : sinon on verrait d'anciennes versions du code.
-async function horsLigne() {
-  const local = ['localhost', '127.0.0.1'].includes(location.hostname);
-  if (!('serviceWorker' in navigator) || (local && !location.search.includes('sw=1'))) return;
-  try {
-    const avaitVersion = Boolean(navigator.serviceWorker.controller);
-    const proposer = (sw) => message('Une nouvelle version est prête.', 'Mettre à jour', () => sw.postMessage('activer'), 0);
-    const reg = await navigator.serviceWorker.register('sw.js');
-    if (reg.waiting && avaitVersion) proposer(reg.waiting);
-    reg.addEventListener('updatefound', () => {
-      const sw = reg.installing;
-      sw.addEventListener('statechange', () => { if (sw.state === 'installed' && navigator.serviceWorker.controller) proposer(sw); });
-    });
-    navigator.serviceWorker.addEventListener('controllerchange', () => { if (avaitVersion) location.reload(); });
-  } catch (e) { console.warn('Mode hors ligne indisponible', e); }
+  suivreMisesAJour({ message: (texte, bouton, action) => message(texte, bouton, action, 0),
+    calme: () => peutRecharger({ hash: location.hash, brouillons: Object.keys(etat.brouillons).length > 0, saisie: document.activeElement?.matches('input, textarea, select') }) });
 }
 
 demarrer();

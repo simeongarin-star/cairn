@@ -4,6 +4,17 @@ const SIMPLE = 'Tous les modes de pêche, avec hameçon simple et ardillon écra
 export const REGLES_LOCALES = {
   63: {
     nom: 'Puy-de-Dôme', annee: 2026, site: 'https://www.peche63.com/reglementation',
+    // Ce que le guide 2027 de la fédération annonce déjà. Le reste (dates, tailles, réserves) est au dos de sa carte papier et dans l'arrêté du préfet.
+    // quand l'arrêté est lu en entier : passer annee à 2027, corriger les listes, et vider ceci.
+    annonce: { annee: 2027, site: 'https://federationpeche.digital-publication.com/puydedome2027/', points: [
+      ['sioule|sioulet|fades', 'Barrage des Fades : tout black-bass est remis à l’eau, seuls les brochets de 60 à 80 cm se gardent, et 2 carnassiers par jour dont 1 brochet.'],
+      ['sioule|sioulet|fades', 'Barrage des Fades : une nouvelle zone de pêche de la carpe de nuit, toute l’année, sur 5,3 km en rive gauche. Regarde les panneaux sur place.'],
+      ['dore|sauviat', 'La carpe de nuit devient possible à Sauviat. Les conditions sont au dos de la carte de la fédération.'],
+      ['dordogne', 'Le parcours « sans tuer » en aval du pont de la D987 change de place. Fie-toi aux panneaux.'],
+      ['mabrut', 'Étang Mabrut, à Briffons : ouvert avec la carte du département depuis le 1er janvier 2027. Carpes et poissons blancs seulement, 2 cannes, pas la nuit.'],
+      ['chauttes', 'L’étang de Chauttes, à Ambert, est ouvert à la pêche : fritures et carpes.'],
+      ['', 'Silure : interdit de le garder vivant ou de le transporter. Si tu ne le manges pas, remets-le à l’eau tout de suite, au même endroit.'],
+    ] },
     tailles: ['Brochet : 60 cm', 'Sandre : 50 cm en 2e catégorie', 'Black-bass : 40 cm en 2e catégorie', 'Ombre commun : 35 cm'],
     quotas: ['4 truites, ombles ou ombres par jour, dont 1 ombre au plus', '3 brochets, sandres ou black-bass par jour, dont 2 brochets au plus'],
     // Les mêmes nombres, pour compter à ta place. À changer en même temps que la ligne du dessus.

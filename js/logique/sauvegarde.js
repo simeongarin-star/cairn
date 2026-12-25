@@ -5,7 +5,7 @@ import { jourValide, dateHeureValide } from './dates.js';
 
 export const APPLICATION = 'cairn';
 const NOMS_ACCEPTES = [APPLICATION, 'rang-s']; // les sauvegardes faites avant le nom Cairn restent lisibles
-export const FORMAT = 6; // 2 : trajets, spots de pêche et planning. 3 : exercices en secondes. 4 : terrains de basket. 5 : détente avec élan. 6 : matchs complets, buts, favorites, taille et poids dans le temps. À augmenter si la structure des données change
+export const FORMAT = 7; // 2 : trajets, spots de pêche et planning. 3 : exercices en secondes. 4 : terrains de basket. 5 : détente avec élan. 6 : matchs complets, buts, favorites, taille et poids dans le temps. 7 : zones douloureuses, tests des 6 semaines. À augmenter si la structure des données change
 const TAILLE_PHOTO_MAX = 2_000_000;
 
 export const creerSauvegarde = ({ profil, mesures, activites, trajets = [], spots = [], seances = [], terrains = [] }, maintenant = new Date()) => ({
@@ -58,7 +58,7 @@ const profilValide = (p) => objet(p) && facultatif(p.pseudo, texte) && facultati
   facultatif(p.favorites, (l) => liste(l, favoriteValide)) && facultatif(p.corps, (l) => liste(l, corpsValide)) && facultatif(p.buts, (l) => liste(l, butValide)) &&
   facultatif(p.modeles, (l) => liste(l, identifiant)) && facultatif(p.athletes, (l) => liste(l, athletePerso)) &&
   facultatif(p.exercices, (l) => liste(l, exoPerso)) && facultatif(p.emploi, (l) => liste(l, creneauValide)) && facultatif(p.vacances, (l) => liste(l, jourValide)) && facultatif(p.coefs, (c) => objet(c) && Object.values(c).every((x) => positif(x) && x <= 10)) && facultatif(p.pauses, (l) => liste(l, jourValide)) &&
-  facultatif(p.sports, (l) => liste(l, (x) => SPORTS.some((s) => s.id === x))) && facultatif(p.forme, (l) => liste(l, (f) => objet(f) && jourValide(f.jour) && ['douleur', 'fatigue', 'sommeil'].every((c) => [0, 1, 2].includes(f[c]))));
+  facultatif(p.sports, (l) => liste(l, (x) => SPORTS.some((s) => s.id === x))) && facultatif(p.forme, (l) => liste(l, (f) => objet(f) && jourValide(f.jour) && ['douleur', 'fatigue', 'sommeil'].every((c) => [0, 1, 2].includes(f[c])) && facultatif(f.zones, (z) => liste(z, identifiant) && z.length <= 12))) && facultatif(p.points, (l) => liste(l, jourValide) && l.length <= 200);
 const mesureValide = (m) => objet(m) && identifiant(m.id) && TOUTES_STATS.some((s) => s.id === m.stat) &&
   jourValide(m.date) && Number.isFinite(m.valeur) && facultatif(m.details, objet);
 const activiteValide = (a) => objet(a) && identifiant(a.id) && SPORTS.some((s) => s.id === a.sport) &&
@@ -86,6 +86,20 @@ export function lireSauvegarde(contenu) {
   const complets = trajets.map((t) => ({ ...t, denivele: t.denivele ?? null, indications: t.indications ?? [] })); // les écrans comptent dessus
   return { donnees: { profil, mesures, activites, trajets: complets, spots, seances, terrains }, exporteLe: texte(s.exporteLe) ? s.exporteLe : null };
 }
+
+// La sauvegarde automatique part sans les photos : elles sont trop lourdes, et ce sont les plus personnelles.
+const sans = (o, cle) => { const { [cle]: _, ...reste } = o; return reste; };
+export const sansPhotos = (d) => ({ ...d, profil: d.profil && sans(d.profil, 'photo'), activites: d.activites.map((a) => ({ ...sans(a, 'photos'), ...(a.peche?.prises && { peche: { ...a.peche, prises: a.peche.prises.map((p) => sans(p, 'photo')) } }) })) });
+// Au retour, chaque séance retrouve les photos qui sont encore sur ce téléphone.
+export function rendrePhotos(recu, local) {
+  const ici = new Map(local.activites.map((a) => [a.id, a])), profil = recu.profil && { ...(local.profil?.photo && { photo: local.profil.photo }), ...recu.profil };
+  return { ...recu, profil, activites: recu.activites.map((a) => {
+    const l = ici.get(a.id), prises = a.peche?.prises?.map((p, i) => { const q = l?.peche?.prises?.[i]; return q?.photo && !p.photo && q.espece === p.espece ? { ...p, photo: q.photo } : p; });
+    return { ...(l?.photos && { photos: l.photos }), ...a, ...(prises && { peche: { ...a.peche, prises } }) };
+  }) };
+}
+// De quoi savoir si quelque chose a changé depuis le dernier envoi, sans tout relire.
+export const empreinteDonnees = (d) => JSON.stringify([d.profil?.modifieLe ?? 0, ...['mesures', 'activites', 'trajets', 'spots', 'seances', 'terrains'].map((m) => [d[m].length, d[m].reduce((x, e) => Math.max(x, e.modifieLe ?? 0), 0)])]);
 
 // Fusion : on garde tout ; si un élément existe des deux côtés, la version modifiée en dernier gagne.
 export function fusionner(actuel, importe) {

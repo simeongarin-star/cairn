@@ -66,6 +66,7 @@
   --sur-accent: #ffffff;
   --graphique: #257de0;
   --danger: #b3261e;
+  --urgence: #b3261e; --sur-urgence: #ffffff; /* le bouton du 112, pareil jour et nuit */
   /* Rangs, comme dans un jeu : pierre, vert, bleu, violet, orange, or */
   --rang-e: #5b6978; --sur-rang-e: #ffffff;
   --rang-d: #0b7d58; --sur-rang-d: #ffffff;

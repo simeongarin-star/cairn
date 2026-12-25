@@ -18,6 +18,7 @@ import { nouvelleSeance, formulaireFin } from './fin-seance.js';
 import { consignes, seancePrevue } from './consignes.js';
 import { carteGuide } from './guide.js';
 import { GESTES } from '../config/coach.js';
+import { toucheMal, zonesDe, nomsZones } from '../logique/coach.js';
 import { carteFavorites, boutonRefaire } from './favorites.js';
 
 const perso = () => etat.profil?.exercices ?? [];
@@ -137,7 +138,8 @@ function carteActive(e, i) {
   const b = etat.brouillons.muscu, exo = exercice(e.exo);
   const bilan = bilanExercice(exo, historiqueExercice(etat.activites, e.exo, b.original?.id));
   const jour = b.debut?.slice(0, 10) ?? jourLocal(), forme = etat.profil?.forme?.find((f) => f.jour === jour), seance = seancePrevue(b.prevue);
-  const doux = Boolean(seance?.allegee || forme && (forme.douleur > 0 || forme.fatigue === 2 || forme.sommeil === 2));
+  const mal = !b.original && toucheMal(forme, exo.id);
+  const doux = Boolean(seance?.allegee || forme && (toucheMal(forme, exo.id) || forme.fatigue === 2 || forme.sommeil === 2));
   const propose = b.original ? null : prochaineSerie(exo, bilan.derniere, { consigne: consigneExercice(seance?.etapes, exo.nom), doux, jour });
   const modele = e.series.at(-1) ?? propose?.serie ?? bilan.derniere?.series[0]; // la série déjà faite aujourd'hui passe avant la proposition
   const ecrire = (series) => {
@@ -162,7 +164,7 @@ function carteActive(e, i) {
         champ('Répétitions', saisieNombre(modele?.reps, { inputmode: 'numeric' }), { id: 'reps' })),
       h('button', { class: 'bouton', id: 'valider-serie' }, 'Valider la série')));
 
-  return h('section', { class: 'carte' }, h('h2', {}, exo.nom),
+  return h('section', { class: 'carte' }, h('h2', {}, exo.nom), mal === 'oui' && h('p', { class: 'encadre' }, `Tu as noté une gêne ${nomsZones(zonesDe(forme))} : cet exercice tire dessus. Passe-le aujourd’hui.`),
     h('div', {},
       prevu(b, exo) && h('p', { class: 'fort' }, prevu(b, exo)),
       propose && h('div', { class: 'encadre serre' }, h('p', { class: 'fort' }, `Aujourd’hui : ${texteSerie(exo, propose.serie)}`), h('p', { class: 'discret' }, `${propose.raison}${exo.type === 'charge' ? ' Garde 2 répétitions de réserve.' : ''}`)),

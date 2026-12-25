@@ -40,6 +40,8 @@ function fiche(r, { aller, rafraichir, chercher }) {
     locales?.etang && h('p', {}, locales.etang),
     etang && h('p', {}, 'Dans un étang, c’est le règlement du lieu qui décide : lis le panneau à l’entrée. S’il est privé, il faut l’accord du propriétaire.'),
     locales?.perimees && h('p', { class: 'encadre fort', role: 'status' }, `Attention : ces règles du département sont celles de ${locales.annee}. Elles ont pu changer. Vérifie sur le règlement officiel avant de pêcher.`),
+    locales?.annonce && h('details', { class: 'consignes', open: true }, h('summary', {}, `Nouveau en ${locales.annonce.annee}`), h('ul', { class: 'puces' }, locales.annonce.points.map((x) => h('li', {}, x))),
+      h('p', { class: 'discret' }, 'Source : ', h('a', { class: 'lien-texte', href: locales.annonce.site, target: '_blank', rel: 'noopener' }, `le guide ${locales.annonce.annee} de la fédération`), '. Les dates et les tailles y sont au dos de la carte papier.')),
     r.eau !== 'mer' && [
       !connue && [r.muet && h('button', { type: 'button', class: 'bouton secondaire', onclick: () => chercher(vue.point, vue.site) }, 'Redemander la catégorie'), h('p', {}, etang ? 'Voici les règles nationales, pour te repérer :' : r.muet ? 'Le service de l’État n’a pas répondu. Redemande, ou choisis la catégorie si tu la connais :' : 'L’État ne publie pas la catégorie de cette eau. Elle est sur le site de ton département. Choisis-la pour voir le matériel permis :'),
         segments('Catégorie', [['1', '1re (truites)'], ['2', '2e']], categorie, (x) => { vue.essai = x; rafraichir(); })],
