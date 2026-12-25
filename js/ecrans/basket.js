@@ -5,18 +5,26 @@ import { essayer, message } from '../interface/message.js';
 import { terrain, legendeTirs } from '../interface/terrain.js';
 import { dateCourte, resumeActivite, pluriel } from '../interface/textes.js';
 import { etat, modifierBrouillon } from '../donnees/magasin.js';
-import { progresTirs, parZone, compter, tirsDuJeu, moyennesMatchs, zoneTir, ZONES } from '../logique/basket.js';
+import { progresTirs, parZone, compter, tirsDuJeu, moyennesMatchs, zoneTir } from '../logique/basket.js';
+import { avantApres, compterRates, ratesParPlace } from '../logique/shoot.js';
+import { carteRates } from '../interface/cible.js';
 import { filtrer, trierRecentes } from '../logique/journal.js';
 import { jourLocal, ajouterJours } from '../logique/dates.js';
 import { nombre, duree } from '../logique/nombres.js';
 import { bandeau, raccourcis } from '../interface/bandeau.js';
-import { nouvelleSeance, formulaireFin } from './fin-seance.js';
-import { consignes, seancePrevue } from './consignes.js';
-import { carteGuide } from './guide.js';
+import { nouvelleSeance } from './fin-seance.js';
 import { courbe } from '../interface/courbe.js';
-import { champsBasket, detailsBasket, carteHabitudes } from './terrains.js';
+import { carteHabitudes } from './terrains.js';
 
-const vue = { jours: '30', serie: 10, ouverte: false, zone: 'jeu' };
+const vue = { jours: '30', zone: 'jeu', montrer: 'tirs' };
+// Une zone : sa petite courbe, sa réussite récente et ce qui a changé. La toucher l'affiche en grand.
+function ligneZone(z, nom, seances, rafraichir) {
+  const de = (l) => l.filter((t) => (z === 'jeu' ? !t.lf : zoneTir(t) === z)), points = progresTirs(seances, z), c = compter(de(seances.flatMap((a) => a.tirs))), m = avantApres(seances, jourLocal(), de), ecart = m && Math.round(m.apres.pct - m.avant.pct);
+  const vals = points.map((p) => p.valeur), min = Math.min(...vals), max = Math.max(...vals), xy = vals.map((v, i) => `${(4 + (i * 62) / Math.max(1, vals.length - 1)).toFixed(1)},${(24 - (20 * (v - min)) / Math.max(1, max - min)).toFixed(1)}`);
+  return h('button', { type: 'button', id: `progres-${z}`, class: 'zone-progres', 'aria-pressed': String(vue.zone === z), onclick: () => { vue.zone = z; rafraichir(); } },
+    h('span', { class: 'fort' }, nom), h('svg', { viewBox: '0 0 70 28', 'aria-hidden': 'true' }, xy.length > 1 && h('polyline', { points: xy.join(' ') }), xy.length > 0 && h('circle', { cx: xy.at(-1).split(',')[0], cy: xy.at(-1).split(',')[1], r: 3 })),
+    h('span', { class: 'zone-pct' }, h('span', { class: 'fort bloc' }, `${nombre((m?.apres ?? c).pct)} %`), h('span', { class: 'discret' }, m ? (ecart ? `${ecart > 0 ? '+' : '−'}${Math.abs(ecart)} en 4 sem.` : 'stable') : pluriel(c.tentes, 'tir'))));
+}
 // La réussite au fil des séances, dans tout le jeu ou dans une seule zone.
 function carteProgres(basket, rafraichir) {
   const seances = trierRecentes(basket.filter((a) => a.tirs?.length)).reverse(), tous = seances.flatMap((a) => a.tirs);
@@ -25,10 +33,11 @@ function carteProgres(basket, rafraichir) {
   if (!zones.some(([z]) => z === vue.zone)) vue.zone = 'jeu';
   const points = progresTirs(seances, vue.zone), ecart = points.length > 1 ? Math.round(points.at(-1).valeur - points[0].valeur) : 0;
   return h('section', { class: 'carte' }, h('h2', {}, 'Mes progrès, zone par zone'),
-    choix(zones, vue.zone, { id: 'progres-zone', 'aria-label': 'Zone du terrain', onchange: (e) => { vue.zone = e.target.value; rafraichir(); } }),
+    h('h3', {}, zones.find(([z]) => z === vue.zone)[1]),
     points.length > 1 ? [courbe(points, '%', 0), h('p', { class: 'discret' }, ecart > 0 ? `${pluriel(ecart, 'point')} de plus qu’au début.` : ecart < 0 ? `${pluriel(-ecart, 'point')} de moins qu’au début. Ça monte et ça descend : regarde sur plusieurs semaines.` : 'Stable depuis le début.')]
       : h('p', { class: 'discret' }, 'Pas encore assez de tirs dans cette zone pour une courbe.'),
-    h('p', { class: 'discret' }, 'Chaque point réunit au moins 10 tirs : avec moins, ce serait surtout de la chance.'));
+    h('div', { class: 'zones-progres', role: 'group', 'aria-label': 'Choisir la zone' }, zones.map(([z, nom]) => ligneZone(z, nom, seances, rafraichir))),
+    h('p', { class: 'discret' }, 'Touche une zone pour voir sa courbe. Chaque point réunit au moins 10 tirs : avec moins, ce serait surtout de la chance. « En 4 sem. » compare tes 4 dernières semaines à tout ce qu’il y a avant.'));
 }
 const pct = (c) => (c.tentes ? `${nombre(c.pct)} %` : '–');
 
@@ -43,7 +52,7 @@ export function ecranBasket({ rafraichir, aller }) {
   const tirs = trierRecentes(filtrer(basket, { debut }).filter((a) => a.tirs)).reverse().flatMap((a) => a.tirs);
   const matchs = trierRecentes(basket.filter((a) => a.match));
   const m = moyennesMatchs(matchs);
-  const jeu = compter(tirsDuJeu(tirs));
+  const jeu = compter(tirsDuJeu(tirs)), ratesNotes = compterRates(tirs).total;
   const chiffre = (nom, valeur) => h('div', {}, h('dt', { class: 'discret' }, nom), h('dd', {}, valeur));
 
   return { titre: 'Basket', retour: '#/sports', bandeau: true, contenu: [
@@ -54,7 +63,7 @@ export function ecranBasket({ rafraichir, aller }) {
     h('div', { class: 'deux-boutons' },
       h('a', { class: 'bouton secondaire', href: '#/activite/match' }, 'Ajouter un match'),
       h('a', { class: 'bouton secondaire', href: '#/stat/detente' }, 'Test de détente'))),
-    h('section', { class: 'carte serree' }, raccourcis([['chrono', 'basket', 'Coordination au ballon', 'Mains, regard et pieds, 5 minutes guidées', '#/coordination/basket'], ['chrono', 'rando', 'Coordination pour sauter', 'Rythme, équilibre, élan et réception', '#/coordination/detente'], ['chrono', 'peche', 'Souplesse et retour au calme', 'Chevilles, hanches et dos, après la séance', '#/souplesse']])),
+    h('section', { class: 'carte serree' }, raccourcis([['basket', 'basket', 'Séances de shoot guidées', 'Douze séances, l’endroit suivant s’affiche tout seul', '#/shoot/seances'], ['coche', 'rando', 'Les bases du shoot', 'Sept étapes en dessins', '#/shoot/bases'], ['chrono', 'basket', 'Coordination au ballon', 'Mains, regard et pieds, 5 minutes guidées', '#/coordination/basket'], ['chrono', 'rando', 'Coordination pour sauter', 'Rythme, équilibre, élan et réception', '#/coordination/detente'], ['chrono', 'peche', 'Souplesse et retour au calme', 'Chevilles, hanches et dos, après la séance', '#/souplesse']])),
     h('section', { class: 'carte' }, h('h2', {}, 'Mes terrains'),
       etat.terrains.length ? h('ul', { class: 'liste' }, etat.terrains.map((t) => { const n = basket.filter((a) => a.terrain === t.id).length;
         return h('li', {}, h('a', { class: 'ligne', href: `#/terrain/${encodeURIComponent(t.id)}` }, h('span', { class: 'pousse' }, h('span', { class: 'fort bloc' }, t.nom), h('span', { class: 'discret' }, n ? pluriel(n, 'séance') : 'Pas encore joué')), icone('droite'))); }))
@@ -66,8 +75,10 @@ export function ecranBasket({ rafraichir, aller }) {
         { id: 'tirs-jours', 'aria-label': 'Période', onchange: (e) => { vue.jours = e.target.value; rafraichir(); } }),
       tirs.length ? [
         h('p', {}, h('span', { class: 'fort' }, `${pct(jeu)} dans le jeu`), h('span', { class: 'discret' }, ` · ${jeu.marques} sur ${jeu.tentes}`)),
-        terrain(tirs), legendeTirs(), tableauZones(tirs)]
+        ratesNotes > 0 && segments('Montrer', [['tirs', 'Réussite'], ['rates', 'Où je rate']], vue.montrer, (x) => { vue.montrer = x; rafraichir(); }),
+        ratesNotes > 0 && vue.montrer === 'rates' ? [terrain(tirs, { rates: ratesParPlace(tirs) }), h('p', { class: 'discret' }, 'La flèche montre vers où partent tes ratés à cet endroit, dans plus d’un cas sur deux. Un point : ça part partout.')] : [terrain(tirs), legendeTirs(), tableauZones(tirs)]]
         : h('p', { class: 'discret' }, 'Aucun tir sur cette période. Lance une séance et touche le terrain là où tu tires.')),
+    vue.montrer === 'rates' && carteRates(tirs),
     carteProgres(basket, rafraichir),
     h('section', { class: 'carte' }, h('h2', {}, 'Mes matchs'),
       !m && h('p', { class: 'discret' }, 'Aucun match pour l’instant.'),
@@ -78,47 +89,5 @@ export function ecranBasket({ rafraichir, aller }) {
       m?.resultats.some(Boolean) && h('p', { class: 'fort' }, [pluriel(m.resultats[0], 'victoire'), pluriel(m.resultats[1], 'défaite'), m.resultats[2] > 0 && `${m.resultats[2]} à égalité`].filter(Boolean).join(' · ')),
       m && h('ul', { class: 'liste' }, matchs.slice(0, 5).map((a) => h('li', {}, h('a', { class: 'ligne', href: `#/activite/${encodeURIComponent(a.id)}` },
         h('span', { class: 'pousse' }, h('span', { class: 'fort' }, dateCourte(a.debut)), h('span', { class: 'discret bloc' }, resumeActivite(a))), icone('droite')))))),
-  ] };
-}
-
-export function ecranShoot({ aller, rafraichir }) {
-  const b = etat.brouillons.shoot;
-  if (!b) return null;
-  const noter = (ok) => essayer(() => {
-    const actuel = etat.brouillons.shoot; // relu à chaque appui, pour ne perdre aucun tir
-    return modifierBrouillon('shoot', { tirs: [...actuel.tirs, { ...actuel.position, ok }], dernier: Date.now() });
-  });
-  const placer = (position) => essayer(() => modifierBrouillon('shoot', { position }));
-  const noterSerie = (marques, tentes) => essayer(async () => {
-    const actuel = etat.brouillons.shoot, lot = Array.from({ length: tentes }, (_, i) => ({ ...actuel.position, ok: i < marques }));
-    await modifierBrouillon('shoot', { tirs: [...actuel.tirs, ...lot], lots: [...(actuel.lots ?? []), [actuel.tirs.length, tentes]], dernier: Date.now() });
-    message(`${marques} sur ${tentes} noté.`);
-  });
-  // Une série notée d'un coup s'annule d'un coup.
-  const lots = b.lots ?? [], lot = lots.at(-1), enLot = lot && lot[0] + lot[1] === b.tirs.length ? lot[1] : 1;
-  const annuler = () => modifierBrouillon('shoot', { tirs: b.tirs.slice(0, -enLot), lots: enLot > 1 ? lots.slice(0, -1) : lots });
-  const nomZone = b.position && ZONES.find((z) => z.id === zoneTir(b.position)).nom;
-  const total = compter(b.tirs);
-
-  return { titre: b.original ? 'Modifier la séance' : 'Séance de shoot', retour: '#/basket', contenu: [
-    b.prevue && carteGuide('shoot', seancePrevue(b.prevue)?.etapes),
-    consignes(b.prevue, { ouvert: !b.tirs.length }),
-    h('section', { class: 'carte' },
-      h('p', {}, b.position ? [h('span', { class: 'fort' }, nomZone), h('span', { class: 'discret' }, ' · la position reste pour tes prochains tirs')] : 'Touche le terrain là où tu tires.'),
-      terrain(b.tirs, { position: b.position, rayon: 0.6, surTir: (x, y) => placer({ x, y }) }),
-      h('div', { class: 'deux-boutons' },
-        h('button', { type: 'button', id: 'tir-rate', class: 'bouton secondaire haut', disabled: !b.position, onclick: () => noter(false) }, 'Raté'),
-        h('button', { type: 'button', id: 'tir-ok', class: 'bouton haut', disabled: !b.position, onclick: () => noter(true) }, 'Marqué')),
-      h('div', { class: 'deux-boutons' },
-        h('button', { type: 'button', id: 'tir-lf', class: 'bouton secondaire', 'aria-pressed': String(Boolean(b.position?.lf)), onclick: () => placer({ lf: true }) }, 'Lancer franc'),
-        h('button', { type: 'button', id: 'tir-annuler', class: 'bouton secondaire', disabled: !b.tirs.length, onclick: () => essayer(annuler) }, enLot > 1 ? `Annuler les ${enLot}` : 'Annuler le dernier')),
-      b.position && h('details', { class: 'encadre consignes', open: vue.ouverte, ontoggle: (e) => { vue.ouverte = e.target.open; } }, h('summary', {}, 'Noter une série d’un coup'),
-        segments('Tirs tentés', [5, 10, 15, 20].map((n) => [n, String(n)]), vue.serie, (n) => { vue.serie = n; vue.ouverte = true; rafraichir(); }),
-        h('p', { class: 'discret', id: 'serie-aide' }, `Sur ${vue.serie} tirs, combien de marqués ?`),
-        h('div', { class: 'grille-notes', role: 'group', 'aria-labelledby': 'serie-aide' }, Array.from({ length: vue.serie + 1 }, (_, n) => h('button', { type: 'button', id: `serie-${n}`, 'aria-label': `${n} sur ${vue.serie}`, onclick: () => noterSerie(n, vue.serie) }, String(n)))))),
-    h('section', { class: 'carte' },
-      h('p', {}, h('span', { class: 'fort' }, `${total.marques} sur ${total.tentes}`), h('span', { class: 'discret' }, total.tentes ? ` · ${pct(total)}` : '')),
-      legendeTirs(), tableauZones(b.tirs)),
-    formulaireFin(b, { retour: '#/basket', aller, plus: champsBasket(b, (x) => modifierBrouillon('shoot', x, { silencieux: true })), details: () => (etat.brouillons.shoot.tirs.length ? { sport: 'basket', tirs: etat.brouillons.shoot.tirs, ...detailsBasket(etat.brouillons.shoot.terrain, etat.brouillons.shoot.avec) } : { erreur: 'Note au moins un tir avant d’enregistrer.' }) }),
   ] };
 }

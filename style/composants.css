@@ -150,7 +150,7 @@ td:last-child { text-align: right; }
 .deux-boutons { display: grid; grid-template-columns: 1fr 1fr; gap: var(--e2); }
 .haut { min-height: calc(var(--touche) + var(--e3)); }
 .bouton:disabled { opacity: 0.45; cursor: default; }
-.barres.zones li { grid-template-columns: 7em 1fr 6.5em; }
+.barres.zones li { grid-template-columns: minmax(0, 7em) minmax(20px, 1fr) minmax(min-content, 6.5em); }
 .barres.zones .valeur { text-align: right; }
 .piste-pleine { background: var(--surface-2); border-radius: 0 4px 4px 0; }
 

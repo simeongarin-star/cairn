@@ -13,6 +13,7 @@ import { dateHeureLocale, jourLocal } from '../logique/dates.js';
 import { lireNombre, duree } from '../logique/nombres.js';
 import { SPORTS, sportParId } from '../config/sports.js';
 import { tableauZones } from './basket.js';
+import { carteRates } from '../interface/cible.js';
 import { rouvrir } from './fin-seance.js';
 import { noterBilan, carteBilan } from './bilan-seance.js';
 import { resumeSeance } from './sports.js';
@@ -89,6 +90,7 @@ export function ecranActivite({ id, aller, rafraichir }) {
     a.peche && cartePeche(a, aller),
     a.tirs && h('section', { class: 'carte' }, terrain(a.tirs), legendeTirs(), tableauZones(a.tirs),
       h('button', { type: 'button', class: 'bouton secondaire', onclick: () => essayer(() => rouvrir('shoot', a, { tirs: a.tirs, position: null, terrain: a.terrain, avec: a.avec?.join(', ') }, aller, '#/shoot')) }, 'Modifier les tirs')),
+    a.tirs && carteRates(a.tirs, 'Où je rate'),
     a.muscu && h('section', { class: 'carte' },
       h('ul', { class: 'liste' }, a.muscu.exercices.map((e) => { const exo = exerciceParId(e.exo, etat.profil?.exercices);
         return h('li', { class: 'ligne' }, h('span', { class: 'pousse' }, h('span', { class: 'fort' }, exo.nom), h('span', { class: 'discret bloc' }, texteSeries(exo, e.series)))); })),
