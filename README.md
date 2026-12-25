@@ -2,6 +2,8 @@
 
 Appli de sport personnelle et gratuite, avec des rangs de E à S. Sans publicité. Le compte est facultatif : il sert seulement à partager avec ses amis.
 
+**Pour comprendre, réparer ou publier Cairn : [la documentation](docs/README.md).**
+
 ## Lancer l'appli sur le PC
 
 Il faut seulement [Node.js](https://nodejs.org), rien d'autre à installer.
