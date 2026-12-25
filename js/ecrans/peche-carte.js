@@ -39,6 +39,7 @@ function fiche(r, { aller, rafraichir, chercher }) {
     vue.site && h('p', { class: 'discret' }, `Recensé comme site de pêche par le ministère des Sports${vue.site.libre ? ', accès libre' : ''}. Demande à l’association locale quelle carte il faut.`),
     locales?.etang && h('p', {}, locales.etang),
     etang && h('p', {}, 'Dans un étang, c’est le règlement du lieu qui décide : lis le panneau à l’entrée. S’il est privé, il faut l’accord du propriétaire.'),
+    locales?.perimees && h('p', { class: 'encadre fort', role: 'status' }, `Attention : ces règles du département sont celles de ${locales.annee}. Elles ont pu changer. Vérifie sur le règlement officiel avant de pêcher.`),
     r.eau !== 'mer' && [
       !connue && [r.muet && h('button', { type: 'button', class: 'bouton secondaire', onclick: () => chercher(vue.point, vue.site) }, 'Redemander la catégorie'), h('p', {}, etang ? 'Voici les règles nationales, pour te repérer :' : r.muet ? 'Le service de l’État n’a pas répondu. Redemande, ou choisis la catégorie si tu la connais :' : 'L’État ne publie pas la catégorie de cette eau. Elle est sur le site de ton département. Choisis-la pour voir le matériel permis :'),
         segments('Catégorie', [['1', '1re (truites)'], ['2', '2e']], categorie, (x) => { vue.essai = x; rafraichir(); })],
@@ -49,7 +50,7 @@ function fiche(r, { aller, rafraichir, chercher }) {
       blocPoissons(),
       federation && h('a', { class: 'bouton secondaire', href: locales?.site ?? federation, target: '_blank', rel: 'noopener' }, 'Voir le règlement officiel'),
       r.categorie && h('p', { class: 'discret' }, `Catégorie publiée par l’État (${r.source.nom}, ${r.source.annee}).`)],
-    h('button', { type: 'button', class: 'bouton', onclick: () => { proposerSpot({ lat: vue.point[0], lon: vue.point[1], nom: vue.site?.nom ?? r.nom ?? '', eau: r.eau, ...(connue && { categorie: connue }) }); aller('#/spot/nouveau'); } }, 'Créer un spot ici'),
+    h('button', { type: 'button', class: 'bouton', onclick: () => { proposerSpot({ lat: vue.point[0], lon: vue.point[1], nom: vue.site?.nom ?? r.nom ?? '', eau: r.eau, ...(connue && { categorie: connue }), ...(r.departement && { departement: r.departement }), ...(r.nom && { cours: r.nom }) }); aller('#/spot/nouveau'); } }, 'Créer un spot ici'),
     h('button', { type: 'button', class: 'lien', onclick: () => { Object.assign(vue, { point: null, eau: null, site: null, etat: '' }); rafraichir(); } }, 'Fermer la fiche'));
 }
 

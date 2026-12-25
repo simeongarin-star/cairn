@@ -84,6 +84,8 @@
   --sport-peche: #0a7590;
   --sport-autre: #56636f;
   --plein: #2370cd; /* la couleur des bandeaux ; chaque sport met la sienne */
+  /* L’écran bloqué pendant une sortie : noir complet, pour la batterie et la poche */
+  --poche: #000000; --sur-poche: #ffffff; --poche-bouton: #1c1c1c; --poche-tenu: #4a4a4a; --poche-bord: rgb(255 255 255 / 0.4);
   /* Les mêmes, pour les boutons et les icônes (elles changent en thème sombre) */
   --ton-basket: #c94b08;
   --ton-muscu: #c2264f;

@@ -14,6 +14,9 @@ import { commencerGuidee, listeEtapes } from './consignes.js';
 import { preparerSortie } from './gps.js';
 import { vuesSuivi } from '../interface/vues.js';
 import { raccourcis } from '../interface/bandeau.js';
+import { creerCalendrier, RAPPELS } from '../logique/calendrier.js';
+import { exporterFichier } from '../plateforme/fichiers.js';
+import { rappelCalendrier, choisirRappelCalendrier } from '../plateforme/preferences.js';
 
 const JOURS = ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi', 'Dimanche'];
 const vue = { decalage: 0 };
@@ -53,7 +56,7 @@ export function ecranPlanning({ rafraichir }) {
               estFaite(s, etat.activites) ? h('span', { class: 'fait' }, 'Fait') : icone('droite')))));
       }))),
     h('section', { class: 'carte serree' }, raccourcis([['coeur', 'muscu', 'Coach du jour', 'Trois questions pour savoir si tu forces ou pas', '#/coach'],
-      ['planning', 'velo', 'Mon programme', 'Le créer, le changer ou l’arrêter', '#/planning/programme'], ['journal', 'autre', 'Mon emploi du temps', 'Tes cours et ton club, pour trouver les bons moments', '#/planning/emploi']]))] };
+      ['planning', 'velo', 'Mon programme', 'Le créer, le changer ou l’arrêter', '#/planning/programme'], ['reglages', 'rando', 'Dans mon calendrier', 'Tes séances et un rappel dans le calendrier du téléphone', '#/planning/calendrier'], ['journal', 'autre', 'Mon emploi du temps', 'Tes cours et ton club, pour trouver les bons moments', '#/planning/emploi']]))] };
 }
 
 // Les séances ratées de la semaine : à déplacer si c'est possible sans danger, sinon à laisser.
@@ -115,26 +118,55 @@ export function ecranProgramme({ aller, rafraichir }) {
     }) }, 'Retirer mon programme actuel')] };
 }
 
-export function ecranEmploi() {
-  const formulaire = h('form', { class: 'carte', novalidate: true, onsubmit: async (e) => {
+let enEdition = null; // le créneau qu'on modifie, ou null pour en ajouter
+export function ecranEmploi({ rafraichir }) {
+  const c0 = emploi().find((c) => c.id === enEdition) ?? null, choisis = new Set(c0 ? [c0.jour] : []);
+  const ouvrir = (id) => { enEdition = id; rafraichir(); document.getElementById('forme-creneau')?.scrollIntoView({ block: 'start' }); };
+  const formulaire = h('form', { class: 'carte', id: 'forme-creneau', novalidate: true, onsubmit: async (e) => {
     e.preventDefault();
     const v = Object.fromEntries(new FormData(formulaire)), c = { nom: v['c-nom'], debut: v['c-debut'], fin: v['c-fin'] };
-    if (montrerErreurs(formulaire, erreurCreneau(c))) return;
-    await essayer(() => enregistrerProfil({ emploi: [...emploi(), { ...c, nom: c.nom.trim(), id: nouvelId(), jour: Number(v['c-jour']), type: v['c-type'] }] }));
-    message('Créneau ajouté.');
-  } }, h('h2', {}, 'Ajouter un créneau'),
-    champ('Type', choix([['cours', 'Cours'], ['club', 'Entraînement en club'], ['autre', 'Autre']], 'cours'), { id: 'c-type' }),
-    champ('Nom', h('input', { type: 'text', maxlength: 40, autocomplete: 'off', value: 'Cours' }), { id: 'c-nom' }),
-    champ('Jour', choix(JOURS.map((j, i) => [i, j]), 0), { id: 'c-jour' }),
-    h('div', { class: 'deux' }, champ('Début', h('input', { type: 'time', value: '08:00' }), { id: 'c-debut' }), champ('Fin', h('input', { type: 'time', value: '17:00' }), { id: 'c-fin' })),
-    h('button', { class: 'bouton' }, 'Ajouter'));
+    if (montrerErreurs(formulaire, { ...(!choisis.size && { 'c-jour': 'Choisis au moins un jour.' }), ...erreurCreneau(c) })) return;
+    const jours = [...choisis].sort(), avant = emploi(), nouveaux = jours.map((jour, i) => ({ ...c, nom: c.nom.trim(), id: c0 && i === 0 ? c0.id : nouvelId(), jour, type: v['c-type'] }));
+    enEdition = null;
+    await essayer(async () => {
+      await enregistrerProfil({ emploi: [...avant.filter((x) => x.id !== c0?.id), ...nouveaux] });
+      message(c0 ? 'Créneau modifié.' : jours.length > 1 ? `Ajouté sur ${jours.length} jours.` : 'Créneau ajouté.', 'Annuler', () => enregistrerProfil({ emploi: avant }));
+    });
+  } }, h('h2', {}, c0 ? 'Modifier le créneau' : 'Ajouter un créneau'),
+    champ('Type', choix([['cours', 'Cours'], ['club', 'Entraînement en club'], ['autre', 'Autre']], c0?.type ?? 'cours'), { id: 'c-type' }),
+    champ('Nom', h('input', { type: 'text', maxlength: 40, autocomplete: 'off', value: c0?.nom ?? 'Cours' }), { id: 'c-nom' }),
+    h('div', { class: 'champ' }, h('p', { class: 'fort', id: 'c-jour-titre' }, 'Jours'),
+      h('div', { class: 'jours-choix', id: 'c-jour', tabindex: -1, role: 'group', 'aria-labelledby': 'c-jour-titre', 'aria-describedby': 'c-jour-info' }, JOURS.map((nom, i) => {
+        const bouton = h('button', { type: 'button', id: `c-jour-${i}`, 'aria-label': nom, 'aria-pressed': String(choisis.has(i)), onclick: () => { if (!choisis.delete(i)) choisis.add(i); bouton.setAttribute('aria-pressed', String(choisis.has(i))); } }, nom[0]);
+        return bouton;
+      })), h('p', { class: 'champ-info', id: 'c-jour-info', 'data-aide': 'Plusieurs jours possibles, si les heures sont les mêmes.' }, 'Plusieurs jours possibles, si les heures sont les mêmes.')),
+    h('div', { class: 'deux' }, champ('Début', h('input', { type: 'time', value: c0?.debut ?? '08:00' }), { id: 'c-debut' }), champ('Fin', h('input', { type: 'time', value: c0?.fin ?? '17:00' }), { id: 'c-fin' })),
+    h('button', { class: 'bouton' }, c0 ? 'Enregistrer' : 'Ajouter'),
+    c0 && h('button', { type: 'button', class: 'bouton danger', onclick: () => essayer(async () => { const avant = emploi(); enEdition = null; await enregistrerProfil({ emploi: avant.filter((x) => x.id !== c0.id) }); message('Créneau supprimé.', 'Annuler', () => enregistrerProfil({ emploi: avant })); }) }, 'Supprimer'),
+    c0 && h('button', { type: 'button', class: 'lien', onclick: () => ouvrir(null) }, 'Ne rien changer'));
   return { titre: 'Emploi du temps', retour: '#/planning', contenu: [
     !etat.profil && h('p', { class: 'discret' }, 'Crée d’abord ton profil pour enregistrer ton emploi du temps.'),
     emploi().length > 0 && h('section', { class: 'carte' }, JOURS.map((nom, i) => { const l = emploi().filter((c) => c.jour === i).sort(parHeure); return l.length > 0 && h('div', {}, h('h3', {}, nom),
-      h('ul', { class: 'liste' }, l.map((c) => h('li', { class: 'ligne' }, h('span', { class: 'pousse' }, h('span', { class: 'fort bloc' }, c.nom), h('span', { class: 'discret' }, `${hh(c.debut)} – ${hh(c.fin)}`)),
-        h('button', { type: 'button', class: 'lien', 'aria-label': `Supprimer ${c.nom}, ${nom}`, onclick: () => essayer(async () => { const avant = emploi(); await enregistrerProfil({ emploi: avant.filter((x) => x.id !== c.id) }); message('Créneau supprimé.', 'Annuler', () => enregistrerProfil({ emploi: avant })); }) }, 'Supprimer'))))); })),
+      h('ul', { class: 'liste' }, l.map((c) => h('li', {}, h('button', { type: 'button', class: 'ligne', 'aria-label': `Modifier ${c.nom}, ${nom}`, onclick: () => ouvrir(c.id) },
+        h('span', { class: 'pousse' }, h('span', { class: 'fort bloc' }, c.nom), h('span', { class: 'discret' }, `${hh(c.debut)} – ${hh(c.fin)}`)), icone('droite')))))); })),
     etat.profil && formulaire,
     h('p', { class: 'discret' }, 'L’assistant place tes séances autour de ces créneaux et évite les gros sauts les jours de club.')] };
+}
+
+// Le planning dans le calendrier du téléphone, qui sait rappeler même quand Cairn est fermé.
+export const seancesAVenir = () => etat.seances.filter((s) => s.date >= jourLocal() && !s.laissee && !estFaite(s, etat.activites)).sort((a, b) => a.date.localeCompare(b.date) || parHeure(a, b));
+export function ecranCalendrier({ rafraichir }) {
+  const l = seancesAVenir();
+  return { titre: 'Dans mon calendrier', retour: '#/planning', contenu: l.length ? [
+    h('section', { class: 'carte' }, h('p', {}, `${pluriel(l.length, 'séance')} à venir. Le calendrier de ton téléphone te préviendra, même si Cairn est fermé.`),
+      h('h2', {}, 'Me rappeler'), segments('Rappel', RAPPELS, rappelCalendrier(), (x) => { choisirRappelCalendrier(x); rafraichir(); }),
+      l.some((s) => !s.heure) && h('p', { class: 'discret' }, 'Les séances sans heure sont notées sur toute la journée, avec un rappel à 9 h.'),
+      h('button', { type: 'button', class: 'bouton', id: 'exporter-calendrier', onclick: () => essayer(async () => {
+        if (await exporterFichier('cairn-planning.ics', creerCalendrier(l, { rappel: rappelCalendrier() }), 'text/calendar')) message('Fichier prêt. Ouvre-le avec ton calendrier.');
+      }) }, 'Envoyer vers mon calendrier')),
+    h('section', { class: 'carte' }, h('h2', {}, 'Comment faire'), h('ol', { class: 'etapes' }, ['Choisis Calendrier s’il est proposé. Sinon, enregistre le fichier, puis ouvre-le.', 'Range les séances dans un calendrier à part, nommé Cairn : tu pourras tout enlever d’un coup.',
+      'Si ton programme change, supprime ce calendrier et recommence : il ne se met pas à jour tout seul.'].map((x) => h('li', {}, x))))]
+    : h('section', { class: 'carte vide' }, h('p', {}, 'Aucune séance à venir. Crée ton programme ou ajoute une séance.'), h('a', { class: 'bouton', href: '#/planning/programme' }, 'Créer mon programme')) };
 }
 
 export function ecranSeancePrevue({ id, aller }) {

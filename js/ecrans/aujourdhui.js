@@ -18,7 +18,7 @@ import { ajouterJours, debutSemaine, jourLocal } from '../logique/dates.js';
 import { duree } from '../logique/nombres.js';
 import { objectifSemaine, derniereSauvegarde, premiersPasCaches, cacherPremiersPas } from '../plateforme/preferences.js';
 import { enPause, pauses } from './pauses.js';
-import { enCours, rangeeSports } from './lancer.js';
+import { enCours, toutesEnCours, carteReprise, rangeeSports } from './lancer.js';
 
 export const vuesAccueil = () => amisPossibles() && vues('Accueil', [['#/accueil', 'Moi'], ['#/amis', 'Mes amis', demandesRecues() > 0 && 'Nouvelle demande']]);
 
@@ -72,13 +72,14 @@ export function ecranAujourdhui({ aller, rafraichir }) {
   const aSauvegarder = etat.activites.length + etat.mesures.length >= 5 && Date.now() - (derniereSauvegarde() ?? 0) > 14 * 86400000;
   return { titre: 'Aujourd’hui', bandeau: 'scene', contenu: [
     affiche(c.global ? RANGS.indexOf(c.global.rang) + 1 : 0, aller),
+    toutesEnCours().slice(1).map(carteReprise),
     vuesAccueil(),
+    aSauvegarder && h('a', { class: 'carte avis identite', href: '#/reglages' }, h('span', { class: 'pousse' }, h('span', { class: 'fort bloc' }, 'Sauvegarde tes données'), h('span', { class: 'discret' }, 'Elles n’existent que sur ce téléphone.')), icone('droite')),
     debute && premiersPas(rafraichir),
     semaine(),
     rang(c),
     !debute && premiersPas(rafraichir),
     recentes.length > 0 && [h('div', { class: 'entre titre-liste' }, h('h2', {}, 'Dernières séances'), h('a', { class: 'lien au-bord', href: '#/journal' }, 'Tout voir')), recentes.map(carteSeance)],
-    aSauvegarder && h('a', { class: 'carte avis', href: '#/reglages' }, 'Pense à faire une sauvegarde : tes données n’existent que sur ce téléphone.'),
   ] };
 }
 

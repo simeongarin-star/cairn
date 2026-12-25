@@ -1,4 +1,4 @@
-import { ajouterJours, debutSemaine } from './dates.js';
+import { ajouterJours, debutSemaine, jourLocal } from './dates.js';
 
 const pareil = (t) => t.trim().toLocaleLowerCase('fr');
 // Records par espèce : la plus grande et la plus lourde.
@@ -99,14 +99,41 @@ export function materiel(categorie, jour) {
 // « Rivière la Dore » et « la Dore » sont la même rivière.
 const simple = (t) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/’/g, "'").toLowerCase();
 export const cleCours = (nom) => simple(nom ?? '').replace(/\([^)]*\)/g, ' ').replace(/\b[ld]'/g, ' ').replace(/\b(riviere|fleuve|ruisseau|torrent|le|la|les|de|du|des)\b/g, ' ').replace(/\s+/g, ' ').trim();
+// L'arrêté change chaque 1er janvier : après, on prévient au lieu de faire comme si de rien n'était.
+export const reglesPerimees = (locales, jour) => Number(jour.slice(0, 4)) > locales.annee;
+// Les tailles sont écrites en français dans peche-locale.js (« Sandre : 50 cm en 2e catégorie ») : on relit la phrase, pour n'avoir qu'un endroit à mettre à jour.
+const lireTaille = (t) => ({ nom: simple(t.split(' : ')[0]), cm: [...t.matchAll(/(\d+) cm/g)].map((x) => Number(x[1])), categorie: t.match(/en ([12])(?:re|e) catégorie/)?.[1] ?? null });
+// La taille légale de cette espèce : { min, max, categorie }. max > min : ça dépend de l'endroit exact. categorie : la règle ne vaut que là, et on ne sait pas si on y est.
+export function tailleLegale(locales, espece, { categorie = null, cours = null } = {}) {
+  const e = simple(espece ?? '').trim();
+  if (!e) return null;
+  if (/^truite/.test(e)) {
+    const ici = locales.truiteIci[cleCours(cours)], phrases = ici ? [ici] : categorie && cours ? [locales.truite[categorie]] : [...Object.values(locales.truite), ...Object.values(locales.truiteIci)];
+    const cm = phrases.flatMap((t) => lireTaille(t).cm);
+    return { min: Math.min(...cm), max: Math.max(...cm), categorie: null };
+  }
+  const t = locales.tailles.map(lireTaille).find((x) => x.nom === e || x.nom.startsWith(`${e} `));
+  if (!t || (t.categorie && categorie && t.categorie !== categorie)) return null;
+  return { min: Math.min(...t.cm), max: Math.max(...t.cm), categorie: categorie ? null : t.categorie };
+}
+// Ce qu'on dit au bord de l'eau. null = rien à signaler. sur : false quand il reste un doute.
+export function avisTaille(locales, { espece, taille }, ou = {}, jour = jourLocal()) {
+  if (!locales || !(taille > 0) || ou.eau === 'mer') return null;
+  const l = tailleLegale(locales, espece, ou);
+  if (!l || taille >= l.max) return null;
+  const doute = [reglesPerimees(locales, jour) && `Cette règle date de ${locales.annee} : vérifie qu’elle n’a pas changé.`, ou.eau === 'etang' && 'Dans un étang, c’est le panneau du lieu qui décide.'].filter(Boolean).join(' ');
+  const texte = taille >= l.min ? `Attention : la taille minimale va de ${l.min} à ${l.max} cm selon la rivière. Vérifie avant de le garder.`
+    : `Trop petit : remets-le à l’eau. Il faut au moins ${l.min} cm${l.max > l.min ? `, et jusqu’à ${l.max} selon la rivière` : ''}${l.categorie ? ` en ${l.categorie === '1' ? '1re' : '2e'} catégorie` : ''}.`;
+  return [texte, doute].filter(Boolean).join(' ');
+}
 // Ce que le département ajoute aux règles nationales, pour l'eau touchée. null = rien de recopié pour ce département.
-export function reglesIci(locales, { nom, categorie, eau }, site = null) {
+export function reglesIci(locales, { nom, categorie, eau }, site = null, jour = jourLocal()) {
   if (!locales) return null;
   const cle = cleCours(nom), courante = eau === 'riviere' || eau === 'canal' || eau === 'lac', noms = simple([nom, site?.nom, site?.ville].filter(Boolean).join(' '));
   const ici = courante && cle ? locales.cours.filter(([c]) => c === cle) : [];
   const truite = (courante && locales.truiteIci[cle]) || (categorie && locales.truite[categorie]);
   const lac = eau === 'riviere' ? null : locales.etangs.find(([motif]) => new RegExp(motif).test(noms));
-  return { annee: locales.annee, nom: locales.nom, site: locales.site, quotas: locales.quotas, tailles: [truite, ...locales.tailles].filter(Boolean),
+  return { annee: locales.annee, perimees: reglesPerimees(locales, jour), nom: locales.nom, site: locales.site, quotas: locales.quotas, tailles: [truite, ...locales.tailles].filter(Boolean),
     aSavoir: ici.filter(([, g]) => g === 'bon').map(([, , ou, quoi]) => [ou, quoi]), sansTuer: ici.filter(([, g]) => g === 'sans-tuer').map(([, , ou, quoi]) => [ou, quoi]), reserves: ici.filter(([, g]) => g === 'reserve').map(([, , ou]) => [ou]),
     etang: lac?.[1] ?? null, categorieEtang: lac?.[2] ?? null };
 }

@@ -9,3 +9,5 @@ export function dire(texte) {
   speechSynthesis.speak(u);
 }
 export const seTaire = () => { if (!android('seTaire')) globalThis.speechSynthesis?.cancel(); };
+// Deux coups pour « vite », un seul sinon. L'iPhone ne laisse pas une page web vibrer : la voix suffit.
+export const vibrer = (fort) => { if (navigator.userActivation?.hasBeenActive ?? true) navigator.vibrate?.(fort ? [250, 120, 250] : 250); };
