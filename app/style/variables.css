@@ -29,8 +29,12 @@
   --glisse: 20px;
 
   /* Arrondis et tailles */
-  --arrondi: 12px;
-  --arrondi-carte: 20px;
+  --arrondi: 14px;
+  --arrondi-carte: 24px;
+  --arrondi-barre: 30px;
+  --barre: 66px; /* hauteur de la barre d'onglets */
+  --sous-barre: calc(var(--barre) + max(var(--e2), env(safe-area-inset-bottom) - 10px)); /* place prise en bas par la barre */
+  --galet: 46% 54% 50% 50% / 56% 52% 48% 44%; /* la forme d'une pierre */
   --arrondi-photo: 50%;
   --trait: 1px;
   --touche: 48px; /* hauteur minimale d'un bouton au doigt */
@@ -39,10 +43,14 @@
   /* Relief : des ombres douces, et une tranche sombre sous les boutons */
   --ombre-carte: 0 1px 2px rgb(15 27 42 / 0.06), 0 6px 20px rgb(15 27 42 / 0.07);
   --ombre-haute: 0 -4px 20px rgb(15 27 42 / 0.08);
+  --ombre-barre: 0 1px 2px rgb(15 27 42 / 0.1), 0 10px 32px rgb(15 27 42 / 0.2);
+  --ombre-galet: 0 6px 16px rgb(15 27 42 / 0.28);
   --tranche: inset 0 -3px 0 rgb(0 0 0 / 0.2);
   --lueur: rgb(255 255 255 / 0.16); /* haut des bandeaux colorés */
   --creux: rgb(0 0 0 / 0.16); /* bas des bandeaux colorés */
   --voile: rgb(255 255 255 / 0.2);
+  --choisi: #ffffff; /* le bouton choisi parmi plusieurs */
+  --verre: rgb(255 255 255 / 0.82); /* la barre laisse deviner ce qui passe dessous */
 
   /* Thème clair */
   color-scheme: light;
@@ -133,6 +141,9 @@
   --ton-autre: #b3c0cd;
   --ombre-carte: inset 0 0 0 1px rgb(255 255 255 / 0.06);
   --ombre-haute: 0 -1px 0 rgb(255 255 255 / 0.08);
+  --ombre-barre: inset 0 0 0 1px rgb(255 255 255 / 0.12), 0 10px 32px rgb(0 0 0 / 0.55);
+  --verre: rgb(24 34 46 / 0.78);
+  --choisi: #3c4d63;
   --message-fond: #efefef;
   --message-encre: #191919;
   --message-action: #1757ac;
@@ -151,3 +162,8 @@
   --scene-lettre: #143a6b;
   --scene-etoiles: 0.8;
 }
+
+/* Le ciel suit l'heure, sur l'accueil et le profil. En journée, ce sont les couleurs du thème. */
+[data-moment="aube"] { --scene-ciel: #3a4a8f; --scene-horizon: #f3b08c; --scene-loin: #8f86bd; --scene-loin-2: #7a76b0; --scene-milieu: #595c9c; --scene-colline: #39427c; --scene-pres: #232a57; --scene-ombre: #1a2048; --scene-pierre-ombre: #c9b3c9; --scene-lettre: #232a57; --scene-etoiles: 0.25; }
+[data-moment="soir"] { --scene-ciel: #43286b; --scene-horizon: #f08a5b; --scene-loin: #8a4f86; --scene-loin-2: #74417c; --scene-milieu: #59336f; --scene-colline: #3c2458; --scene-pres: #25163c; --scene-ombre: #180d2b; --scene-pierre-ombre: #d0a3b4; --scene-lettre: #3c2458; --scene-etoiles: 0.35; }
+[data-moment="nuit"] { --scene-ciel: #0c1c38; --scene-horizon: #31568c; --scene-loin: #2a5088; --scene-loin-2: #20406f; --scene-milieu: #17335c; --scene-colline: #102443; --scene-pres: #0a182d; --scene-ombre: #050d1b; --scene-pierre: #dcebfd; --scene-pierre-ombre: #8fb0d8; --scene-lettre: #143a6b; --scene-etoiles: 0.9; }

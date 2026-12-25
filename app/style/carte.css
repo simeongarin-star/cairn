@@ -1,25 +1,38 @@
 /* Écrans avec carte : la carte remplit le haut, les réglages sont dans le panneau du bas. */
 .plein #entete { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); }
-.plein #ecran { display: flex; flex-direction: column; gap: 0; max-width: none; height: 100dvh; padding: 0 0 calc(var(--touche) + var(--e2) + env(safe-area-inset-bottom)); }
-.plein:has(#onglets[hidden]) #ecran { padding-bottom: env(safe-area-inset-bottom); }
+.plein #ecran { display: flex; flex-direction: column; gap: 0; max-width: none; height: 100dvh; padding: 0; }
 .plan { position: relative; z-index: 0; }
-.plein .plan { flex: 1; min-height: 35dvh; }
+.plein .plan { flex: 1; min-height: 12dvh; }
 .plan-moyen { height: 240px; border-radius: var(--arrondi); overflow: hidden; }
 .toile { position: absolute !important; inset: 0; /* Leaflet écrit « relative » */ background: var(--surface-2); font: inherit; }
-.panneau { z-index: 1; display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: var(--e3); width: 100%; max-width: var(--largeur-max); max-height: 58dvh; margin: 0 auto; padding: var(--e3) var(--e4) var(--e4); overflow-y: auto; overscroll-behavior: contain; background: var(--surface); border-top: var(--trait) solid var(--bord); }
+/* Le panneau recouvre un peu la carte : on voit qu'il se tire. */
+.panneau { position: relative; z-index: 1; flex: none; display: grid; grid-template-columns: minmax(0, 1fr); grid-auto-rows: max-content; align-content: start; gap: var(--e3); width: 100%; max-width: var(--largeur-max); max-height: 58dvh; margin: -24px auto 0; padding: var(--e3) var(--e4) calc(var(--e4) + env(safe-area-inset-bottom)); overflow-y: auto; overscroll-behavior: contain; border-radius: 24px 24px 0 0; background: var(--surface); box-shadow: var(--ombre-haute); }
+.panneau[data-taille="bas"] { max-height: calc(108px + env(safe-area-inset-bottom)); overflow: hidden; }
+.panneau[data-taille="haut"] { max-height: 85dvh; min-height: 85dvh; }
+.panneau[data-taille="libre"] { max-height: none; }
+body:has(#onglets:not([hidden])) .panneau { padding-bottom: calc(var(--sous-barre) + var(--e5)); }
+body:has(#onglets:not([hidden])) .panneau[data-taille="bas"] { max-height: calc(var(--sous-barre) + 108px); }
+.poignee { position: sticky; z-index: 2; top: calc(var(--e3) * -1); display: grid; place-items: center; height: 28px; margin: calc(var(--e3) * -1) calc(var(--e4) * -1) calc(var(--e2) * -1); padding: 0; border: 0; background: var(--surface); touch-action: none; cursor: grab; }
+.poignee::before { content: ''; width: 44px; height: 5px; border-radius: 3px; background: var(--bord-champ); opacity: 0.6; }
 .panneau-titre { display: flex; align-items: center; gap: var(--e1); margin-left: calc(var(--e3) * -1); }
 .panneau-titre h2 { min-width: 0; }
 .attente { padding: var(--e2) var(--e3); border-radius: var(--arrondi); background: var(--surface-2); font-weight: var(--gras); }
 .avertissement { padding: var(--e3); border-radius: var(--arrondi); background: var(--surface-2); }
-.recherche { position: absolute; z-index: 501; top: calc(var(--e3) + env(safe-area-inset-top)); left: var(--e3); right: var(--e3); max-width: var(--largeur-max); margin: 0 auto; }
+.carte-haut { position: absolute; z-index: 501; top: calc(var(--e3) + env(safe-area-inset-top)); left: 0; right: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--e2); max-width: var(--largeur-max); margin: 0 auto; pointer-events: none; }
+.carte-haut > * { pointer-events: auto; }
+.carte-haut .puces-ligne { margin: 0; padding: 2px var(--e3) var(--e2); }
+.carte-haut .puce { box-shadow: var(--ombre-carte); }
+.recherche { margin: 0 var(--e3); }
+.recherche input { border: 0; border-radius: 26px; min-height: 52px; padding-inline: 20px; box-shadow: var(--ombre-barre); }
 .resultats { margin-top: var(--e1); max-height: 45dvh; overflow-y: auto; border-radius: var(--arrondi); background: var(--surface); }
 .resultats:not(:empty) { border: var(--trait) solid var(--bord-champ); }
 .resultats li + li { border-top: var(--trait) solid var(--bord); }
 .resultats button { width: 100%; min-height: var(--touche); padding: var(--e2) var(--e3); border: 0; background: none; text-align: left; }
 li.discret { padding: var(--e3); }
 .carte-boutons { position: absolute; z-index: 500; top: calc(var(--e3) * 2 + var(--touche) + env(safe-area-inset-top)); right: var(--e3); display: grid; gap: var(--e2); }
+.carte-boutons.sous-puces { top: calc(var(--e3) * 2 + var(--touche) * 2 + var(--e3) + env(safe-area-inset-top)); }
 .carte-boutons.bas { top: calc(var(--e3) + env(safe-area-inset-top)); }
-.carte-boutons .rond { background: var(--surface); border: var(--trait) solid var(--bord-champ); }
+.carte-boutons .rond { background: var(--surface); box-shadow: var(--ombre-barre); }
 .carte-boutons [aria-pressed="true"] { background: var(--accent); color: var(--sur-accent); }
 .choix-point { display: grid; width: 100%; padding: var(--e2) var(--e3); border: var(--trait) solid var(--bord-champ); border-radius: var(--arrondi); background: none; text-align: left; }
 .choix-point[aria-pressed="true"] { border-color: var(--accent); outline: var(--trait) solid var(--accent); }
@@ -27,6 +40,9 @@ li.discret { padding: var(--e3); }
 input[type="range"] { padding: 0; border: 0; accent-color: var(--accent); background: none; }
 .panneau button.ligne, .liste button.ligne { width: 100%; text-align: left; }
 .chiffres.direct { gap: var(--e2) var(--e3); }
+.chiffres.direct { grid-template-columns: 0.95fr 1fr 1.2fr; }
+.chiffres.direct > :nth-child(-n + 3) dd { font-size: clamp(1.25rem, 6.5vw, 1.625rem); font-weight: 800; white-space: nowrap; }
+.chiffres.direct > :nth-child(n + 4) dd { font-size: var(--texte); }
 .erreur { color: var(--danger); }
 
 /* Indication de navigation */
@@ -34,6 +50,9 @@ input[type="range"] { padding: 0; border: 0; accent-color: var(--accent); backgr
 .guide .fort { font-size: var(--texte-moyen); }
 .guide .bouton { flex: none; background: var(--surface); color: var(--accent); }
 .fleche { flex: none; }
+.choix-guide { display: grid; gap: var(--e2); padding: var(--e3); border-radius: var(--arrondi); background: var(--fond); }
+.choix-guide .fort { display: flex; align-items: center; gap: var(--e2); }
+.choix-guide .icone { color: var(--accent); }
 .fleche .icone { display: block; width: 40px; height: 40px; }
 
 /* Dessins sur la carte */
@@ -58,16 +77,33 @@ input[type="range"] { padding: 0; border: 0; accent-color: var(--accent); backgr
 .courbe .aire { fill: var(--graphique); fill-opacity: 0.12; }
 .toile .leaflet-control-attribution { font-size: var(--texte-mini); background: var(--surface); color: var(--encre); }
 .toile .leaflet-control-attribution a { color: var(--accent); }
-.toile .leaflet-bar a { width: 40px; height: 40px; line-height: 40px; background: var(--surface); color: var(--encre); border-color: var(--bord); }
+.toile .leaflet-bar { margin-right: var(--e3); border: 0; border-radius: 20px; box-shadow: var(--ombre-barre); overflow: hidden; }
+.toile .leaflet-bar a { width: 44px; height: 42px; line-height: 42px; background: var(--surface); color: var(--encre); border-color: var(--bord); }
+/* Rien ne doit cacher les crédits de la carte : ni la barre, ni le panneau. */
+.plein .leaflet-bottom { bottom: 24px; }
+.plein:has(#onglets:not([hidden])) #ecran:not(:has(.panneau)) .leaflet-bottom { bottom: calc(var(--sous-barre) + 28px); }
+.plein:has(#onglets:not([hidden])) #ecran:not(:has(.panneau)) .leaflet-bar { margin-bottom: var(--e3); }
+@media (max-height: 640px) { .plein #ecran:has(.panneau) .leaflet-bar { display: none; } } /* petit écran : on zoome avec deux doigts */
 
-/* Sports, planning */
-.tuiles { display: grid; grid-template-columns: 1fr 1fr; gap: var(--e3); }
-.tuile { display: grid; gap: var(--e1); align-content: start; padding: var(--e4); background: var(--surface); border-radius: var(--arrondi-carte); }
-.tuile .icone { width: 28px; height: 28px; color: var(--accent); }
+/* Les circuits défilent sous le doigt, celui du milieu est en couleur sur la carte */
+.rail { gap: var(--e3); margin-inline: calc(var(--e4) * -1); padding: 2px var(--e4) var(--e2); scroll-snap-type: x mandatory; scroll-padding-inline: var(--e4); }
+.rail > li { flex: 0 0 min(76%, 290px); scroll-snap-align: center; }
+.fiche { display: grid; align-content: start; gap: 2px; width: 100%; height: 100%; padding: var(--e2) var(--e2) var(--e3); border: 0; border-radius: var(--arrondi-carte); background: var(--fond); text-align: left; }
+.fiche .dessin-trace { height: 84px; margin-bottom: var(--e2); background: var(--surface-2); }
+.fiche .dessin-trace polyline { stroke-width: 4; }
+.fiche > .fort { overflow: hidden; padding-inline: var(--e1); text-overflow: ellipsis; white-space: nowrap; font-family: var(--police-titre); }
+.fiche > .discret { padding-inline: var(--e1); }
+.fiche-vide { display: grid; place-items: center; height: 84px; margin-bottom: var(--e2); border-radius: var(--arrondi); background: var(--surface-2); color: var(--sport-rando); }
+.fiche-vide .icone { width: 40px; height: 40px; }
+.fiche-plus { place-content: center; font-weight: var(--gras); text-align: center; }
+.plan-bord { height: 260px; margin: calc((var(--e4) + var(--e1)) * -1) calc((var(--e4) + var(--e1)) * -1) 0; border-radius: var(--arrondi-carte) var(--arrondi-carte) 0 0; }
+
+/* Planning */
 .jour-prevu { display: grid; gap: var(--e1); padding: var(--e3) 0; }
 .jour-prevu + .jour-prevu { border-top: var(--trait) solid var(--bord); }
 .jour-prevu h3 { margin: 0; font-size: var(--texte-petit); color: var(--encre-2); }
 .jour-prevu.aujourdhui h3 { color: var(--accent); }
+.jour-prevu.repos { display: flex; justify-content: space-between; }
 .seance-prevue { display: flex; align-items: center; gap: var(--e3); min-height: var(--touche); }
 .seance-prevue .icone { width: 18px; height: 18px; }
 .fait { color: var(--accent); font-weight: var(--gras); }
@@ -77,7 +113,8 @@ input[type="range"] { padding: 0; border: 0; accent-color: var(--accent); backgr
 .etapes { display: grid; gap: var(--e2); padding-left: 1.4em; list-style: decimal; }
 .photo-prise { width: 56px; height: 56px; flex: none; border-radius: var(--arrondi); object-fit: cover; }
 .lien-texte { color: var(--accent); text-decoration: underline; }
-.colle { position: sticky; bottom: 0; }
+.colle { position: sticky; z-index: 1; bottom: 0; }
+.panneau > .colle { box-shadow: var(--tranche), 0 6px 0 12px var(--surface); }
 .jours-choix.quatre { grid-template-columns: repeat(4, 1fr); }
 .jours-choix.quatre button { font-size: var(--texte-petit); }
 .bascule { display: flex; justify-content: space-between; align-items: center; min-height: var(--touche); padding: 0 var(--e3); border: var(--trait) solid var(--bord-champ); border-radius: var(--arrondi); background: none; }
@@ -97,8 +134,6 @@ input[type="range"] { padding: 0; border: 0; accent-color: var(--accent); backgr
 .photo-entiere { display: block; width: 100%; max-height: 70dvh; object-fit: contain; border-radius: var(--arrondi); background: var(--surface-2); }
 .repere-carte.avec-photo { width: 44px; height: 44px; margin: -22px 0 0 -22px; overflow: hidden; }
 .repere-carte.avec-photo img { display: block; width: 100%; height: 100%; object-fit: cover; }
-.barres.heures li { grid-template-columns: 3em 1fr 9.5em; }
-.barres.heures .valeur { text-align: right; }
 .puces { display: grid; gap: var(--e2); padding-left: 1.2em; list-style: disc; }
 /* Personnes avec qui on joue */
 .puces-noms { display: flex; flex-wrap: wrap; gap: var(--e2); }

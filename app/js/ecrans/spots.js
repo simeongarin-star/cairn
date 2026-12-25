@@ -1,5 +1,6 @@
 // Les spots de pêche : la fiche, le formulaire et la carte de pêche. Un spot ne quitte jamais le téléphone.
 import { h } from '../interface/dom.js';
+import { panneau } from '../interface/panneau.js';
 import { champ, choix, montrerErreurs } from '../interface/champs.js';
 import { icone } from '../interface/icones.js';
 import { occuper } from '../interface/boutons.js';
@@ -128,7 +129,7 @@ export function ecranCartePeche({ aller, rafraichir }) {
   const zone = carte.plan({ auTap: chercher, categories: true }, h('div', { class: 'carte-boutons bas' }, carte.boutonFond(), boutonPosition())), r = vue.eau;
   poserSpots(aller);
   if (vue.point) carte.repere('spots', vue.point, { classe: 'arrivee', titre: 'Endroit touché' });
-  return { titre: 'Carte de pêche', plein: true, contenu: [zone, h('section', { class: 'panneau', 'aria-label': 'Carte de pêche' },
+  return { titre: 'Carte de pêche', plein: true, contenu: [zone, panneau('Carte de pêche',
     h('div', { class: 'panneau-titre' }, h('a', { class: 'rond', href: '#/peche', 'aria-label': 'Retour' }, icone('gauche')), h('h2', {}, 'Carte de pêche')),
     vue.etat ? h('p', { class: 'attente', role: 'status' }, vue.etat) : !r && h('p', {}, 'Touche une rivière, un étang ou un lac pour savoir ce que c’est.'),
     r && h('div', { class: 'encadre' }, h('p', { class: 'fort' }, r.nom ?? 'Sans nom connu'),

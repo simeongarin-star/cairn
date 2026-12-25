@@ -82,3 +82,16 @@ test('une mesure aux détails abîmés ne bloque pas l’écran', async () => {
   for (const methode of [...Object.keys(METHODES), '__proto__', 'constructor', undefined]) for (const details of [{}, { secondes: {}, touche: '<img>', marge: 'x' }, null, undefined]) assert.doesNotThrow(() => resumeMesure({ methode, details }));
   assert.equal(resumeMesure({ methode: 'filme', details: { secondes: 0.5 } }), 'filmé');
 });
+
+// La navigation : un lien vers un écran qui n'existe pas renverrait à l'accueil sans rien dire.
+test('chaque onglet et chaque lien interne mène à un écran', () => {
+  const app = readFileSync(new URL('../app/js/app.js', import.meta.url), 'utf8'), dossier = new URL('../app/js/ecrans/', import.meta.url);
+  const routes = [...app.matchAll(/^ {2}\[(\/\^.*?\$\/),/gm)].map((m) => new RegExp(m[1].slice(1, -1)));
+  assert.ok(routes.length > 30);
+  const onglets = [...app.match(/const ONGLETS = (.*);/)[1].matchAll(/\['(\w+)'/g)].map((m) => m[1]);
+  assert.equal(onglets.length, 5);
+  const liens = new Set(onglets.map((id) => `#/${id}`));
+  for (const f of readdirSync(dossier)) for (const m of readFileSync(new URL(f, dossier), 'utf8').matchAll(/'(#\/[\w/-]+)'/g)) liens.add(m[1]);
+  const perdus = [...liens].filter((l) => !routes.some((r) => r.test(l) || r.test(`${l}/x`) || r.test(`${l}x`)));
+  assert.deepEqual(perdus, []);
+});

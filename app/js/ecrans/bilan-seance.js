@@ -28,6 +28,6 @@ export function carteBilan(a, aller) {
     xp > 0 && h('p', { class: 'resultat-test' }, `+${xp} XP`),
     h('div', { class: 'niveau' }, h('p', {}, h('span', { class: 'fort' }, monte ? `Tu passes niveau ${niveau}` : `Niveau ${niveau}`), h('span', { class: 'discret' }, `${acquis} / ${requis} XP`)), barre(acquis / requis, 'XP vers le niveau suivant')),
     montees.map((t) => h('p', { class: 'fort' }, t)),
-    h('ul', { class: 'puces' }, [...details(a), 'Tu la retrouves dans l’onglet Journal.'].map((t) => h('li', {}, t))),
+    h('ul', { class: 'puces' }, [...details(a), 'Tu la retrouves dans l’onglet Suivi.'].map((t) => h('li', {}, t))),
     h('button', { type: 'button', class: 'bouton', onclick: () => { dernier = null; aller(retour); } }, 'Terminé'));
 }

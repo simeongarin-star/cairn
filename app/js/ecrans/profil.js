@@ -13,7 +13,6 @@ import { jourLocal } from '../logique/dates.js';
 import { nombre } from '../logique/nombres.js';
 import { RANGS, STATS, COEFS, PRIORITES_MAX, LAISSEES_MAX, STATS_MIN_POUR_RANG_GLOBAL } from '../config/seuils.js';
 import { reseau } from '../donnees/amis.js';
-import { derniereSauvegarde, premiersPasCaches, cacherPremiersPas } from '../plateforme/preferences.js';
 
 export function ecranProfil({ rafraichir }) {
   const p = etat.profil;
@@ -21,10 +20,8 @@ export function ecranProfil({ rafraichir }) {
   const lignes = choisies.flatMap((s) => (s.stat.id === 'detente' ? [s, ...c.plus] : [s])); // la détente avec élan, juste sous la sèche
   const physique = [p.poste, p.taille && `${(p.taille / 100).toFixed(2).replace('.', ',')} m`, p.poids && `${nombre(p.poids, 1)} kg`].filter(Boolean).join(' · ');
   const manquantes = STATS_MIN_POUR_RANG_GLOBAL - c.remplies;
-  const aSauvegarder = etat.activites.length + etat.mesures.length >= 5 &&
-    Date.now() - (derniereSauvegarde() ?? 0) > 14 * 86400000;
 
-  return { titre: 'Profil', bandeau: 'profil', action: { href: '#/reglages', nom: 'Réglages', icone: 'reglages' }, contenu: [
+  return { titre: 'Profil', bandeau: 'scene', action: { href: '#/reglages', nom: 'Réglages', icone: 'reglages' }, contenu: [
     h('section', { class: 'bandeau bandeau-profil' }, panorama(c.global ? RANGS.indexOf(c.global.rang) + 1 : 0),
       h('div', { class: 'identite' },
         p.photo ? h('img', { class: 'photo', src: p.photo, alt: '' }) : h('div', { class: 'photo', 'aria-hidden': 'true' }, (p.pseudo || '?')[0].toUpperCase()),
@@ -38,22 +35,17 @@ export function ecranProfil({ rafraichir }) {
         h('p', {}, h('span', { class: 'fort' }, `Niveau ${c.niveau}`), h('span', { class: 'discret' }, `${nombre(c.acquis)} / ${nombre(c.requis)} XP`)),
         barre(c.acquis / c.requis, 'XP vers le niveau suivant')),
       c.global && echelle(c.global)),
-    aSauvegarder && h('a', { class: 'carte avis', href: '#/reglages' }, 'Pense à faire une sauvegarde : tes données n’existent que sur ce téléphone.'),
-    premiersPas(rafraichir),
     h('section', { class: 'carte' },
       h('h2', {}, 'Mes stats'),
       radar(choisies),
       reseau.moi && h('a', { class: 'lien', href: '#/compte' }, reseau.moi.fiche ? 'Partagé avec tes amis' : 'Partager avec mes amis'),
-      h('ul', { class: 'liste' }, lignes.map((s) => h('li', {}, h('a', { class: 'ligne', href: `#/stat/${s.stat.id}` },
-        pastille(s.rang),
-        h('span', { class: 'pousse' },
-          h('span', { class: 'entre' }, h('span', {}, h('span', { class: 'fort' }, s.stat.nom), s.coef !== 1 && h('span', { class: 'discret' }, ` ×${nombre(s.coef, 1)}`)), h('span', { class: 'valeur' }, s.valeur === null ? '' : afficherValeur(s.stat, s.valeur))),
-          h('span', { class: 'discret bloc' }, phraseManque(s, p.poids)),
-          s.manque && h('span', { class: 'jauge fine', 'aria-hidden': 'true' }, h('span', { largeur: `${Math.round((s.score % 1) * 100)}%` }))),
-        icone('droite'))))),
+      h('ul', { class: 'stats' }, lignes.map((s) => h('li', {}, h('a', { class: 'stat', href: `#/stat/${s.stat.id}` }, pastille(s.rang),
+        h('span', { class: 'fort stat-valeur' }, s.valeur === null ? 'À mesurer' : afficherValeur(s.stat, s.valeur)),
+        h('span', { class: 'fort' }, s.stat.nom, s.coef !== 1 && h('span', { class: 'discret' }, ` ×${nombre(s.coef, 1)}`)),
+        h('span', { class: 'discret stat-suite' }, s.valeur === null ? 'Touche pour voir comment faire' : phraseManque(s, p.poids).replace(/\.$/, '')),
+        s.manque && h('span', { class: 'jauge fine', 'aria-hidden': 'true' }, h('span', { largeur: `${Math.round((s.score % 1) * 100)}%` })))))),
       reglerCoefs(p, rafraichir)),
     carteModeles([...c.stats, ...c.plus]),
-    h('a', { class: 'bouton', href: '#/activite/nouvelle' }, 'Ajouter une activité'),
   ] };
 }
 
@@ -75,23 +67,4 @@ function reglerCoefs(p, rafraichir) {
     h('p', { class: 'discret' }, 'La régularité compte toujours pour la moitié.'),
     h('div', { class: 'deux-boutons' }, h('button', { type: 'button', class: 'bouton secondaire', onclick: fermer }, 'Annuler'),
       h('button', { type: 'button', class: 'bouton', onclick: () => essayer(async () => { await enregistrerProfil({ coefs: coefsChoisis }); fermer(); message('C’est noté : ton rang est recalculé.'); }) }, 'OK')));
-}
-
-// Les premiers pas : la carte disparaît quand tout est fait, ou quand on la cache.
-function premiersPas(rafraichir) {
-  if (premiersPasCaches()) return null;
-  // [titre, à quoi ça sert, adresse, texte du bouton, fait]
-  const pas = [
-    ['Note ta première séance', 'Choisis un sport, lance-toi, puis enregistre. Tu gagnes de l’XP et tu montes de niveau.', '#/sports', 'Choisir mon sport', etat.activites.length > 0],
-    ['Mesure ta détente', 'Contre un mur ou avec la caméra, en 2 minutes. C’est ta première stat avec un rang.', '#/stat/detente', 'Mesurer ma détente', etat.mesures.some((m) => m.stat === 'detente')],
-    ['Choisis tes idoles', 'Jordan, Curry, Wembanyama… Tu vois tes chiffres à côté des leurs.', '#/modeles', 'Voir les idoles', etat.profil.modeles?.length > 0],
-    ['Trouve un chemin', 'Des circuits balisés partout en France, avec le guidage par GPS.', '#/carte/circuits', 'Chercher un circuit', etat.trajets.length > 0 || etat.activites.some((a) => a.trace)],
-  ], faits = pas.filter((x) => x[4]).length, prochain = pas.findIndex((x) => !x[4]);
-  if (faits === pas.length) return null;
-  return h('section', { class: 'carte' }, h('div', { class: 'entre' }, h('h2', {}, 'Pour bien commencer'), h('span', { class: 'discret' }, `${faits} sur ${pas.length}`)),
-    h('ol', { class: 'pas' }, pas.map(([titre, detail, href, bouton, fait], i) => h('li', { class: fait ? 'faite' : i === prochain ? 'maintenant' : null },
-      h('span', { class: 'numero' }, fait ? [icone('coche'), h('span', { class: 'invisible' }, 'Fait')] : i + 1),
-      i === prochain ? h('div', { class: 'pas-texte' }, h('p', { class: 'fort' }, titre), h('p', { class: 'discret' }, detail), h('a', { class: 'bouton', href }, bouton, icone('droite')))
-        : h('a', { class: 'pas-texte', href }, h('span', { class: fait ? 'discret' : null }, titre), !fait && icone('droite'))))),
-    h('button', { type: 'button', class: 'lien', onclick: () => { cacherPremiersPas(); rafraichir(); } }, 'Ne plus afficher'));
 }

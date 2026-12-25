@@ -15,22 +15,32 @@ import { lireGpx, ecrireGpx, activiteGpx } from '../logique/gpx.js';
 import { exporterFichier, tropGros } from '../plateforme/fichiers.js';
 import { preparerSortie } from './gps.js';
 import { choisirSport, trajetDepuis, montrerTrajet } from './carte.js';
+import { lancer, enCours, sportsTries, court } from './lancer.js';
+import { enTete, chiffre, jeton, troisChiffres } from '../interface/seance.js';
+import { compter } from '../logique/basket.js';
 
 const ADRESSES = { basket: '#/basket', muscu: '#/muscu', peche: '#/peche' };
 
 const PHRASES = { course: 'Le GPS mesure ta distance et ton allure, et garde tes records.', velo: 'Le GPS mesure ta distance, ta vitesse et ta montée.', rando: 'Choisis un circuit ou un trajet, la voix te guide au GPS.', marche: 'Une balade compte aussi : lance le GPS et pars.' };
-const OFFRE = { basket: 'Shoot, matchs, terrains', muscu: 'Séries, repos, records', course: 'GPS, trajets, records', velo: 'GPS, trajets, records', rando: 'Circuits et GPS', marche: 'GPS et balades', peche: 'Météo, carte, spots', autre: 'Note ce que tu veux' };
-export function ecranSports() {
-  const miens = etat.profil?.sports ?? [], rang = (s) => (miens.includes(s.id) ? miens.indexOf(s.id) : 100);
-  const semaine = bilan(etat.activites, { debut: debutSemaine(jourLocal()), fin: jourLocal() });
-  const chiffre = (nom, v) => h('div', {}, h('dt', { class: 'discret' }, nom), h('dd', {}, v));
-  return { titre: 'Sports', contenu: [
-    etat.activites.length > 0 && h('section', { class: 'carte' }, h('h2', {}, 'Cette semaine'), h('dl', { class: 'chiffres' }, chiffre('Séances', nombre(semaine.nombre)), chiffre('Temps', duree(semaine.duree)), semaine.distance > 0 && chiffre('Distance', `${nombre(semaine.distance, 1)} km`))),
-    h('div', { class: 'tuiles' }, [...SPORTS].sort((x, y) => rang(x) - rang(y)).map((s) => {
-      const siennes = trierRecentes(etat.activites.filter((x) => x.sport === s.id));
-      return h('a', { class: 'tuile', 'data-sport': s.id, href: ADRESSES[s.id] ?? `#/sport/${s.id}` }, icone(s.id), h('span', { class: 'fort' }, s.nom),
-        h('span', { class: 'discret' }, siennes.length ? `${pluriel(siennes.length, 'séance')} · ${jourCourt(siennes[0].debut)}` : OFFRE[s.id]));
-    }))] };
+const OFFRE = { basket: 'Note tes tirs, vois d’où tu marques', muscu: 'Séries, repos et records', course: 'Distance et allure au GPS', velo: 'Vitesse et montée au GPS', rando: 'Des circuits, et la voix qui te guide', marche: 'Une balade compte aussi', peche: 'Tes prises et tes meilleures heures', autre: 'Tout ce qui n’a pas son sport à lui' };
+// Ce qui donne envie d'y retourner : un record à battre, sinon la dernière fois.
+function accroche(s) {
+  const siennes = trierRecentes(etat.activites.filter((x) => x.sport === s.id));
+  if (!siennes.length) return OFFRE[s.id];
+  const longue = Math.max(0, ...siennes.map((a) => a.distance || 0)), prise = Math.max(0, ...siennes.flatMap((a) => (a.peche?.prises ?? []).map((p) => p.taille || 0)));
+  const tirs = compter(siennes.slice(0, 5).flatMap((a) => a.tirs ?? []));
+  return longue ? `À battre : ${nombre(longue, 1)} km` : prise ? `À battre : ${nombre(prise, 1)} cm` : tirs.tentes ? `${nombre(tirs.pct)} % de réussite, fais mieux` : `${pluriel(siennes.length, 'séance')}, la dernière le ${jourCourt(siennes[0].debut)}`;
+}
+const adresse = (s) => ADRESSES[s.id] ?? `#/sport/${s.id}`;
+export function ecranSports({ aller }) {
+  const tries = sportsTries(), miens = etat.profil?.sports?.length || Math.min(3, new Set(etat.activites.map((a) => a.sport)).size) || 3, grands = tries.slice(0, Math.max(2, Math.min(4, miens))), reprise = enCours();
+  return { titre: 'Démarrer', contenu: [
+    reprise && h('a', { class: 'carte avis identite', href: reprise.href }, jeton(reprise.sport), h('span', { class: 'pousse' }, h('span', { class: 'fort bloc' }, reprise.nom), h('span', { class: 'discret' }, 'Pas encore enregistrée')), h('span', { class: 'fort' }, 'Reprendre')),
+    grands.map((s) => h('section', { class: 'lanceur', 'data-sport': s.id }, h('div', { class: 'depart-icone' }, icone(s.id)),
+      h('a', { class: 'depart-texte', href: adresse(s) }, h('h2', {}, s.nom), h('span', {}, accroche(s)), h('span', { class: 'depart-voir' }, 'Tout voir', icone('droite'))),
+      h('button', { type: 'button', class: 'depart-jouer', id: `lancer-${s.id}`, 'aria-label': `Lancer : ${s.nom}`, onclick: () => lancer(s.id, aller) }, icone('jouer')))),
+    h('div', { class: 'petits-sports' }, tries.slice(grands.length).map((s) => h('a', { class: 'petit-sport', 'data-sport': s.id, href: adresse(s) }, jeton(s.id), h('span', { class: 'fort' }, court(s))))),
+    h('a', { class: 'bouton secondaire', href: '#/activite/nouvelle' }, icone('plus'), 'Noter une séance déjà faite')] };
 }
 
 const kmh = (a) => (a.distance && a.duree ? a.distance / ((a.secondes ?? a.duree * 60) / 3600) : 0);
@@ -45,7 +55,6 @@ export function ecranSport({ id, aller }) {
   if (!s.distance) return { titre: s.nom, retour: '#/sports', sport: id, bandeau: true, contenu: [bandeau(id, 'Escalade, natation, danse… Note tout ce qui n’a pas son sport à lui.', ajouter), liste.length > 0 && h('section', { class: 'carte' }, h('h2', {}, 'Dernières séances'), listeActivites(liste.slice(0, 10)))] };
   const mois = filtrer(liste, { debut: ajouterJours(jourLocal(), -29) });
   const somme = (c) => mois.reduce((t, a) => t + (a[c] || 0), 0);
-  const chiffre = (nom, v) => h('div', {}, h('dt', { class: 'discret' }, nom), h('dd', {}, v));
   const longue = liste.filter((a) => a.distance).sort((a, b) => b.distance - a.distance)[0];
   const rapide = liste.filter((a) => a.distance >= 1).sort((a, b) => kmh(b) - kmh(a))[0];
   const haute = liste.filter((a) => a.denivele).sort((a, b) => b.denivele - a.denivele)[0];
@@ -77,18 +86,22 @@ export function ecranSport({ id, aller }) {
     fichier, h('label', { class: 'bouton secondaire', for: 'import-gpx' }, 'Importer un fichier GPX')] };
 }
 
-// Carte et profil d'une sortie enregistrée.
-export function carteTrace(a) {
-  const points = a.trace.flat(), zone = carte.plan({ classe: 'plan-moyen' });
-  carte.tracer('sorties', a.trace, { classe: `sport-${a.sport}` });
-  carte.repere('sorties', points.at(-1), { classe: 'arrivee', titre: 'Arrivée' });
-  carte.repere('sorties', points[0], { classe: 'depart', titre: 'Départ' });
-  carte.cadrer(points);
-  const chiffre = (nom, v) => h('div', {}, h('dt', { class: 'discret' }, nom), h('dd', {}, v));
-  return h('section', { class: 'carte' }, h('h2', {}, nomActivite(a)), zone,
-    h('dl', { class: 'chiffres' }, chiffre('Distance', `${nombre(a.distance, 2)} km`), chiffre('Temps', duree(a.duree)), a.denivele > 0 && chiffre('Montée', `${nombre(a.denivele)} m`),
-      chiffre('Moyenne', `${nombre(kmh(a), 1)} km/h`), a.vitesseMax > 0 && chiffre('Max', `${nombre(a.vitesseMax, 1)} km/h`)),
-    altitude(a.trace),
-    h('button', { type: 'button', class: 'bouton secondaire', onclick: () => essayer(() => exporterFichier(`${a.sport}-${a.debut.slice(0, 10)}.gpx`, ecrireGpx(nomActivite(a), a.trace, new Date(a.debut).getTime()), 'application/gpx+xml')) }, 'Exporter en GPX'),
-    h('p', { class: 'discret' }, 'Ce fichier montre où tu pars et où tu arrives, donc peut-être ton adresse. Fais attention à qui tu l’envoies.'));
+// Le résumé d'une séance enregistrée, avec sa carte s'il y a un tracé.
+export function resumeSeance(a) {
+  let zone = null;
+  if (a.trace) {
+    const points = a.trace.flat();
+    zone = carte.plan({ classe: 'plan-moyen plan-bord' });
+    carte.tracer('sorties', a.trace, { classe: `sport-${a.sport}` });
+    carte.repere('sorties', points.at(-1), { classe: 'arrivee', titre: 'Arrivée' });
+    carte.repere('sorties', points[0], { classe: 'depart', titre: 'Départ' });
+    carte.cadrer(points);
+  }
+  const plus = [kmh(a) > 0 && ['Moyenne', `${nombre(kmh(a), 1)} km/h`], a.vitesseMax > 0 && ['Max', `${nombre(a.vitesseMax, 1)} km/h`], a.match && ['Temps', duree(a.duree)]].filter(Boolean);
+  return h('section', { class: 'carte' }, zone, enTete(a), h('dl', { class: 'chiffres' }, [...troisChiffres(a), ...plus].map(([n, v]) => chiffre(n, v))),
+    a.avec?.length > 0 && h('p', { class: 'discret' }, `Avec ${a.avec.join(', ')}`), a.notes && h('p', { class: 'texte-libre' }, a.notes),
+    a.trace && altitude(a.trace),
+    a.trace && h('details', {}, h('summary', { class: 'lien au-bord' }, 'Exporter le tracé'),
+      h('p', { class: 'discret' }, 'Ce fichier montre où tu pars et où tu arrives, donc peut-être ton adresse. Fais attention à qui tu l’envoies.'),
+      h('button', { type: 'button', class: 'bouton secondaire', onclick: () => essayer(() => exporterFichier(`${a.sport}-${a.debut.slice(0, 10)}.gpx`, ecrireGpx(nomActivite(a), a.trace, new Date(a.debut).getTime()), 'application/gpx+xml')) }, 'Exporter en GPX')));
 }

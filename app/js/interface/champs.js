@@ -1,4 +1,5 @@
 import { h } from './dom.js';
+import { icone } from './icones.js';
 
 // Un champ = une étiquette + une saisie + la place pour un message d'erreur.
 export function champ(etiquette, saisie, { id, aide } = {}) {
@@ -31,6 +32,10 @@ export function montrerErreurs(formulaire, erreurs) {
   premier?.focus();
   return premier !== null;
 }
+
+// Un sport se choisit par son dessin. Ce sont de vrais boutons radio : clavier et formulaires marchent tout seuls.
+export const choixSport = (options, actif, surChoix, nom = 'sport') => h('div', { class: 'choix-sports', role: 'radiogroup', 'aria-label': 'Sport' }, options.map(([id, texte]) => h('div', { 'data-sport': id },
+  h('input', { type: 'radio', name: nom, id: `${nom}-${id}`, value: id, checked: id === actif, onchange: () => surChoix(id) }), h('label', { for: `${nom}-${id}` }, icone(id), texte === 'Randonnée' ? 'Rando' : texte))));
 
 // Boutons collés, un seul actif (semaine/mois, clair/sombre…).
 export const segments = (nom, options, actif, surChoix) => h('div', { class: 'segments', role: 'group', 'aria-label': nom },

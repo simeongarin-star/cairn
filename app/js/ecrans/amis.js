@@ -13,6 +13,7 @@ import { fichePublique } from '../logique/partage.js';
 import { SOURCES } from '../logique/fiabilite.js';
 import { comptePartage, adresseConnexion } from '../plateforme/serveur.js';
 import { etat } from '../donnees/magasin.js';
+import { vuesAccueil } from './aujourdhui.js';
 import { confidentialite } from './compte.js';
 import { reseau, amisPossibles, chercherServeur, rafraichirFil, suiteDuFil, amiParId, demanderAmi, accepterAmi, retirerAmi, bloquerAmi, debloquerAmi, publicationParId, lirePublication, modifierPublication } from '../donnees/amis.js';
 import { STATS, TOUTES_STATS, RANGS } from '../config/seuils.js';
@@ -51,14 +52,13 @@ const listePublications = (auteur, f, rien) => [
 
 export function ecranAmis() {
   if (!amisPossibles()) return null;
-  if (!reseau.moi) return { titre: 'Amis', contenu: accueilCompte() };
+  if (!reseau.moi) return { titre: 'Mes amis', contenu: [vuesAccueil(), accueilCompte()] };
   rafraichirFil();
   const m = reseau.moi, f = reseau.fils.get('');
-  return { titre: 'Amis', action: { href: '#/compte', nom: 'Mon compte', icone: 'reglages' }, contenu: [
-    panne(),
+  return { titre: 'Mes amis', action: { href: '#/compte', nom: 'Mon compte', icone: 'reglages' }, contenu: [
+    vuesAccueil(), panne(),
     reseau.recues.length > 0 && h('section', { class: 'carte avis' }, h('h2', {}, 'Demandes reçues'), h('ul', { class: 'liste' }, reseau.recues.map((a) => h('li', { class: 'ligne' }, avatar(a.pseudo), h('span', { class: 'pousse fort' }, a.pseudo),
       boutonSur('Refuser', 'Sûr ?', () => retirerAmi(a.id)), boutonEnvoi('Accepter', async () => { await accepterAmi(a.id); message(`Toi et ${a.pseudo}, vous êtes amis.`); }, 'lien'))))),
-    h('a', { class: 'bouton', href: '#/publier/choisir' }, 'Publier une séance'),
     h('section', { class: 'carte' }, h('h2', {}, reseau.amis.length ? pluriel(reseau.amis.length, 'ami') : 'Ajoute tes amis'),
       h('ul', { class: 'liste' }, reseau.amis.map((a) => h('li', {}, h('a', { class: 'ligne', href: `#/ami/${encodeURIComponent(a.id)}` }, a.fiche ? pastille(a.fiche.rang) : avatar(a.pseudo),
         h('span', { class: 'pousse' }, h('span', { class: 'fort bloc' }, a.pseudo), h('span', { class: 'discret' }, a.fiche ? `Niveau ${a.fiche.niveau}` : 'Ne partage pas ses stats')), icone('droite'))))),
@@ -67,6 +67,7 @@ export function ecranAmis() {
         boutonEnvoi('Partager mon code', async () => { try { if (await partagerTexte(`Ajoute-moi sur Cairn avec mon code ami : ${m.codeAmi}\n${location.origin}`) === 'copie') message('Message copié. Colle-le où tu veux.'); } catch { message('Appuie longtemps sur le code pour le copier.'); } }), ajouterAmi())),
       reseau.envoyees.length > 0 && h('div', {}, h('p', { class: 'discret' }, 'En attente de réponse'), h('ul', { class: 'liste' }, reseau.envoyees.map((a) => h('li', { class: 'ligne' }, h('span', { class: 'pousse' }, a.pseudo), boutonEnvoi('Annuler', () => retirerAmi(a.id), 'lien'))))),
       reseau.bloques.length > 0 && h('details', {}, h('summary', { class: 'lien' }, `Personnes bloquées (${reseau.bloques.length})`), h('ul', { class: 'liste' }, reseau.bloques.map((a) => h('li', { class: 'ligne' }, h('span', { class: 'pousse' }, a.pseudo), boutonEnvoi('Débloquer', () => debloquerAmi(a.id), 'lien')))))),
+    h('div', { class: 'entre titre-liste' }, h('h2', {}, 'Leurs séances'), h('a', { class: 'lien au-bord', href: '#/publier/choisir' }, 'Publier la mienne')),
     listePublications('', f, h('section', { class: 'carte vide' }, h('p', {}, 'Rien de publié pour l’instant. Commence : publie ta dernière sortie.'))),
   ] };
 }

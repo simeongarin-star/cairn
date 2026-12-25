@@ -104,7 +104,7 @@ Fabriquer l'APK : `node outils/android/fabriquer.mjs`, avec les outils Android e
 
 ## Comptes et amis
 
-- **L'onglet Amis n'apparaît que si l'appli est servie par `serveur/`.** Sur un simple hébergement de fichiers, l'appli reste sans compte.
+- **« Mes amis » (en haut de l'accueil) n'apparaît que si l'appli est servie par `serveur/`.** Sur un simple hébergement de fichiers, l'appli reste sans compte.
 - **Publier** : séance, sortie ou prise de pêche, avec 4 photos au plus. Les amis peuvent aimer.
 - **Trajet** : caché, sauf si on choisit de le montrer. Le début et la fin sont alors coupés d'environ 600 m (`app/js/logique/partage.js`).
 - **Stats** : les amis voient les rangs et le graphique, jamais les mesures exactes. Désactivé au départ, et tenu à jour seulement depuis l'appareil où on l'a activé.

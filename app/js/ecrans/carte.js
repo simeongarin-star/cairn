@@ -1,5 +1,7 @@
 import { h } from '../interface/dom.js';
-import { segments, choix } from '../interface/champs.js';
+import { segments, choix, choixSport } from '../interface/champs.js';
+import { panneau as poserPanneau } from '../interface/panneau.js';
+import { dessinTrace } from '../interface/dessin-trace.js';
 import { icone } from '../interface/icones.js';
 import { essayer, message } from '../interface/message.js';
 import { altitude } from '../interface/altitude.js';
@@ -23,7 +25,7 @@ import { preparerSortie } from './gps.js';
 
 // Gardé en mémoire tant que l'appli est ouverte.
 const vue = { sport: 'velo', profil: 'trekking', genre: 'boucle', km: 20, depart: null, arrivee: null, cible: 'depart',
-  options: [], index: 0, rotation: 0, occupe: '', circuits: null, typeCircuit: 'hiking', longueur: '', montres: 15, sorties: { sport: '', jours: '' }, lieu: null, moi: null };
+  options: [], index: 0, rotation: 0, occupe: '', circuits: null, essaye: false, vu: 0, typeCircuit: 'hiking', longueur: '', montres: 15, sorties: { sport: '', jours: '' }, lieu: null, moi: null };
 
 export function choisirSport(id) {
   const s = sportTrajet(id);
@@ -32,7 +34,6 @@ export function choisirSport(id) {
 export function montrerTrajet(trajet) { Object.assign(vue, { options: [trajet], index: 0 }); }
 
 const aller = (adresse) => { location.hash = adresse; };
-const lien = (texte, href) => h('a', { class: 'bouton secondaire', href }, texte);
 const entetePanneau = (titre, retour) => h('div', { class: 'panneau-titre' }, h('a', { class: 'rond', href: retour, 'aria-label': 'Retour' }, icone('gauche')), h('h2', {}, titre));
 
 export function ecranCarte({ id: panneau = 'accueil', rafraichir }) {
@@ -52,8 +53,10 @@ export function ecranCarte({ id: panneau = 'accueil', rafraichir }) {
     if (vue.genre === 'aller') vue.cible = vue.arrivee ? vue.cible : 'arrivee';
     rafraichir();
   } : null;
-  const zone = carte.plan({ auTap: placer }, recherche(rafraichir),
-    h('div', { class: 'carte-boutons' },
+  const chezSoi = panneau === 'accueil';
+  const zone = carte.plan({ auTap: placer }, h('div', { class: 'carte-haut' }, recherche(rafraichir), chezSoi && h('nav', { class: 'puces-ligne glisse', 'aria-label': 'Sur la carte' },
+    [['rando', 'Circuits', 'circuits'], ['boucle', 'Créer un trajet', 'trajet'], ['coeur', 'Mes trajets', 'favoris'], ['suivi', 'Mes sorties', 'sorties']].map(([dessin, texte, ou]) => h('a', { class: 'puce', href: `#/carte/${ou}` }, icone(dessin), texte)))),
+    h('div', { class: `carte-boutons${chezSoi ? ' sous-puces' : ''}` },
       h('a', { class: 'rond', href: panneau === 'fonds' ? '#/carte' : '#/carte/fonds', 'aria-label': 'Changer de carte' }, icone('calques')),
       h('button', { type: 'button', class: 'rond', id: 'me-situer', 'aria-label': 'Ma position', onclick: () => patienter('Recherche de ta position…', async () => {
         vue.moi = await positionActuelle();
@@ -62,8 +65,8 @@ export function ecranCarte({ id: panneau = 'accueil', rafraichir }) {
   carte.maPosition(vue.moi);
   const contenu = PANNEAUX[panneau](outils);
   if (vue.lieu) carte.repere('lieu', vue.lieu.point, { classe: 'arrivee', titre: vue.lieu.nom });
-  return { titre: 'Carte', plein: true, contenu: [zone, h('section', { class: 'panneau', 'aria-label': 'Options de la carte' },
-    vue.occupe && h('p', { class: 'attente', role: 'status' }, vue.occupe), contenu)] };
+  const plus = [vue.occupe && h('p', { class: 'attente', role: 'status' }, vue.occupe), contenu].flat(Infinity).filter(Boolean);
+  return { titre: 'Carte', plein: true, sansOnglets: !chezSoi, contenu: [zone, plus.length > 0 && poserPanneau('Options de la carte', plus)] };
 }
 
 function recherche(rafraichir) {
@@ -92,9 +95,7 @@ function accueil({ rafraichir }) {
         h('button', { type: 'button', class: 'bouton', onclick: () => { Object.assign(vue, { genre: 'aller', arrivee: l, cible: 'depart', lieu: null }); aller('#/carte/trajet'); } }, 'Y aller'),
         h('button', { type: 'button', class: 'bouton secondaire', onclick: () => { Object.assign(vue, { genre: 'boucle', depart: l, cible: 'depart', lieu: null }); aller('#/carte/trajet'); } }, 'Partir d’ici')),
       h('button', { type: 'button', class: 'lien', onclick: () => { vue.lieu = null; rafraichir(); } }, 'Effacer')),
-    h('a', { class: 'bouton', href: '#/gps' }, etat.brouillons.gps ? 'Revenir à ma sortie en cours' : 'Démarrer une sortie'),
-    h('div', { class: 'deux-boutons' }, lien('Créer un trajet', '#/carte/trajet'), lien('Circuits ici', '#/carte/circuits'),
-      lien('Mes trajets', '#/carte/favoris'), lien('Mes sorties', '#/carte/sorties'))];
+  ];
 }
 
 function fonds({ rafraichir }) {
@@ -120,7 +121,7 @@ function planifier({ rafraichir, patienter }) {
     await chercherTrajets(depart, rafraichir);
   });
   return [entetePanneau('Créer un trajet', '#/carte'),
-    segments('Sport', SPORTS_TRAJET.map((x) => [x.id, x.nom]), vue.sport, (id) => { choisirSport(id); rafraichir(); }),
+    choixSport(SPORTS_TRAJET.map((x) => [x.id, x.nom]), vue.sport, (id) => { choisirSport(id); rafraichir(); }),
     PROFILS[vue.sport].length > 1 && segments('Chemins', PROFILS[vue.sport], vue.profil, (profil) => { vue.profil = profil; rafraichir(); }),
     segments('Forme', [['boucle', 'Boucle'], ['aller', 'Aller vers un lieu']], vue.genre, (genre) => { Object.assign(vue, { genre, cible: genre === 'boucle' ? 'depart' : 'arrivee' }); rafraichir(); }),
     vue.genre === 'boucle' && h('div', {}, h('label', { for: 'km', class: 'entre' }, h('span', {}, 'Distance'), etiquette),
@@ -166,15 +167,14 @@ function resultat({ rafraichir, patienter }) {
   return [entetePanneau(t.nom, t.retour ?? (garde ? '#/carte/favoris' : '#/carte/trajet')),
     vue.options.length > 1 && segments('Proposition', vue.options.map((o, i) => [i, `${nombre(o.distance, 1)} km`]), vue.index, (i) => { vue.index = i; rafraichir(); }),
     h('dl', { class: 'chiffres' }, chiffre('Distance', `${nombre(t.distance, 1)} km`), t.denivele !== null && chiffre('Montée', `${nombre(t.denivele)} m`), chiffre('Temps', duree(temps.minutes))),
-    h('p', { class: 'discret' }, temps.perso ? 'Temps calculé avec ta vitesse habituelle, montées comprises.' : 'Temps moyen. Il s’adaptera à ta vitesse après 2 sorties.'),
+    h('button', { type: 'button', class: 'bouton haut', onclick: () => { preparerSortie(t.sport, t); aller('#/gps'); } }, icone('jouer'), 'Suivre ce trajet'),
     altitude([t.points]),
-    h('button', { type: 'button', class: 'bouton', onclick: () => { preparerSortie(t.sport, t); aller('#/gps'); } }, 'Suivre ce trajet'),
     h('div', { class: 'deux-boutons' },
       garde ? h('button', { type: 'button', class: 'bouton secondaire', onclick: () => essayer(async () => { const annuler = await supprimerTrajet(t.id); message('Trajet retiré.', 'Annuler', annuler); }) }, 'Retirer')
         : h('button', { type: 'button', class: 'bouton secondaire', onclick: () => essayer(async () => { t.id = nouvelId(); const { retour: _, ...propre } = t; await enregistrerTrajet(propre); message('Trajet gardé dans « Mes trajets ».'); }) }, 'Garder'),
       h('button', { type: 'button', class: 'bouton secondaire', onclick: () => essayer(() => exporterFichier(`${t.nom.replace(/[^\p{L}\p{N}]+/gu, '-').slice(0, 50)}.gpx`, ecrireGpx(t.nom, [t.points]), 'application/gpx+xml')) }, 'Fichier GPX')),
     vue.demande?.genre === 'boucle' && !garde && !t.retour && h('button', { type: 'button', class: 'lien', disabled: Boolean(vue.occupe), onclick: () => patienter('Je cherche 3 autres boucles…', async () => { vue.rotation += 60; await chercherTrajets(vue.demande.depart, rafraichir); }) }, '3 autres idées'),
-    h('p', { class: 'discret' }, 'Vérifie toujours sur place : un chemin peut être fermé, privé ou dangereux.')];
+    h('p', { class: 'discret' }, `${temps.perso ? 'Temps calculé avec ta vitesse habituelle, montées comprises.' : 'Temps moyen. Il s’adaptera à ta vitesse après 2 sorties.'} Vérifie toujours sur place : un chemin peut être fermé, privé ou dangereux.`)];
 }
 
 const RESEAUX = { INT: 'International', NAT: 'National', REG: 'Régional', LOC: 'Local' };
@@ -193,7 +193,7 @@ function circuits({ rafraichir, patienter }) {
     const [ign, balises] = await Promise.allSettled([circuitsIgn(vue.typeCircuit, ...limites), sentiersIci(vue.typeCircuit, ...limites)]);
     if (ign.status === 'rejected' && balises.status === 'rejected') throw balises.reason;
     vue.circuits = fusionner(ign.value ?? [], balises.value ?? []);
-    vue.montres = 15;
+    Object.assign(vue, { montres: 15, vu: 0 });
     carte.changerFond({ sentiers: vue.typeCircuit });
   });
   const ici = () => chercher(async () => {
@@ -208,17 +208,33 @@ function circuits({ rafraichir, patienter }) {
   });
   const liste = parLongueur(vue.circuits ?? [], vue.longueur), montres = liste.slice(0, vue.montres);
   carte.effacer('trajet');
-  for (const c of montres) if (c.points) carte.tracer('trajet', [c.points], { classe: 'autre', bord: false, auClic: () => ouvrir(c) });
+  montres.forEach((c, i) => { if (c.points) carte.tracer('trajet', [c.points], { classe: 'autre', bord: false, auClic: () => { surligner(i); rail.children[i].scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' }); } }); });
+  // La fiche au milieu de la rangée est celle dont le tracé est en couleur sur la carte.
+  const surligner = (i, cadrer = false) => {
+    vue.vu = i;
+    carte.effacer('choix');
+    const c = montres[i];
+    if (c?.points) { carte.tracer('choix', [c.points]); if (cadrer) carte.cadrer(c.points, `circuit|${c.nom}|${i}`); }
+  };
+  let attente;
+  const rail = h('ul', { class: 'rail glisse', onscroll: () => { clearTimeout(attente); attente = setTimeout(() => {
+    const milieu = rail.scrollLeft + rail.clientWidth / 2, i = [...rail.children].findIndex((x) => x.offsetLeft - rail.offsetLeft + x.offsetWidth > milieu);
+    if (rail.isConnected && i >= 0 && i !== vue.vu && i < montres.length) surligner(i, true);
+  }, 140); } }, montres.map((c) => h('li', {}, h('button', { type: 'button', class: 'fiche', onclick: () => ouvrir(c) },
+    c.points ? dessinTrace([c.points], SENTIERS.find((s) => s.id === vue.typeCircuit).sport) : h('span', { class: 'fiche-vide' }, icone('rando')),
+    h('span', { class: 'fort' }, c.nom), h('span', { class: 'discret' }, detailCircuit(c))))),
+  liste.length > vue.montres && h('li', {}, h('button', { type: 'button', class: 'fiche fiche-plus', onclick: () => { vue.montres += 15; rafraichir(); } }, 'En voir plus')));
+  if (montres.length) { surligner(Math.min(vue.vu, montres.length - 1)); requestAnimationFrame(() => { const f = rail.children[vue.vu]; if (f && vue.vu) rail.scrollLeft = f.offsetLeft - rail.offsetLeft - 16; }); }
+  // En arrivant, on cherche tout seul si la carte est assez près. Sinon, il faut d'abord choisir un coin.
+  if (!vue.circuits && !vue.essaye && !vue.occupe) { vue.essaye = true; if (carte.zoomActuel() >= 11) setTimeout(ici); }
   return [entetePanneau('Circuits', '#/carte'),
-    segments('Type', SENTIERS.map((s) => [s.id, s.nom]), vue.typeCircuit, (typeCircuit) => { Object.assign(vue, { typeCircuit, circuits: null }); rafraichir(); }),
-    h('div', { class: 'deux-boutons' }, h('button', { type: 'button', class: 'bouton', id: 'chercher-circuits', disabled: Boolean(vue.occupe), onclick: ici }, 'Sur cette carte'),
+    segments('Type', SENTIERS.map((s) => [s.id, s.nom]), vue.typeCircuit, (typeCircuit) => { Object.assign(vue, { typeCircuit, circuits: null, essaye: false }); rafraichir(); }),
+    vue.circuits?.some((c) => c.distance) && segments('Longueur', LONGUEURS, vue.longueur, (longueur) => { Object.assign(vue, { longueur, montres: 15, vu: 0 }); rafraichir(); }),
+    vue.circuits && h('p', { class: 'discret' }, liste.length ? `${pluriel(liste.length, 'circuit')} : fais défiler, puis touche celui qui te plaît.` : 'Aucun circuit ici. Déplace la carte ou change la longueur.'),
+    liste.length > 0 && rail,
+    h('div', { class: 'deux-boutons' }, h('button', { type: 'button', class: `bouton${vue.circuits ? ' secondaire' : ''}`, id: 'chercher-circuits', disabled: Boolean(vue.occupe), onclick: ici }, vue.circuits ? 'Chercher ici' : 'Sur cette carte'),
       h('button', { type: 'button', class: 'bouton secondaire', id: 'circuits-moi', disabled: Boolean(vue.occupe), onclick: autourDeMoi }, 'Autour de moi')),
     !vue.circuits && h('p', { class: 'discret' }, 'Cherche une ville en haut ou déplace la carte, puis lance la recherche.'),
-    vue.circuits?.some((c) => c.distance) && segments('Longueur', LONGUEURS, vue.longueur, (longueur) => { vue.longueur = longueur; vue.montres = 15; rafraichir(); }),
-    vue.circuits && h('p', { class: 'discret' }, liste.length ? `${pluriel(liste.length, 'circuit')}. Touche un nom, ou un tracé sur la carte.` : 'Aucun circuit ici. Déplace la carte ou change la longueur.'),
-    liste.length > 0 && h('ul', { class: 'liste' }, montres.map((c) => h('li', {}, h('button', { type: 'button', class: 'ligne', onclick: () => ouvrir(c) },
-      h('span', { class: 'pousse' }, h('span', { class: 'fort bloc' }, c.nom), h('span', { class: 'discret' }, detailCircuit(c))), icone('droite'))))),
-    liste.length > vue.montres && h('button', { type: 'button', class: 'bouton secondaire', onclick: () => { vue.montres += 15; rafraichir(); } }, 'En voir plus'),
     vue.circuits?.length > 0 && h('p', { class: 'discret' }, 'Sources : IGN (BD TOPO) et Waymarked Trails. Vérifie toujours le balisage sur place.')];
 }
 

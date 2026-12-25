@@ -97,7 +97,7 @@ export function panorama(acquises, cadre = '0 80 375 380') {
     h('g', { transform: 'translate(0 100)' }, ...chaine('scene-loin-2', [[-60, 262], [0, 226], [50, 256], [120, 236], [165, 250], [212, 208], [262, 246], [328, 192], [385, 238], [440, 210]], 29)),
     h('path', { class: 'scene-colline', d: `M${-BORD} 346H-60C10 326 60 338 130 350C200 360 260 350 320 338C380 328 420 332 470 342H${BORD}V445H${-BORD}Z` }),
     h('path', { class: 'scene-colline', d: [...foret(-1500, -30), ...SAPINS, ...foret(420, 1800)].map(sapin).join('') }),
-    h('path', { class: 'scene-pres', d: `M${-BORD} 384H-40C40 372 110 392 190 390C270 388 330 372 415 380H${BORD}V460H${-BORD}Z` }),
+    h('path', { class: 'scene-pres', d: `M${-BORD} 384H-40C40 372 110 392 190 390C270 388 330 372 415 380H${BORD}V900H${-BORD}Z` }),
     h('ellipse', { class: 'cairn-ombre', cx: CAIRN_X, cy: SOL - 2, rx: 88, ry: 7 }), g('pierres', ...cairn(acquises)));
 }
 

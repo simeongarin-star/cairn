@@ -231,3 +231,11 @@ test('idoles : identifiants uniques, recherche sans accent, tri par genre et par
   for (const nom of ['Vince Carter', 'Michael Jordan']) assert.ok(filtrerAthletes(ATHLETES, { famille: 'dunk', genre: 'homme' }).some((a) => a.nom === nom), nom);
   assert.ok(filtrerAthletes(ATHLETES, { genre: 'femme' }).every((a) => a.infos.includes('femme')));
 });
+
+test('la voix annonce chaque kilomètre, tous les 5 à vélo', async () => {
+  const { pasAnnonce, texteAnnonce } = await import('../app/js/logique/gps.js');
+  assert.deepEqual(['course', 'marche', 'velo'].map(pasAnnonce), [1, 1, 5]);
+  assert.equal(texteAnnonce(1, 340000, 'course'), '1 kilomètre en 5 minutes 40. Allure moyenne : 5 minutes 40 au kilomètre.');
+  assert.equal(texteAnnonce(2, 24 * 60000, 'marche'), '2 kilomètres en 24 minutes. Moyenne : 5 kilomètres heure.');
+  assert.equal(texteAnnonce(20, 3600000, 'velo'), '20 kilomètres en une heure. Moyenne : 20 kilomètres heure.');
+});

@@ -1,0 +1,102 @@
+// L'accueil : une seule chose à faire en haut, puis ta semaine, ton rang et tes dernières séances.
+import { h } from '../interface/dom.js';
+import { icone } from '../interface/icones.js';
+import { panorama } from '../interface/scene.js';
+import { barre } from '../interface/jauge.js';
+import { pastille } from '../interface/rang.js';
+import { vues } from '../interface/vues.js';
+import { carteSeance } from '../interface/seance.js';
+import { dateLongue, nomActivite, pluriel } from '../interface/textes.js';
+import { etat } from '../donnees/magasin.js';
+import { amisPossibles, demandesRecues } from '../donnees/amis.js';
+import { sportParId } from '../config/sports.js';
+import { RANGS } from '../config/seuils.js';
+import { calculerProfil, phraseManque } from '../logique/profil.js';
+import { estFaite } from '../logique/programme.js';
+import { objectifAtteint, trierRecentes } from '../logique/journal.js';
+import { ajouterJours, debutSemaine, jourLocal } from '../logique/dates.js';
+import { duree } from '../logique/nombres.js';
+import { objectifSemaine, derniereSauvegarde, premiersPasCaches, cacherPremiersPas } from '../plateforme/preferences.js';
+import { enPause, pauses } from './pauses.js';
+import { enCours, rangeeSports } from './lancer.js';
+
+export const vuesAccueil = () => amisPossibles() && vues('Accueil', [['#/accueil', 'Moi'], ['#/amis', 'Mes amis', demandesRecues() > 0 && 'Nouvelle demande']]);
+
+// Une seule proposition à la fois, de la plus urgente à la plus tranquille : [au-dessus, titre, texte, bouton, adresse].
+export function aFaire() {
+  const jour = jourLocal(), reprise = enCours();
+  if (reprise) return ['En cours', reprise.nom, 'Elle t’attend, rien n’est perdu.', 'Reprendre', reprise.href];
+  const prevue = etat.seances.filter((s) => s.date === jour && !s.laissee && !estFaite(s, etat.activites)).sort((a, b) => (a.heure ?? '99').localeCompare(b.heure ?? '99'))[0];
+  if (prevue) return [prevue.heure ? `Au programme à ${prevue.heure.replace(/^0/, '').replace(':', ' h ').replace(/ 00$/, '')}` : 'Au programme', prevue.titre, `${duree(prevue.duree)}, et une pierre de plus dans ta semaine.`, 'C’est parti', `#/prevue/${encodeURIComponent(prevue.id)}`];
+  if (!etat.activites.length) return ['Première séance', 'Pose ta première pierre', 'Choisis un sport juste en dessous, et lance-toi.', 'Choisir mon sport', '#/sports'];
+  const faite = trierRecentes(etat.activites).find((a) => a.debut.slice(0, 10) === jour);
+  if (faite) return ['C’est fait pour aujourd’hui', 'Bien joué', `${nomActivite(faite)}, ${duree(faite.duree)}. Le repos fait aussi progresser.`, 'Voir ma séance', `#/activite/${encodeURIComponent(faite.id)}`];
+  return ['Rien de prévu', 'On bouge aujourd’hui ?', 'Trois questions, et le coach te propose ta séance.', 'Demander au coach', '#/coach'];
+}
+// Le haut de l'écran : ton cairn devant les montagnes, sous le ciel de l'heure qu'il est.
+function affiche(pierres, aller) {
+  const [sur, titre, texte, bouton, href] = aFaire();
+  return h('section', { class: 'bandeau bandeau-accueil' }, panorama(pierres),
+    h('div', { class: 'affiche-texte' }, h('p', { class: 'fort' }, sur), h('h2', {}, titre), h('p', {}, texte)),
+    h('a', { class: 'bouton haut', href }, /^Voir|coach$/.test(bouton) ? null : icone('jouer'), bouton),
+    rangeeSports(aller));
+}
+
+// La semaine en sept pierres : pleine si tu as bougé, en pointillés si une séance t'attend.
+function semaine() {
+  const jour = jourLocal(), lundi = debutSemaine(jour), but = objectifSemaine(), { faits, serie } = objectifAtteint(etat.activites, jour, but, pauses());
+  const jours = Array.from({ length: 7 }, (_, i) => {
+    const date = ajouterJours(lundi, i), faites = etat.activites.filter((a) => a.debut.slice(0, 10) === date).sort((a, b) => b.duree - a.duree);
+    const prevue = !faites.length && date >= jour && etat.seances.find((s) => s.date === date && !s.laissee);
+    const sport = faites.length ? sportParId(faites[0].sport).id : prevue ? prevue.sport : null;
+    return h('li', { class: date === jour ? 'aujourdhui' : null }, h('span', { 'aria-hidden': 'true' }, 'LMMJVSD'[i]),
+      h('span', { class: `galet${faites.length ? ' fait' : prevue ? ' prevu' : ''}`, 'data-sport': sport, role: 'img', 'aria-label': `${dateLongue(date)} : ${faites.length ? faites.map(nomActivite).join(', ') : prevue ? `${prevue.titre}, prévu` : 'rien'}` }, sport && icone(sport)));
+  });
+  return h('section', { class: 'carte' }, h('div', { class: 'entre' }, h('h2', {}, 'Ma semaine'), h('a', { class: 'lien au-bord', href: '#/planning' }, 'Planning')),
+    h('ol', { class: 'semaine' }, jours),
+    h('p', { class: 'discret' }, enPause(jour) ? 'Semaine de pause : ta série et ta régularité ne bougent pas.'
+      : [faits >= but ? `Objectif atteint : ${pluriel(faits, 'jour')} sur ${but}` : `${pluriel(faits, 'jour')} sur ${but} pour ton objectif`, serie > 1 && `${serie} semaines d’affilée`].filter(Boolean).join(' · ')));
+}
+
+function rang(c) {
+  const proche = c.stats.filter((s) => s.manque && s.coef > 0 && s.valeur !== null).sort((a, b) => (b.score % 1) - (a.score % 1))[0];
+  if (!c.global) return null;
+  return h('a', { class: 'carte carte-rang', href: '#/profil' }, pastille(c.global.rang, true), h('div', { class: 'pousse' },
+    h('p', { class: 'entre' }, h('span', { class: 'fort titre-rang' }, `Rang ${c.global.rang}`), h('span', { class: 'discret' }, `Niveau ${c.niveau}`)),
+    barre(c.global.suivant ? c.global.part : 1, c.global.suivant ? `Chemin vers le rang ${c.global.suivant}` : 'Rang maximum'),
+    proche && h('p', { class: 'discret' }, `Le plus proche : ${proche.stat.nom.toLowerCase()}, ${phraseManque(proche, etat.profil.poids).replace(/\.$/, '')}`)), icone('droite'));
+}
+
+export function ecranAujourdhui({ aller, rafraichir }) {
+  const c = calculerProfil(etat, jourLocal()), recentes = trierRecentes(etat.activites).slice(0, 3), debute = !etat.activites.length && !premiersPasCaches();
+  const aSauvegarder = etat.activites.length + etat.mesures.length >= 5 && Date.now() - (derniereSauvegarde() ?? 0) > 14 * 86400000;
+  return { titre: 'Aujourd’hui', bandeau: 'scene', contenu: [
+    affiche(c.global ? RANGS.indexOf(c.global.rang) + 1 : 0, aller),
+    vuesAccueil(),
+    debute && premiersPas(rafraichir),
+    semaine(),
+    rang(c),
+    !debute && premiersPas(rafraichir),
+    recentes.length > 0 && [h('div', { class: 'entre titre-liste' }, h('h2', {}, 'Dernières séances'), h('a', { class: 'lien au-bord', href: '#/journal' }, 'Tout voir')), recentes.map(carteSeance)],
+    aSauvegarder && h('a', { class: 'carte avis', href: '#/reglages' }, 'Pense à faire une sauvegarde : tes données n’existent que sur ce téléphone.'),
+  ] };
+}
+
+// Les premiers pas : la carte disparaît quand tout est fait, ou quand on la cache.
+function premiersPas(rafraichir) {
+  if (premiersPasCaches()) return null;
+  // [titre, à quoi ça sert, adresse, texte du bouton, fait]
+  const pas = [
+    ['Note ta première séance', 'Choisis un sport, lance-toi, puis enregistre. Tu gagnes de l’XP et tu montes de niveau.', '#/sports', 'Choisir mon sport', etat.activites.length > 0],
+    ['Mesure ta détente', 'Contre un mur ou avec la caméra, en 2 minutes. C’est ta première stat avec un rang.', '#/stat/detente', 'Mesurer ma détente', etat.mesures.some((m) => m.stat === 'detente')],
+    ['Choisis tes idoles', 'Jordan, Curry, Wembanyama… Tu vois tes chiffres à côté des leurs.', '#/modeles', 'Voir les idoles', etat.profil.modeles?.length > 0],
+    ['Trouve un chemin', 'Des circuits balisés partout en France, avec le guidage par GPS.', '#/carte/circuits', 'Chercher un circuit', etat.trajets.length > 0 || etat.activites.some((a) => a.trace)],
+  ], faits = pas.filter((x) => x[4]).length, prochain = pas.findIndex((x) => !x[4]);
+  if (faits === pas.length) return null;
+  return h('section', { class: 'carte' }, h('div', { class: 'entre' }, h('h2', {}, 'Pour bien commencer'), h('span', { class: 'discret' }, `${faits} sur ${pas.length}`)),
+    h('ol', { class: 'pas' }, pas.map(([titre, detail, href, texte, fait], i) => h('li', { class: fait ? 'faite' : i === prochain ? 'maintenant' : null },
+      h('span', { class: 'numero' }, fait ? [icone('coche'), h('span', { class: 'invisible' }, 'Fait')] : i + 1),
+      i === prochain ? h('div', { class: 'pas-texte' }, h('p', { class: 'fort' }, titre), h('p', { class: 'discret' }, detail), h('a', { class: 'bouton', href }, texte, icone('droite')))
+        : h('a', { class: 'pas-texte', href }, h('span', { class: fait ? 'discret' : null }, titre), !fait && icone('droite'))))),
+    h('button', { type: 'button', class: 'lien', onclick: () => { cacherPremiersPas(); rafraichir(); } }, 'Ne plus afficher'));
+}
