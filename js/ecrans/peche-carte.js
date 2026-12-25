@@ -11,18 +11,21 @@ import { REGLES_LOCALES } from '../config/peche-locale.js';
 import { siteFederation } from '../config/federations.js';
 import { reglesIci, cleCours, ouverture } from '../logique/peche.js';
 import { especesDe, dansZone, grouper, poissonsAutour, releveVoisin, reunirEtangs } from '../logique/releves.js';
+import { ressemble, rivieresTrouvees, spotsTrouves } from '../logique/recherche-peche.js';
 import { prochainMoment } from '../logique/meteo-peche.js';
 import { distance } from '../logique/geo.js';
 import { jourLocal, dateHeureLocale } from '../logique/dates.js';
 import { pluriel } from '../interface/textes.js';
-import { eauIci, communeIci, sitesPeche, plansEau, PLANS_MAX, relevesFrance, meteoPeche } from '../plateforme/reseau.js';
+import { etat } from '../donnees/magasin.js';
+import { chercherEaux, chercherLieu, eauIci, communeIci, sitesPeche, plansEau, PLANS_MAX, relevesFrance, meteoPeche } from '../plateforme/reseau.js';
 import { blocMateriel } from './materiel.js';
 import { boutonPosition, liens, poserSpots, proposerSpot } from './spots.js';
 
 const nomDe = (liste, id) => liste.find(([x]) => x === id)?.[1];
 // sites : null = pas encore cherché.
+// filtre : '1', '2' ou 'etang', pour ne voir que ça.
 // site : l'étang ou le relevé touché. poisson : celui que l'on cherche (id de RELEVES). zone : le cadre où les étangs sont déjà chargés.
-const vue = { point: null, eau: null, site: null, etat: '', essai: null, sites: null, cherche: false, coupe: false, montres: 8, lieu: '', poisson: null, releves: null, echec: false, zone: null, meteo: null, defile: 0 };
+const vue = { point: null, eau: null, site: null, etat: '', essai: null, sites: null, cherche: false, coupe: false, montres: 8, lieu: '', poisson: null, filtre: null, releves: null, echec: false, zone: null, meteo: null, defile: 0 };
 const ZOOM_ETANGS = 11;
 const ici = () => location.hash === '#/peche/carte';
 
@@ -119,8 +122,10 @@ export function ecranCartePeche({ aller, rafraichir }) {
   };
   const i = RELEVES.findIndex((x) => x.id === vue.poisson), voulu = RELEVES[i] ?? null;
   // Avec un poisson choisi, on ne montre que les endroits où il a été trouvé.
-  const releves = (vue.releves?.lieux ?? []).filter((l) => !voulu || l.especes & (1 << i)), lieux = () => [...releves, ...(voulu || carte.zoomActuel() < ZOOM_ETANGS ? [] : vue.sites ?? [])];
+  const releves = (vue.releves?.lieux ?? []).filter((l) => (!voulu || l.especes & (1 << i)) && vue.filtre !== 'etang' && (!vue.filtre || l.categorie === vue.filtre)), lieux = () => [...releves, ...(voulu || ['1', '2'].includes(vue.filtre) || carte.zoomActuel() < ZOOM_ETANGS ? [] : vue.sites ?? [])];
   const resume = h('p', { class: 'fort', id: 'resume-carte', role: 'status' });
+  const rien = (z) => (vue.filtre === 'etang' ? z < ZOOM_ETANGS ? 'Zoome pour voir les étangs, ou cherche-en un par son nom.' : vue.cherche ? 'Je cherche les étangs…' : 'Aucun étang recensé ici. Déplace la carte.'
+    : vue.filtre ? `Aucun point en ${vue.filtre === '1' ? '1re' : '2e'} catégorie ici. Dézoome pour en voir.` : 'Rien de recensé ici. Déplace la carte ou dézoome.');
   const dessiner = () => {
     carte.effacer('lieux');
     const z = carte.zoomActuel(), cadre = carte.limites(), vus = lieux().filter((l) => dansZone(l, cadre)), n = vus.filter((l) => l.type === 'releve').length, e = vus.length - n;
@@ -133,12 +138,12 @@ export function ecranCartePeche({ aller, rafraichir }) {
       }
     }
     resume.textContent = !vue.releves ? vue.echec ? '' : 'Je charge les relevés de poissons…' : voulu ? (n ? `${voulu.nom} : trouvé à ${pluriel(n, 'endroit')} ici depuis ${Number(vue.releves.date.slice(0, 4)) - 10}` : `${voulu.nom} : aucun relevé ici. Dézoome pour en voir.`)
-      : [n && pluriel(n, 'relevé') + ' de poissons', e && pluriel(e, 'étang') + ' ou lac' + (e > 1 ? 's' : '')].filter(Boolean).join(' · ') || 'Rien de recensé ici. Déplace la carte ou dézoome.';
+      : [n && pluriel(n, 'relevé') + ' de poissons', e && pluriel(e, 'étang') + ' ou lac' + (e > 1 ? 's' : '')].filter(Boolean).join(' · ') || rien(z);
   };
   // La liste sous la carte : les plus proches du centre d'abord. Elle suit la carte sans refaire tout l'écran.
   const suite = h('div', { class: 'materiel' });
   const remplir = () => {
-    const c = carte.centre(), cadre = carte.limites(), liste = lieux().filter((l) => (voulu || l.type !== 'releve') && dansZone(l, cadre)).map((l) => [distance(c, [l.lat, l.lon]), l]).sort((x, y) => x[0] - y[0]).map(([, l]) => l);
+    const c = carte.centre(), cadre = carte.limites(), liste = lieux().filter((l) => (voulu || vue.filtre || l.type !== 'releve') && dansZone(l, cadre)).map((l) => [distance(c, [l.lat, l.lon]), l]).sort((x, y) => x[0] - y[0]).map(([, l]) => l);
     const ligne = (l) => h('li', {}, h('button', { type: 'button', class: 'ligne', onclick: () => { carte.centrer([l.lat, l.lon], Math.max(14, carte.zoomActuel())); chercher([l.lat, l.lon], l); } },
       h('span', { class: `puce-cat ${l.type === 'releve' ? `cat-${l.categorie ?? 0}` : 'etang'}`, 'aria-hidden': 'true' }, l.type === 'releve' ? l.categorie ?? '?' : ''),
       h('span', { class: 'pousse' }, h('span', { class: 'fort bloc' }, l.type === 'releve' ? l.cours || 'Rivière' : l.nom), h('span', { class: 'discret' }, (l.type === 'releve' ? [l.commune, `dernier passage : ${l.an}`] : [l.ville, l.type === 'plan' && 'droit de pêche à vérifier', l.libre && 'accès libre', l.lancer && 'lancer possible']).filter(Boolean).join(' · '))), icone('droite')));
@@ -149,10 +154,23 @@ export function ecranCartePeche({ aller, rafraichir }) {
   let attente = null;
   const bouger = () => { if (!ici()) return; dessiner(); clearTimeout(attente); attente = setTimeout(() => { if (ici()) { remplir(); chercherSites(); } }, 400); };
   const choixPoisson = h('div', { class: 'puces-ligne glisse', role: 'group', 'aria-label': 'Poisson cherché', onscroll: () => { vue.defile = choixPoisson.scrollLeft; } }, [{ id: null, nom: 'Tout' }, ...RELEVES].map((x) =>
-    h('button', { type: 'button', class: 'puce', 'aria-pressed': String(vue.poisson === x.id), onclick: () => { Object.assign(vue, { poisson: x.id, montres: 8 }); rafraichir(); } }, x.nom)));
+    h('button', { type: 'button', class: 'puce', 'aria-pressed': String(vue.poisson === x.id), onclick: () => { Object.assign(vue, { poisson: x.id, montres: 8, ...(x.id && vue.filtre === 'etang' && { filtre: null }) }); rafraichir(); } }, x.nom)));
   requestAnimationFrame(() => { choixPoisson.scrollLeft = vue.defile; });
+  // La recherche : d'abord tes spots et les rivières déjà dans l'appli, puis l'IGN.
+  const sources = [
+    (t) => [{ titre: 'Mes spots', liste: spotsTrouves(etat.spots, t) }, { titre: 'Rivières avec relevés de poissons', liste: rivieresTrouvees(vue.releves?.lieux ?? [], t, carte.centre(), distance) }],
+    async (t) => { const r = await chercherEaux(t, carte.centre()), connues = new Set(rivieresTrouvees(vue.releves?.lieux ?? [], t, carte.centre(), distance).map((x) => cleCours(x.nom))); return [{ titre: 'Étangs et lacs', liste: r.plans.map((x) => ({ ...x, detail: x.ville, plan: true })) }, { titre: 'Autres rivières', liste: r.cours.filter((x) => ressemble(x.nom, t) && !connues.has(cleCours(x.nom))).slice(0, 3).map((x) => ({ ...x, detail: x.ville, cours: true })) }]; },
+    async (t) => [{ titre: 'Villes et lieux', liste: (await chercherLieu(t)).filter((x) => !/hydrographie|epci/.test(x.detail)).slice(0, 4) }],
+  ];
+  const trouver = (x) => {
+    if (x.spot) { aller(`#/spot/${encodeURIComponent(x.spot.id)}`); return; }
+    Object.assign(vue, { lieu: x.nom, point: null, eau: null, site: null, etat: '', poisson: null, filtre: null });
+    carte.centrer(x.point, x.lieu || x.plan || x.cours ? 14 : 12);
+    if (x.lieu) chercher(x.point, x.lieu); else if (x.plan) chercher(x.point, { type: 'plan', cle: `n${x.point}`, nom: x.nom, ville: x.ville, lat: x.point[0], lon: x.point[1] }); else if (x.cours) chercher(x.point); else rafraichir();
+  };
+  const filtrer = (id, signe, classe, texte) => h('button', { type: 'button', class: 'puce', 'aria-pressed': String(vue.filtre === id), onclick: () => { Object.assign(vue, { filtre: vue.filtre === id ? null : id, montres: 8, ...(id === 'etang' && { poisson: null }) }); rafraichir(); } }, classe && h('span', { class: `puce-cat ${classe}`, 'aria-hidden': 'true' }, signe), texte);
   const zone = carte.plan({ auTap: (p) => chercher(p), auBouger: bouger, categories: true },
-    h('div', { class: 'carte-haut' }, recherche((x) => { Object.assign(vue, { lieu: x.nom, point: null, eau: null, site: null, etat: '' }); carte.centrer(x.point, 12); rafraichir(); }, vue.lieu, 'Une ville, un lac…'), choixPoisson),
+    h('div', { class: 'carte-haut' }, recherche(trouver, vue.lieu, 'Un étang, une rivière, un spot…', sources), choixPoisson),
     h('div', { class: 'carte-boutons sous-puces' }, carte.boutonFond(), boutonPosition(12)));
   dessiner(); remplir();
   poserSpots(aller);
@@ -164,8 +182,8 @@ export function ecranCartePeche({ aller, rafraichir }) {
     vue.etat && h('p', { class: 'attente', role: 'status' }, vue.etat),
     vue.eau ? fiche(vue.eau, { aller, rafraichir, chercher }) : [
       resume,
-      h('ul', { class: 'legende', 'aria-label': 'Légende' }, [['cat-1', '1', '1re catégorie (truites)'], ['cat-2', '2', '2e catégorie'], ['', '?', 'Catégorie inconnue'], ['etang', '', 'Étang ou lac']].map(([classe, signe, texte]) => h('li', {}, h('span', { class: `puce-cat ${classe}`, 'aria-hidden': 'true' }, signe), texte))),
-      h('p', { class: 'discret' }, 'Touche un point, une rivière ou un étang. Les traits de couleur apparaissent en zoomant.'),
+      h('div', { class: 'puces-ligne filtres-peche', role: 'group', 'aria-label': 'Montrer seulement' }, filtrer(null, '', null, 'Tout'), filtrer('1', '1', 'cat-1', '1re catégorie'), filtrer('2', '2', 'cat-2', '2e catégorie'), filtrer('etang', '', 'etang', 'Étangs et lacs')),
+      h('p', { class: 'discret' }, 'La 1re catégorie, ce sont les eaux à truites. « ? » : catégorie inconnue. Touche un point, une rivière ou un étang ; les traits de couleur apparaissent en zoomant.'),
       suite],
     h('details', { class: 'consignes' }, h('summary', {}, 'D’où viennent ces infos ?'),
       h('p', { class: 'discret' }, `Les traits de catégorie s’affichent là où l’État les publie : ${DEPARTEMENTS.map((d) => d.nom).join(', ')}. Ailleurs, regarde les points 1 et 2.`),

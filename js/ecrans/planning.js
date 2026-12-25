@@ -18,6 +18,7 @@ import { avisCalendrier } from './calendrier.js';
 import { carteAjoutCoordination } from './coordination.js';
 import { avisSeance } from './charge.js';
 import { joursHabituels, plafondCourse } from '../logique/charge.js';
+import { carteSac } from './sac.js';
 
 const JOURS = ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi', 'Dimanche'];
 const vue = { decalage: 0 };
@@ -59,6 +60,8 @@ export function ecranPlanning({ rafraichir }) {
               estFaite(s, etat.activites) ? h('span', { class: 'fait' }, 'Fait') : icone('droite')))));
       }))),
     h('section', { class: 'carte serree' }, raccourcis([['coeur', 'muscu', 'Coach du jour', 'Trois questions pour savoir si tu forces ou pas', '#/coach'],
+      ['soleil', 'basket', 'Quel jour sortir ?', 'Les 7 prochains jours comparés, avec la meilleure heure', '#/quand'],
+      ['suivi', 'rando', 'Préparer une grande sortie', '60 km à vélo, 20 km de rando… en montant petit à petit', '#/grande-sortie'],
       ['chrono', 'peche', 'Souplesse et retour au calme', 'Chevilles, hanches et dos, 5 à 8 minutes guidées', '#/souplesse'],
       ['planning', 'velo', 'Mon programme', 'Le créer, le changer ou l’arrêter', '#/planning/programme'], ['reglages', 'rando', 'Dans mon calendrier', 'Tes séances et un rappel dans le calendrier du téléphone', '#/planning/calendrier'], ['journal', 'autre', 'Mon emploi du temps', 'Tes cours et ton club, pour trouver les bons moments', '#/planning/emploi']]))] };
 }
@@ -199,8 +202,9 @@ export function ecranSeancePrevue({ id, aller }) {
       s.allegee && h('p', { class: 'discret' }, 'Semaine légère : fais-en moins, c’est voulu.'),
       s.etapes?.length > 0 && listeEtapes(s),
       s.etapes?.includes(ECHAUFFEMENT) && h('p', { class: 'discret' }, 'Exemple d’échauffement en vidéo : ', h('a', { class: 'lien-texte', href: 'https://ucalgary.ca/shred-injuries/all-sports/basketball', target: '_blank', rel: 'noopener' }, 'SHRED Basketball'), ' (université de Calgary, en anglais).'),
-      faite ? h('p', { class: 'fait' }, 'Séance faite') : [s.date === jourLocal() && avisSeance(s), s.date === jourLocal() && s.programme && !etat.profil?.forme?.some((f) => f.jour === s.date) && h('a', { class: 'bouton secondaire', href: '#/coach' }, 'Vérifier ma forme d’abord'),h('button', { type: 'button', class: 'bouton', onclick: commencer }, s.sport === 'muscu' && etat.brouillons.muscu ? 'Reprendre ma séance en cours' : 'Commencer'),
+      faite ? h('p', { class: 'fait' }, 'Séance faite') : [s.date === jourLocal() && avisSeance(s), s.date === jourLocal() && s.programme && !etat.profil?.forme?.some((f) => f.jour === s.date) && h('a', { class: 'bouton secondaire', href: '#/coach' }, 'Vérifier ma forme d’abord'), h('button', { type: 'button', class: 'bouton', onclick: commencer }, s.sport === 'muscu' && etat.brouillons.muscu ? 'Reprendre ma séance en cours' : 'Commencer'),
         h('button', { type: 'button', class: 'bouton secondaire', onclick: () => essayer(() => enregistrerSeance({ ...s, fait: true })) }, 'Marquer comme faite')],
       s.fait && h('button', { type: 'button', class: 'lien', onclick: () => essayer(() => enregistrerSeance({ ...s, fait: false })) }, 'Pas faite finalement')),
+    !nouvelle && !faite && ['course', 'velo', 'rando', 'marche'].includes(s.sport) && carteSac(s.sport, s.duree, null, { ouvert: s.duree >= 90 }),
     formulaire] };
 }

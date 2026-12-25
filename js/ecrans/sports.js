@@ -22,6 +22,7 @@ import { enTete, chiffre, jeton, troisChiffres } from '../interface/seance.js';
 import { compter } from '../logique/basket.js';
 import { boutonSos } from './sos.js';
 import { lienCouper } from './couper.js';
+import { choisirQuand } from './quand.js';
 import { surCeParcours, secondesDe } from '../logique/parcours.js';
 
 const ADRESSES = { basket: '#/basket', muscu: '#/muscu', peche: '#/peche' };
@@ -81,7 +82,8 @@ export function ecranSport({ id, aller }) {
   }) });
   return { titre: s.nom, retour: '#/sports', sport: id, bandeau: true, contenu: [
     bandeau(id, PHRASES[id], h('button', { type: 'button', class: 'bouton', onclick: () => { preparerSortie(id); aller('#/gps'); } }, etat.brouillons.gps ? 'Revenir à ma sortie en cours' : 'Démarrer avec le GPS'),
-      h('div', { class: 'deux-boutons' }, h('button', { type: 'button', class: 'bouton secondaire', onclick: () => { choisirSport(id); aller('#/carte/trajet'); } }, 'Trouver un trajet'), ajouter)),
+      h('div', { class: 'deux-boutons' }, h('button', { type: 'button', class: 'bouton secondaire', onclick: () => { choisirSport(id); aller('#/carte/trajet'); } }, 'Trouver un trajet'), ajouter),
+      h('a', { class: 'bouton secondaire', href: '#/quand', onclick: () => choisirQuand(id) }, icone('soleil'), 'Quel jour sortir ?')),
     h('section', { class: 'carte' }, h('h2', {}, '30 derniers jours'),
       h('dl', { class: 'chiffres' }, chiffre('Sorties', nombre(mois.length)), chiffre('Distance', `${nombre(somme('distance'), 1)} km`), chiffre('Temps', duree(somme('duree'))))),
     longue && h('section', { class: 'carte' }, h('h2', {}, 'Mes records'), h('table', {}, h('tbody', {},

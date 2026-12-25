@@ -47,7 +47,7 @@ const spotValide = (s) => objet(s) && identifiant(s.id) && texte(s.nom) && lieu(
 const terrainValide = (t) => objet(t) && identifiant(t.id) && texte(t.nom) && lieu(t) && facultatif(t.notes, texte) && facultatif(t.source, identifiant);
 const heure = (x) => /^([01]\d|2[0-3]):[0-5]\d$/.test(x);
 const seanceValide = (s) => objet(s) && identifiant(s.id) && jourValide(s.date) && facultatif(s.heure, heure) && texte(s.titre) && SPORTS.some((x) => x.id === s.sport) &&
-  positif(s.duree) && facultatif(s.etapes, (l) => liste(l, texte)) && facultatif(s.exercices, (l) => liste(l, identifiant)) && facultatif(s.genre, texte) && facultatif(s.sauts, (x) => typeof x === 'boolean');
+  positif(s.duree) && facultatif(s.etapes, (l) => liste(l, texte)) && facultatif(s.exercices, (l) => liste(l, identifiant)) && facultatif(s.genre, texte) && facultatif(s.sauts, (x) => typeof x === 'boolean') && facultatif(s.grande, (x) => typeof x === 'boolean');
 const creneauValide = (c) => objet(c) && identifiant(c.id) && Number.isInteger(c.jour) && c.jour >= 0 && c.jour <= 6 && texte(c.nom) && heure(c.debut) && heure(c.fin) && facultatif(c.type, texte);
 
 const favoriteValide = (f) => objet(f) && identifiant(f.id) && texte(f.nom) && liste(f.exercices, identifiant) && f.exercices.length > 0;

@@ -53,6 +53,11 @@ const ROUTES = [
   [/^#\/gps$/, 'gps.ecranGps', 'carte'],
   [/^#\/planning$/, 'planning.ecranPlanning', 'journal'],
   [/^#\/coach$/, 'coach.ecranCoach', 'journal'],
+  [/^#\/peche\/noeuds$/, 'noeuds.ecranNoeuds', 'sports'],
+  [/^#\/noeud\/([^/]+)$/, 'noeuds.ecranNoeud', 'sports'],
+  [/^#\/montage\/([^/]+)$/, 'noeuds.ecranMontage', 'sports'],
+  [/^#\/quand$/, 'quand.ecranQuand', 'journal'],
+  [/^#\/grande-sortie$/, 'grande-sortie.ecranGrandeSortie', 'journal'],
   [/^#\/coordination(?:\/(detente|basket))?$/, 'coordination.ecranCoordination', 'sports'],
   [/^#\/reprise$/, 'reprise.ecranReprise', 'journal'],
   [/^#\/souplesse$/, 'souplesse.ecranSouplesse', 'sports'],
@@ -78,7 +83,7 @@ const ROUTES = [
   [/^#\/couper\/([^/]+)$/, 'couper.ecranCouper', 'journal'],
 ];
 // Les écrans d'un sport prennent sa couleur.
-const COULEURS = [[/^#\/(basket|shoot|terrain|coordination)/, 'basket'], [/^#\/(muscu|seance|exercice)/, 'muscu'], [/^#\/(peche|spot|prise)/, 'peche']];
+const COULEURS = [[/^#\/(basket|shoot|terrain|coordination)/, 'basket'], [/^#\/(muscu|seance|exercice)/, 'muscu'], [/^#\/(peche|spot|prise|noeud|montage)/, 'peche']];
 // Cinq onglets, avec la pierre « Démarrer » au milieu. « Suivi » réunit le journal et le planning ; les amis sont dans l'accueil.
 const ONGLETS = [['accueil', 'Accueil', 'accueil'], ['carte', 'Carte', 'carte'], ['sports', 'Démarrer', 'jouer'], ['journal', 'Suivi', 'suivi'], ['profil', 'Profil', 'profil']];
 const SUR_PLACE = ['#/amis', '#/planning']; // on y va par un bouton en haut de l'écran : pas de glissement

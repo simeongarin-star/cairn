@@ -392,7 +392,7 @@ body:has(#onglets:not([hidden])) #messages:not(:empty) { padding-bottom: 32px; }
 .petit-sport { display: flex; align-items: center; gap: var(--e3); min-height: 66px; padding: var(--e3); border-radius: var(--arrondi-carte); background: var(--surface); box-shadow: var(--ombre-carte); }
 
 /* Choisir un sport par son dessin */
-.choix-sports { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--e2); }
+.choix-sports { display: grid; grid-template-columns: repeat(auto-fit, minmax(max(4.3rem, calc((100% - 3 * var(--e2)) / 4 - .1px)), 1fr)); gap: var(--e2); }
 .choix-sports > div { position: relative; display: grid; }
 .choix-sports input { position: absolute; width: 1px; height: 1px; min-height: 0; padding: 0; border: 0; opacity: 0; }
 .choix-sports label { display: grid; justify-items: center; align-content: center; gap: var(--e1); min-height: 72px; border-radius: var(--arrondi); background: var(--surface-2); font: var(--gras) var(--texte-petit)/1.1 var(--police-titre); cursor: pointer; }
@@ -591,6 +591,27 @@ body:has(#onglets:not([hidden])) #messages:not(:empty) { padding-bottom: 32px; }
 .recette dd { margin: 0; }
 .classement { display: grid; gap: var(--e3); padding: 0; list-style: none; }
 .classement li { display: grid; gap: var(--e1); }
+/* À emporter, et quel jour sortir. */
+.a-emporter { display: block; }
+.a-emporter > summary { gap: var(--e2); font-size: var(--texte); }
+.cocher { display: grid; padding: 0; margin: 0; list-style: none; }
+.cocher li { display: flex; gap: var(--e3); align-items: flex-start; padding: var(--e2) 0; }
+.cocher li + li { border-top: var(--trait) solid var(--bord); }
+.cocher input { flex: none; width: 24px; height: 24px; margin: 2px 0 0; accent-color: var(--accent); }
+.cocher label { flex: 1; min-width: 0; }
+.cocher .icone { width: 18px; height: 18px; margin-right: 6px; vertical-align: -3px; color: var(--accent); }
+.cocher input:checked + label .fort { text-decoration: line-through; opacity: 0.6; }
+.par-trois .choix-sports { grid-template-columns: repeat(3, 1fr); }
+.chercher-lieu .recherche { margin: 0; }
+.chercher-lieu .recherche input { min-height: var(--touche); border: var(--trait) solid var(--bord-champ); box-shadow: none; }
+.jour-meteo > summary { gap: var(--e3); padding: var(--e2) 0; font: inherit; }
+.niveau-jour { flex: none; width: 5.6em; padding: 6px 0; border-radius: var(--arrondi); background: var(--surface-2); color: var(--encre); font: var(--gras) var(--texte-petit)/1.2 var(--police-titre); text-align: center; }
+.niveau-jour.super { background: var(--ton-rando); color: var(--sur-accent); }
+.niveau-jour.bien { box-shadow: inset 0 0 0 2px var(--ton-rando); }
+.niveau-jour.moyen { box-shadow: inset 0 0 0 2px var(--bord-champ); }
+.niveau-jour.evite { box-shadow: inset 0 0 0 2px var(--danger); color: var(--danger); }
+.meilleur-jour h2 { font-size: var(--texte-grand); line-height: 1.15; }
+.paliers.barres.zones li { grid-template-columns: 5em 1fr 4.5em; }
 /* Ma charge, et les fiches de secours. */
 .charge .barre.douce { opacity: 0.45; }
 .trop { color: var(--danger); }

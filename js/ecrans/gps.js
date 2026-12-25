@@ -27,6 +27,7 @@ import { boutonSos } from './sos.js';
 import { consignes, seancePrevue } from './consignes.js';
 import { carteMeteoSortie } from './meteo-sortie.js';
 import { avisCourse } from './charge.js';
+import { eauProche, poserEaux } from './eau.js';
 import { plafondCourse } from '../logique/charge.js';
 import { jourLocal } from '../logique/dates.js';
 import { dansUneMontee, grossesMontees, monteeAAnnoncer, texteMontee } from '../logique/cotes.js';
@@ -213,7 +214,23 @@ function poserTrajet(t) {
   carte.effacer('trajet');
   carte.tracer('trajet', [t.points], { classe: 'choisi' });
   carte.repere('trajet', t.points.at(-1), { classe: 'arrivee', titre: 'Arrivée' });
+  poserEaux(t);
 }
+// « Eau la plus proche » : un détour, puis on retrouve le trajet d'avant d'un seul bouton.
+let eauOuverte = false;
+async function allerBoire(x) {
+  const b = etat.brouillons.gps, p = gps.direct.derniere;
+  if (!b || !p) return;
+  const poser = async (trajet, avant) => { await gps.changerTrajet(trajet); await modifierBrouillon('gps', { avant }); nav = null; situation = null; enRoute = true; if (ecran) { carte.effacer('trajet'); carte.effacer('eaux'); } actualiser?.(); };
+  let t = null;
+  try { message('Je cherche le chemin…'); t = { ...await itineraire([[p.lat, p.lon], [x.lat, x.lon]], PROFILS[b.sport]?.[0][0] ?? 'trekking'), nom: 'Vers l’eau', sport: b.sport, versEau: true }; } catch (e) { message(`${e.message} Sur la carte, la goutte te montre où aller.`); return; }
+  if (!etat.brouillons.gps) return; // sortie terminée pendant le calcul
+  const avant = (b.trajet?.versEau ? b.avant : b.trajet) ?? null; // une 2e fontaine ne remplace pas ton vrai trajet
+  eauOuverte = false;
+  await poser(t, avant);
+  dire(`Je te guide vers l’eau, à ${metresLisibles(t.distance * 1000).replace(' km', ' kilomètres').replace(' m', ' mètres')}.`);
+}
+const reprendreTrajet = () => essayer(async () => { const avant = etat.brouillons.gps.avant ?? null; await gps.changerTrajet(avant); await modifierBrouillon('gps', { avant: null }); nav = null; situation = null; enRoute = false; carte.effacer('trajet'); actualiser?.(); message(avant ? 'Tu as retrouvé ton trajet.' : 'Guidage arrêté. Ta sortie continue.'); });
 
 // Ce que l'écran bloqué montre en grand.
 function chiffresBloques() {
@@ -277,6 +294,9 @@ export function ecranGps({ aller, rafraichir }) {
       b.trajet && h('p', { class: 'discret' }, 'Ça remplace le trajet que tu suis.'),
       h('button', { type: 'button', class: 'lien', onclick: () => { retourOuvert = false; rafraichir(); } }, 'Fermer'))
       : h('button', { type: 'button', class: 'bouton secondaire', id: 'ramener', onclick: () => { retourOuvert = true; rafraichir(); } }, icone('accueil'), 'Ramène-moi au départ'),
+    (b.avant || b.trajet?.versEau) && h('button', { type: 'button', class: 'bouton', id: 'reprendre-trajet', onclick: reprendreTrajet }, b.avant ? 'Reprendre mon trajet' : 'Arrêter de me guider'),
+    eauOuverte ? h('div', { class: 'encadre' }, h('p', { class: 'fort' }, 'Eau la plus proche'), eauProche(gps.direct.derniere, allerBoire, rafraichir), h('button', { type: 'button', class: 'lien', onclick: () => { eauOuverte = false; rafraichir(); } }, 'Fermer'))
+      : h('button', { type: 'button', class: 'bouton secondaire', id: 'eau-proche', onclick: () => { eauOuverte = true; rafraichir(); } }, icone('goutte'), 'Eau la plus proche'),
     h('a', { class: 'lien', href: '#/carte' }, 'Voir la carte sans arrêter'))] };
 }
 
