@@ -36,6 +36,11 @@ Puis ouvrir http://localhost:8123.
 | les règles et les conseils du coach | `app/js/config/coach.js` |
 | la charge : points par sport, limites, repos | `app/js/config/charge.js` |
 | les fiches de premiers secours | `app/js/config/secours.js` |
+| les nœuds de pêche et les montages (textes) | `app/js/config/noeuds.js` (dessins : `app/js/logique/noeuds.js`) |
+| ce qu'il faut emporter, l'eau et le casse-croûte | `app/js/config/sac.js` |
+| le choix du meilleur jour | `app/js/config/quand.js` |
+| la préparation d'une grande sortie | `app/js/config/grande-sortie.js` |
+| les fontaines et robinets d'eau potable | `node outils/eau.mjs`, une ou deux fois par an, puis `npm run preparer` |
 | les seuils de chaleur, de froid, de vent et l’eau | `app/js/config/temps.js` |
 | les couleurs (sports, rangs), polices, espacements, arrondis | `app/style/variables.css` |
 | les hauts de page colorés des sports | `app/js/interface/bandeau.js` |
@@ -98,14 +103,14 @@ Tous gratuits et sans clé. Ils sont dans `app/js/config/cartes.js` et `app/js/p
 |---|---|---|
 | OpenStreetMap, OpenTopoMap, IGN | fonds de carte et satellite | la zone affichée |
 | Waymarked Trails, IGN | circuits de rando et de vélo, altitudes | la zone affichée, le tracé du circuit ouvert |
-| IGN Géoplateforme | recherche de lieux (France) | le texte cherché |
+| IGN Géoplateforme | recherche de lieux, d'étangs et de rivières (France) | le texte cherché ; sur la carte de pêche, aussi le milieu de la carte, arrondi à 10 km |
 | BRouter | trajets, boucles, nouveau chemin si on se trompe, retour au départ | le départ, les points choisis, l'arrivée ; ta position au moment du nouveau calcul |
-| Open-Meteo | météo de pêche, orage, pluie, nuit, chaleur, froid et vent avant une sortie | une position arrondie à 10 km |
+| Open-Meteo | météo de pêche, orage, pluie, nuit, chaleur, froid et vent avant une sortie, meilleur jour pour sortir | une position arrondie à 10 km |
 | IGN (BD TOPO) | reconnaître la rivière ou le lac, placer les étangs | le point touché, la zone affichée sur la carte de pêche |
 | Géo-IDE (État) | catégorie de pêche 1 ou 2 | la zone autour du point |
 | equipements.sports.gouv.fr | terrains de basket, sites de pêche | la zone cherchée |
 
-Les poissons trouvés dans les rivières (Hub'Eau, OFB, Licence Ouverte) sont dans l'appli, `app/donnees/poissons.json` : personne ne sait où tu regardes.
+Les poissons trouvés dans les rivières (Hub'Eau, OFB, Licence Ouverte) sont dans l'appli, `app/donnees/poissons.json` : personne ne sait où tu regardes. Pareil pour les points d'eau potable, `app/donnees/eau.json` (© les contributeurs d'OpenStreetMap, licence ODbL).
 
 BRouter et Waymarked Trails sont tenus par des bénévoles, sans limite d'usage publiée : l'appli envoie une demande à la fois et garde les réponses en mémoire. Seule la carte IGN d'un trajet choisi peut être gardée pour le hors-ligne (`js/logique/tuiles.js`, licence ouverte), jamais celle d'OpenStreetMap, qui l'interdit.
 

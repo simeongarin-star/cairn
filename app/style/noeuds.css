@@ -1,0 +1,29 @@
+/* Le guide des nœuds : les fils, et les montages de haut en bas. */
+.noeud { display: block; width: 100%; height: auto; border-radius: var(--arrondi); background: var(--surface-2); }
+.fil, .fil-bord { fill: none; stroke-linejoin: round; }
+.fil { stroke-width: 6; stroke-linecap: round; stroke: var(--ton-peche); }
+.fil-bord { stroke-width: 12; stroke-linecap: butt; stroke: var(--surface-2); }
+.fil.fluo { stroke: var(--ton-basket); stroke-width: 8; }
+.fil-bord.fluo { stroke-width: 14; }
+.fil.metal { stroke: var(--encre-2); stroke-width: 7; }
+.pas-noeud { gap: var(--e3); }
+.consigne-noeud { min-height: 4.2em; font-size: var(--texte-moyen); line-height: 1.4; }
+.pas-noeud .lien { justify-self: center; gap: var(--e1); }
+.pas-noeud .lien .icone { width: 18px; height: 18px; }
+.besoins { display: grid; gap: var(--e2); }
+.besoins .bouton { justify-content: space-between; text-align: left; }
+.mini-noeud { flex: none; width: 92px; }
+.mini-noeud .fil { stroke-width: 9; }
+.mini-noeud .fil-bord { stroke-width: 15; }
+.montage { display: grid; padding: 0; margin: 0; list-style: none; overflow: hidden; }
+.montage li { display: flex; gap: var(--e3); align-items: center; padding: var(--e3) 0; overflow: hidden; }
+.montage p { margin: 0; }
+.montage .pousse { display: grid; gap: var(--e1); justify-items: start; }
+.piece { flex: none; width: 48px; height: 56px; overflow: visible; }
+.piece-fil { stroke-width: 3; stroke: var(--ton-peche); }
+.piece-fil.fluo { stroke: var(--ton-basket); }
+.piece-pleine { fill: var(--accent); }
+.piece-trait { fill: none; stroke: var(--surface); stroke-width: 2; }
+.piece-metal { fill: none; stroke: var(--encre-2); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.piece-metal.pleine { fill: var(--encre-2); }
+.piece-vive { fill: var(--ton-basket); stroke: var(--surface); stroke-width: 1.5; }

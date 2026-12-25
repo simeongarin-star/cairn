@@ -25,6 +25,7 @@ import { ecrireGpx, lireGpx } from '../logique/gpx.js';
 import { jourLocal, ajouterJours } from '../logique/dates.js';
 import { nombre, duree } from '../logique/nombres.js';
 import { preparerSortie } from './sortie-prete.js';
+import { auBougerEau, carteEauTrajet, panneauEau } from './eau.js';
 
 // Gardé en mémoire tant que l'appli est ouverte.
 const vue = { sport: 'velo', profil: 'trekking', genre: 'boucle', km: 20, cote: '', etapes: [], depart: null, arrivee: null, cible: 'depart',
@@ -41,7 +42,7 @@ const aller = (adresse) => { location.hash = adresse; };
 const entetePanneau = (titre, retour) => h('div', { class: 'panneau-titre' }, h('a', { class: 'rond', href: retour, 'aria-label': 'Retour' }, icone('gauche')), h('h2', {}, titre));
 
 export function ecranCarte({ id: panneau = 'accueil', rafraichir }) {
-  const PANNEAUX = { accueil, fonds, trajet: planifier, resultat, circuits, favoris, sorties };
+  const PANNEAUX = { accueil, fonds, trajet: planifier, resultat, circuits, favoris, sorties, eau };
   if (!PANNEAUX[panneau]) return null;
   if (panneau === 'resultat' && !vue.options.length) return null;
   const sur = () => location.hash.startsWith('#/carte'); // ne pas toucher à un autre écran pendant l'attente
@@ -65,8 +66,8 @@ export function ecranCarte({ id: panneau = 'accueil', rafraichir }) {
     rafraichir();
   } : null;
   const chezSoi = panneau === 'accueil';
-  const zone = carte.plan({ auTap: placer }, h('div', { class: 'carte-haut' }, recherche((r) => { vue.lieu = r; carte.centrer(r.point, 15); aller('#/carte'); rafraichir(); }, vue.lieu?.nom), chezSoi && h('nav', { class: 'puces-ligne glisse', 'aria-label': 'Sur la carte' },
-    [['rando', 'Circuits', 'circuits'], ['boucle', 'Créer un trajet', 'trajet'], ['coeur', 'Mes trajets', 'favoris'], ['suivi', 'Mes sorties', 'sorties']].map(([dessin, texte, ou]) => h('a', { class: 'puce', href: `#/carte/${ou}` }, icone(dessin), texte)))),
+  const zone = carte.plan({ auTap: placer, auBouger: panneau === 'eau' ? auBougerEau(rafraichir) : null }, h('div', { class: 'carte-haut' }, recherche((r) => { vue.lieu = r; carte.centrer(r.point, 15); aller('#/carte'); rafraichir(); }, vue.lieu?.nom), chezSoi && h('nav', { class: 'puces-ligne glisse', 'aria-label': 'Sur la carte' },
+    [['rando', 'Circuits', 'circuits'], ['boucle', 'Créer un trajet', 'trajet'], ['coeur', 'Mes trajets', 'favoris'], ['goutte', 'Eau potable', 'eau'], ['suivi', 'Mes sorties', 'sorties']].map(([dessin, texte, ou]) => h('a', { class: 'puce', href: `#/carte/${ou}` }, icone(dessin), texte)))),
     h('div', { class: `carte-boutons${chezSoi ? ' sous-puces' : ''}` },
       h('a', { class: 'rond', href: panneau === 'fonds' ? '#/carte' : '#/carte/fonds', 'aria-label': 'Changer de carte' }, icone('calques')),
       h('button', { type: 'button', class: 'rond', id: 'me-situer', 'aria-label': 'Ma position', onclick: () => patienter('Recherche de ta position…', async () => {
@@ -90,6 +91,10 @@ function accueil({ rafraichir }) {
       h('button', { type: 'button', class: 'lien', onclick: () => { vue.lieu = null; rafraichir(); } }, 'Effacer')),
   ];
 }
+
+const eau = ({ rafraichir, patienter }) => [entetePanneau('Eau potable', '#/carte'), panneauEau({ rafraichir, moi: vue.moi,
+  seSituer: () => patienter('Recherche de ta position…', async () => { vue.moi = await positionActuelle(); carte.centrer([vue.moi.lat, vue.moi.lon], 14); }),
+  allerVers: (arrivee) => { Object.assign(vue, { genre: 'aller', arrivee, cible: 'depart' }); aller('#/carte/trajet'); } })];
 
 function fonds({ rafraichir }) {
   const c = choixCarte(), f = FONDS.find((x) => x.id === c.fond);
@@ -178,6 +183,7 @@ function resultat({ rafraichir, patienter }) {
     h('dl', { class: 'chiffres' }, chiffre('Distance', `${nombre(t.distance, 1)} km`), t.denivele !== null && chiffre('Montée', `${nombre(t.denivele)} m`), chiffre('Temps', duree(temps.minutes))),
     h('button', { type: 'button', class: 'bouton haut', onclick: () => { preparerSortie(t.sport, t); aller('#/gps'); } }, icone('jouer'), 'Suivre ce trajet'),
     altitude([t.points]),
+    carteEauTrajet(t, rafraichir),
     h('div', { class: 'deux-boutons' },
       garde ? h('button', { type: 'button', class: 'bouton secondaire', onclick: () => essayer(async () => { const annuler = await supprimerTrajet(t.id); if (estGardee(t.id)) await oublierCarte(t, etat.trajets); message('Trajet retiré.', 'Annuler', annuler); }) }, 'Retirer')
         : h('button', { type: 'button', class: 'bouton secondaire', onclick: () => essayer(async () => { t.id = nouvelId(); const { retour: _, ...propre } = t; await enregistrerTrajet(propre); message('Trajet gardé dans « Mes trajets ».'); }) }, 'Garder'),

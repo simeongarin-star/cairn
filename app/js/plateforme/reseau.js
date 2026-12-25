@@ -8,6 +8,7 @@ import { lireMeteo } from '../logique/meteo-peche.js';
 import { lireMeteoSortie } from '../logique/meteo-sortie.js';
 import { regrouperTerrains } from '../logique/terrains.js';
 import { lireLieu, lirePlans } from '../logique/releves.js';
+import { desserrer } from '../logique/eau-potable.js';
 import { DEPARTEMENTS, adresseCategorie } from '../config/peche.js';
 
 export class ErreurReseau extends Error {}
@@ -76,6 +77,16 @@ export async function chercherLieu(texte) {
   }).filter((x, i, l) => l.findIndex((y) => y.nom === x.nom && y.detail === x.detail) === i);
 }
 
+// Les étangs, lacs et rivières de l'IGN par leur nom. pres : le milieu de la carte, arrondi à 10 km, pour montrer d'abord les plus proches.
+export async function chercherEaux(texte, pres) {
+  const lire = async (category) => {
+    const j = await demander(`https://data.geopf.fr/geocodage/search?q=${encodeURIComponent(texte)}&index=poi&category=${encodeURIComponent(category)}&limit=5&lat=${pres[0].toFixed(1)}&lon=${pres[1].toFixed(1)}`, 10);
+    return (j.features ?? []).map((f) => ({ nom: [f.properties.toponym ?? f.properties.name].flat()[0], ville: [f.properties.city].flat()[0] ?? null, point: [f.geometry.coordinates[1], f.geometry.coordinates[0]] })).filter((x, i, l) => x.nom && l.findIndex((y) => y.nom === x.nom && y.ville === x.ville) === i);
+  };
+  const [plans, cours] = await Promise.all([lire('plan d\'eau'), lire('cours d\'eau')]);
+  return { plans, cours };
+}
+
 const wmt = (type) => `https://${type}.waymarkedtrails.org/api/v1`;
 export async function sentiersIci(type, sudOuest, nordEst) {
   const [a, b] = [versMercator(sudOuest), versMercator(nordEst)];
@@ -129,9 +140,9 @@ export async function meteoIci([lat, lon]) {
   return `${TEMPS.find(([n]) => c.weather_code <= n)?.[1] ?? 'Variable'}, ${Math.round(c.temperature_2m)} °C, vent ${Math.round(c.wind_speed_10m)} km/h, ${Math.round(c.surface_pressure)} hPa`;
 }
 
-// Avant une sortie : orage, pluie et coucher du soleil, aujourd'hui et demain. Position arrondie à 10 km elle aussi.
-export async function meteoSortie([lat, lon]) {
-  const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat.toFixed(1)}&longitude=${lon.toFixed(1)}&hourly=temperature_2m,apparent_temperature,precipitation,precipitation_probability,weather_code,wind_speed_10m,wind_gusts_10m&daily=sunrise,sunset&forecast_days=2&timezone=auto`;
+// Avant une sortie : orage, pluie et coucher du soleil, aujourd'hui et demain (ou 7 jours). Position arrondie à 10 km elle aussi.
+export async function meteoSortie([lat, lon], jours = 2) {
+  const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat.toFixed(1)}&longitude=${lon.toFixed(1)}&hourly=temperature_2m,apparent_temperature,precipitation,precipitation_probability,weather_code,wind_speed_10m,wind_gusts_10m&daily=sunrise,sunset&forecast_days=${jours}&timezone=auto`;
   const meteo = lireMeteoSortie(await demander(url, 12));
   memoire.delete(url);
   return meteo;
@@ -214,13 +225,15 @@ export async function plansEau([s, o], [n, e]) {
   return lirePlans(j.features ?? []);
 }
 // Les relevés de poissons de toute la France sont dans l'appli (donnees/poissons.json) : chercher un poisson ne dit à personne où tu regardes.
-let releves = null;
-export function relevesFrance() {
-  releves ??= (async () => {
-    const r = await fetch(new URL('../../donnees/poissons.json', import.meta.url));
-    if (!r.ok) throw new ErreurReseau('Les relevés de poissons ne se chargent pas. Réessaie.');
-    const j = await r.json();
-    return { date: j.date, lieux: j.lieux.map(lireLieu) };
-  })().catch((e) => { releves = null; throw e; });
-  return releves;
+// Pareil pour l'eau potable (donnees/eau.json).
+const fichiers = new Map();
+function fichierFrance(nom, quoi, lire) {
+  if (!fichiers.has(nom)) fichiers.set(nom, (async () => {
+    const r = await fetch(new URL(`../../donnees/${nom}.json`, import.meta.url)).catch(() => null);
+    if (!r?.ok) throw new ErreurReseau(`${quoi} ne se chargent pas. Réessaie.`);
+    return lire(await r.json());
+  })().catch((e) => { fichiers.delete(nom); throw e; }));
+  return fichiers.get(nom);
 }
+export const relevesFrance = () => fichierFrance('poissons', 'Les relevés de poissons', (j) => ({ date: j.date, lieux: j.lieux.map(lireLieu) }));
+export const eauFrance = () => fichierFrance('eau', 'Les points d’eau', (j) => ({ date: j.date, points: desserrer(j.points) }));
