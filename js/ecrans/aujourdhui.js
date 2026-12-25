@@ -18,6 +18,7 @@ import { ajouterJours, debutSemaine, jourLocal } from '../logique/dates.js';
 import { duree } from '../logique/nombres.js';
 import { objectifSemaine, derniereSauvegarde, premiersPasCaches, cacherPremiersPas } from '../plateforme/preferences.js';
 import { enPause, pauses } from './pauses.js';
+import { avisCalendrier } from './calendrier.js';
 import { enCours, toutesEnCours, carteReprise, rangeeSports } from './lancer.js';
 
 export const vuesAccueil = () => amisPossibles() && vues('Accueil', [['#/accueil', 'Moi'], ['#/amis', 'Mes amis', demandesRecues() > 0 && 'Nouvelle demande']]);
@@ -75,6 +76,7 @@ export function ecranAujourdhui({ aller, rafraichir }) {
     toutesEnCours().slice(1).map(carteReprise),
     vuesAccueil(),
     aSauvegarder && h('a', { class: 'carte avis identite', href: '#/reglages' }, h('span', { class: 'pousse' }, h('span', { class: 'fort bloc' }, 'Sauvegarde tes données'), h('span', { class: 'discret' }, 'Elles n’existent que sur ce téléphone.')), icone('droite')),
+    avisCalendrier(),
     debute && premiersPas(rafraichir),
     semaine(),
     rang(c),

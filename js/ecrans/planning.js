@@ -14,9 +14,7 @@ import { commencerGuidee, listeEtapes } from './consignes.js';
 import { preparerSortie } from './gps.js';
 import { vuesSuivi } from '../interface/vues.js';
 import { raccourcis } from '../interface/bandeau.js';
-import { creerCalendrier, RAPPELS } from '../logique/calendrier.js';
-import { exporterFichier } from '../plateforme/fichiers.js';
-import { rappelCalendrier, choisirRappelCalendrier } from '../plateforme/preferences.js';
+import { avisCalendrier } from './calendrier.js';
 
 const JOURS = ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi', 'Dimanche'];
 const vue = { decalage: 0 };
@@ -37,6 +35,7 @@ export function ecranPlanning({ rafraichir }) {
     !etat.seances.some((s) => s.date >= aujourdhui) && h('section', { class: 'carte' }, h('h2', {}, 'Un programme à ta mesure'), h('p', { class: 'discret' }, 'Dis ton objectif et tes jours libres : l’appli place tes séances autour de tes cours, avec assez de repos.'),
       h('a', { class: 'bouton', href: '#/planning/programme' }, 'Créer mon programme')),
     etat.brouillons.guidee && h('a', { class: 'bouton', href: '#/guidee' }, 'Reprendre ma séance en cours'),
+    avisCalendrier(),
     vue.decalage === 0 && carteRatees(aujourdhui),
     h('section', { class: 'carte' },
       h('div', { class: 'periode' },
@@ -151,22 +150,6 @@ export function ecranEmploi({ rafraichir }) {
         h('span', { class: 'pousse' }, h('span', { class: 'fort bloc' }, c.nom), h('span', { class: 'discret' }, `${hh(c.debut)} – ${hh(c.fin)}`)), icone('droite')))))); })),
     etat.profil && formulaire,
     h('p', { class: 'discret' }, 'L’assistant place tes séances autour de ces créneaux et évite les gros sauts les jours de club.')] };
-}
-
-// Le planning dans le calendrier du téléphone, qui sait rappeler même quand Cairn est fermé.
-export const seancesAVenir = () => etat.seances.filter((s) => s.date >= jourLocal() && !s.laissee && !estFaite(s, etat.activites)).sort((a, b) => a.date.localeCompare(b.date) || parHeure(a, b));
-export function ecranCalendrier({ rafraichir }) {
-  const l = seancesAVenir();
-  return { titre: 'Dans mon calendrier', retour: '#/planning', contenu: l.length ? [
-    h('section', { class: 'carte' }, h('p', {}, `${pluriel(l.length, 'séance')} à venir. Le calendrier de ton téléphone te préviendra, même si Cairn est fermé.`),
-      h('h2', {}, 'Me rappeler'), segments('Rappel', RAPPELS, rappelCalendrier(), (x) => { choisirRappelCalendrier(x); rafraichir(); }),
-      l.some((s) => !s.heure) && h('p', { class: 'discret' }, 'Les séances sans heure sont notées sur toute la journée, avec un rappel à 9 h.'),
-      h('button', { type: 'button', class: 'bouton', id: 'exporter-calendrier', onclick: () => essayer(async () => {
-        if (await exporterFichier('cairn-planning.ics', creerCalendrier(l, { rappel: rappelCalendrier() }), 'text/calendar')) message('Fichier prêt. Ouvre-le avec ton calendrier.');
-      }) }, 'Envoyer vers mon calendrier')),
-    h('section', { class: 'carte' }, h('h2', {}, 'Comment faire'), h('ol', { class: 'etapes' }, ['Choisis Calendrier s’il est proposé. Sinon, enregistre le fichier, puis ouvre-le.', 'Range les séances dans un calendrier à part, nommé Cairn : tu pourras tout enlever d’un coup.',
-      'Si ton programme change, supprime ce calendrier et recommence : il ne se met pas à jour tout seul.'].map((x) => h('li', {}, x))))]
-    : h('section', { class: 'carte vide' }, h('p', {}, 'Aucune séance à venir. Crée ton programme ou ajoute une séance.'), h('a', { class: 'bouton', href: '#/planning/programme' }, 'Créer mon programme')) };
 }
 
 export function ecranSeancePrevue({ id, aller }) {
