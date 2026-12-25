@@ -1,14 +1,14 @@
 import { h } from '../interface/dom.js';
-import { champ, choix, saisieNombre, montrerErreurs } from '../interface/champs.js';
+import { champ, choix, segments, saisieNombre, montrerErreurs } from '../interface/champs.js';
 import { icone } from '../interface/icones.js';
 import { essayer, message } from '../interface/message.js';
 import { dateCourte, pluriel } from '../interface/textes.js';
 import * as carte from '../interface/carte.js';
 import { etat, modifierBrouillon } from '../donnees/magasin.js';
-import { ESPECES } from '../config/peche.js';
+import { ESPECES, LIMITES } from '../config/peche.js';
 import { REGLES_LOCALES } from '../config/peche-locale.js';
 import { reglesPeche, choisirReglesPeche } from '../plateforme/preferences.js';
-import { records, erreursPrise, carnet, ouverture, avisTaille } from '../logique/peche.js';
+import { records, erreursPrise, carnet, ouverture, avisTaille, limitesDuJour, avisLimite, reglesPerimees } from '../logique/peche.js';
 import { trierRecentes } from '../logique/journal.js';
 import { jourLocal, dateHeureLocale, dateHeureValide } from '../logique/dates.js';
 import { lireNombre, nombre } from '../logique/nombres.js';
@@ -21,11 +21,12 @@ import { galerie } from './carnet.js';
 import { poserSpots } from './spots.js';
 
 const nomSpot = (id) => etat.spots.find((s) => s.id === id)?.nom;
-const textePrise = (p) => [p.heure?.replace(/^0/, '').replace(':', ' h '), p.taille && `${nombre(p.taille, 1)} cm`, p.poids && `${nombre(p.poids, 2)} kg`, p.leurre].filter(Boolean).join(' · ');
-const listePrises = (prises, surRetrait, prevenir = null) => h('ul', { class: 'liste' }, prises.map((p, i) => h('li', { class: 'ligne' },
+const textePrise = (p) => [p.gardee === true ? 'Gardé' : p.gardee === false && 'Relâché', p.heure?.replace(/^0/, '').replace(':', ' h '), p.taille && `${nombre(p.taille, 1)} cm`, p.poids && `${nombre(p.poids, 2)} kg`, p.leurre].filter(Boolean).join(' · ');
+const listePrises = (prises, surRetrait, prevenir = null, surSort = null) => h('ul', { class: 'liste' }, prises.map((p, i) => h('li', { class: 'ligne prise' },
   p.photo && h('img', { class: 'photo-prise', src: p.photo, alt: `Photo : ${p.espece}` }),
-  h('span', { class: 'pousse' }, h('span', { class: 'fort bloc' }, p.espece), h('span', { class: 'discret' }, textePrise(p)), prevenir?.(p) && h('span', { class: 'bloc avertissement' }, prevenir(p))),
-  surRetrait && h('button', { type: 'button', class: 'lien', 'aria-label': `Retirer ${p.espece}`, onclick: () => surRetrait(i) }, 'Retirer'))));
+  h('span', { class: 'pousse' }, h('span', { class: 'fort bloc' }, p.espece), h('span', { class: 'discret' }, textePrise(p))),
+  surSort && h('button', { type: 'button', class: 'lien', 'aria-label': `${p.espece} : noter ${p.gardee ? 'relâché' : 'gardé'}`, onclick: () => surSort(i) }, p.gardee ? 'Relâcher' : 'Garder'),
+  surRetrait && h('button', { type: 'button', class: 'lien', 'aria-label': `Retirer ${p.espece}`, onclick: () => surRetrait(i) }, 'Retirer'), prevenir?.(p) && h('span', { class: 'avertissement' }, prevenir(p)))));
 
 export function ecranPeche({ aller }) {
   const sorties = trierRecentes(etat.activites.filter((a) => a.peche)), r = records(sorties), b = etat.brouillons.peche, prises = carnet(sorties);
@@ -61,7 +62,10 @@ export function ecranSortiePeche({ aller }) {
   const b = etat.brouillons.peche;
   if (!b) return null;
   const spot = etat.spots.find((s) => s.id === b.spot), departement = b.departement ?? (REGLES_LOCALES[spot?.departement] ? spot.departement : reglesPeche());
-  const prevenir = (p) => avisTaille(REGLES_LOCALES[departement], p, spot ? { eau: spot.eau, categorie: spot.categorie, cours: spot.cours } : {}, b.debut.slice(0, 10));
+  const ouEau = spot?.eau, limites = ouEau === 'mer' ? [] : REGLES_LOCALES[departement]?.limites ?? LIMITES, jour = b.debut.slice(0, 10);
+  // La limite vaut pour la journée entière : on compte aussi les autres sorties du jour.
+  const duJour = () => [...etat.activites.filter((a) => a.peche && a.debut.startsWith(jour) && a.id !== b.original?.id).flatMap((a) => a.peche.prises), ...etat.brouillons.peche.prises];
+  const prevenir = (p) => p.gardee !== false && avisTaille(REGLES_LOCALES[departement], p, spot ? { eau: spot.eau, categorie: spot.categorie, cours: spot.cours } : {}, b.debut.slice(0, 10));
   const garder = (x) => essayer(() => modifierBrouillon('peche', x)), noter = (cle) => (e) => essayer(() => modifierBrouillon('peche', { [cle]: e.target.value, dernier: Date.now() }, { silencieux: true }));
   const meteo = h('input', { type: 'text', maxlength: 120, value: b.meteo ?? '', placeholder: 'Nuageux, 12 °C, peu de vent', onchange: noter('meteo') });
   const infos = h('section', { class: 'carte' }, h('h2', {}, 'La sortie'),
@@ -85,23 +89,31 @@ export function ecranSortiePeche({ aller }) {
     try { photo = await photoAPublier(fichier.files[0], { cote: 1000, octets: 140000 }); apercu.textContent = 'Photo ajoutée.'; } catch { message('Cette photo ne s’ouvre pas. Essaie une autre image.'); }
   }) });
   const tropPetit = h('p', { class: 'avertissement fort', role: 'status' });
-  const verifier = () => { const v = new FormData(prise); tropPetit.textContent = prevenir({ espece: v.get('espece'), taille: lireNombre(v.get('taille')) }) ?? ''; };
+  const verifier = () => { const v = new FormData(prise), espece = v.get('espece'); tropPetit.textContent = [avisTaille(REGLES_LOCALES[departement], { espece, taille: lireNombre(v.get('taille')) }, spot ? { eau: spot.eau, categorie: spot.categorie, cours: spot.cours } : {}, jour), gardee && avisLimite(limites, duJour(), espece)].filter(Boolean).join(' '); };
+  let gardee = false; // remis à l'eau, sauf si tu dis le contraire
+  const sort = h('div', {}), choisirSort = (v) => { gardee = v === 'oui'; sort.replaceChildren(segments('Ce poisson', [['non', 'Relâché'], ['oui', 'Gardé']], v, (x) => { choisirSort(x); sort.querySelector('[aria-pressed=true]').focus(); verifier(); })); };
+  choisirSort('non');
   const prise = h('form', { class: 'carte', novalidate: true, oninput: verifier, onsubmit: async (e) => {
     e.preventDefault();
-    const v = Object.fromEntries(new FormData(prise)), p = { espece: v.espece.trim(), taille: lireNombre(v.taille), poids: lireNombre(v['poids-prise']), leurre: v.leurre.trim() || null, heure: v['heure-prise'] || null, photo };
+    const v = Object.fromEntries(new FormData(prise)), p = { espece: v.espece.trim(), taille: lireNombre(v.taille), poids: lireNombre(v['poids-prise']), leurre: v.leurre.trim() || null, heure: v['heure-prise'] || null, photo, gardee };
     if (montrerErreurs(prise, erreursPrise(p))) return;
     const propre = Object.fromEntries(Object.entries(p).filter(([, x]) => x !== null));
     await essayer(async () => { await modifierBrouillon('peche', { prises: [...etat.brouillons.peche.prises, propre], dernier: Date.now() }); message(`${propre.espece} : c’est noté.`); });
   } }, h('h2', {}, 'Ajouter une prise'),
     champ('Espèce', h('input', { type: 'text', list: 'especes', maxlength: 40, autocomplete: 'off' }), { id: 'espece' }), h('datalist', { id: 'especes' }, ESPECES.map((x) => h('option', { value: x }))),
     h('div', { class: 'deux' }, champ('Taille (cm)', saisieNombre(null), { id: 'taille', aide: 'Facultatif' }), champ('Poids (kg)', saisieNombre(null), { id: 'poids-prise', aide: 'Facultatif' })),
-    tropPetit,
+    h('p', { class: 'fort' }, 'Tu en fais quoi ?'), sort, tropPetit,
     champ('Heure', h('input', { type: 'time', value: b.original ? '' : dateHeureLocale().slice(11) }), { id: 'heure-prise', aide: 'Facultatif. Sert à trouver tes meilleures heures.' }),
     champ('Leurre ou appât', h('input', { type: 'text', maxlength: 60, value: b.prises.at(-1)?.leurre ?? '' }), { id: 'leurre', aide: 'Facultatif' }),
     fichier, h('label', { class: 'bouton secondaire', for: 'photo-prise' }, 'Ajouter une photo'), apercu,
     h('button', { class: 'bouton' }, 'Noter la prise'));
+  const compte = limitesDuJour(limites, duJour()).filter((l) => l.gardes), locales = REGLES_LOCALES[departement];
+  const carteLimites = compte.length > 0 && h('div', { class: 'encadre' }, h('p', { class: 'fort' }, 'Gardés aujourd’hui'),
+    compte.map((l) => h('p', { class: l.gardes > l.max || l.dont.gardes > l.dont.max ? 'avertissement fort' : null }, `${l.nom} : ${l.gardes} sur ${l.max}${l.dont.gardes ? `, dont ${l.dont.nom} : ${l.dont.gardes} sur ${l.dont.max}` : ''}`)),
+    h('p', { class: 'discret' }, [locales ? `Limites du ${locales.nom}, ${locales.annee}.` : 'Limite nationale en 2e catégorie. Ton département peut être plus strict.', locales && reglesPerimees(locales, jour) && 'Elles ont pu changer : vérifie.', ouEau === 'etang' && 'Dans un étang, c’est le panneau du lieu qui décide.'].filter(Boolean).join(' ')));
   return { titre: b.original ? 'Modifier la sortie' : 'Sortie pêche', retour: '#/peche', contenu: [
-    b.prises.length > 0 && h('section', { class: 'carte' }, h('h2', {}, pluriel(b.prises.length, 'prise')), listePrises(b.prises, (i) => garder({ prises: b.prises.filter((_, n) => n !== i) }), prevenir)),
+    b.prises.length > 0 && h('section', { class: 'carte' }, h('h2', {}, pluriel(b.prises.length, 'prise')), listePrises(b.prises, (i) => garder({ prises: b.prises.filter((_, n) => n !== i) }), prevenir, (i) => { const p = b.prises[i], avis = !p.gardee && avisLimite(limites, duJour(), p.espece); garder({ prises: b.prises.map((x, n) => (n === i ? { ...x, gardee: !x.gardee } : x)) }); if (avis) message(avis, null, null, 8); }),
+      carteLimites),
     prise, infos,
     formulaireFin(b, { retour: '#/peche', aller, details: () => { const x = etat.brouillons.peche; return { sport: 'peche', peche: { prises: x.prises, ...(x.spot && { spot: x.spot }), ...(x.lieu?.trim() && { lieu: x.lieu.trim() }), ...(x.meteo?.trim() && { meteo: x.meteo.trim() }) } }; } })] };
 }

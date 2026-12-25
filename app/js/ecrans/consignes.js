@@ -4,6 +4,7 @@ import { etat } from '../donnees/magasin.js';
 import { BIEN_SAUTER, GESTES } from '../config/coach.js';
 import { aDesSauts } from '../logique/coach.js';
 import { nouvelleSeance, formulaireFin } from './fin-seance.js';
+import { carteGuide } from './guide.js';
 
 export const seancePrevue = (id) => etat.seances.find((s) => s.id === id);
 const bienFaire = (s) => { const l = [...(aDesSauts(s) ? BIEN_SAUTER : []), ...(s.exercices ?? []).map((e) => GESTES[e]).filter(Boolean)]; return l.length > 0 && [h('h3', {}, 'Bien faire'), h('ul', { class: 'puces' }, l.map((t) => h('li', {}, t)))]; };
@@ -31,7 +32,8 @@ export function ecranGuidee({ aller }) {
   if (!b) return null;
   const s = seancePrevue(b.prevue);
   return { titre: s?.titre ?? 'Séance en cours', retour: '#/planning', contenu: [
-    consignes(b.prevue),
+    carteGuide('guidee', s?.etapes, { toutes: true }),
+    consignes(b.prevue, { ouvert: !b.guide }),
     // Aucun appui pendant la séance, donc pas de vrai chrono : on propose la durée prévue.
     formulaireFin({ ...b, duree: b.duree ?? (s && String(s.duree)) }, { retour: '#/planning', aller, details: () => ({ sport: b.sport }) })] };
 }

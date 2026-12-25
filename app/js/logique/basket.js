@@ -1,3 +1,5 @@
+import { lireNombre } from './nombres.js';
+
 // Demi-terrain FIBA, en mètres. (0, 0) = coin gauche, côté panier.
 export const TERRAIN = {
   largeur: 15, profondeur: 11, // on dessine 11 m sur 14 : au-delà, on ne tire presque jamais
@@ -42,6 +44,32 @@ export function positions(tirs, rayon) {
   return groupes;
 }
 
+// Une valeur par séance ; une séance trop courte attend la suivante, pour ne jamais juger sur trois tirs. seances : de la plus ancienne à la plus récente.
+export function progresTirs(seances, zone = 'jeu', minimum = 10) {
+  const points = [];
+  let lot = [];
+  for (const a of seances) {
+    lot = [...lot, ...(a.tirs ?? []).filter((t) => (zone === 'jeu' ? !t.lf : zoneTir(t) === zone))];
+    if (lot.length < minimum) continue;
+    points.push({ date: a.debut.slice(0, 10), valeur: compter(lot).pct, tentes: lot.length });
+    lot = [];
+  }
+  return points;
+}
+
+export const PANIERS = [['deux', 'Tirs à 2 points'], ['trois', 'Tirs à 3 points'], ['lf', 'Lancers francs']];
+const VALEURS = { deux: 2, trois: 3, lf: 1 }, estNote = (x) => x !== null && x !== undefined;
+export const pointsDesTirs = (m) => PANIERS.reduce((t, [c]) => t + VALEURS[c] * (m[c]?.[0] ?? 0), 0);
+// Lit la feuille remplie : { points, rebonds, passes } et seulement ce qui a été rempli en plus.
+export function lireMatch(v) {
+  const m = { points: lireNombre(v.points), rebonds: lireNombre(v.rebonds), passes: lireNombre(v.passes) };
+  for (const c of ['nous', 'eux', 'interceptions', 'contres']) if (estNote(lireNombre(v[c]))) m[c] = lireNombre(v[c]);
+  for (const [c] of PANIERS) { const p = [lireNombre(v[`${c}-ok`]), lireNombre(v[`${c}-total`])]; if (p.some(estNote)) m[c] = p; }
+  if (v.adversaire?.trim()) m.adversaire = v.adversaire.trim();
+  if (m.points === null && PANIERS.some(([c]) => m[c])) m.points = pointsDesTirs(m);
+  return m;
+}
+export const resultatMatch = (m) => (estNote(m.nous) && estNote(m.eux) ? (m.nous > m.eux ? 'Gagné' : m.nous < m.eux ? 'Perdu' : 'Égalité') : null);
 export function moyennesMatchs(activites) {
   const matchs = activites.filter((a) => a.match);
   if (!matchs.length) return null;
@@ -49,12 +77,27 @@ export function moyennesMatchs(activites) {
   return {
     nombre: matchs.length, duree: moyenne((a) => a.duree),
     points: moyenne((a) => a.match.points), rebonds: moyenne((a) => a.match.rebonds), passes: moyenne((a) => a.match.passes),
+    ...Object.fromEntries(['interceptions', 'contres'].map((c) => { const l = matchs.filter((a) => estNote(a.match[c])); return [c, l.length ? l.reduce((t, a) => t + a.match[c], 0) / l.length : null]; })),
+    paniers: PANIERS.map(([c, nom]) => { const l = matchs.filter((a) => a.match[c]), marques = l.reduce((t, a) => t + a.match[c][0], 0), tentes = l.reduce((t, a) => t + a.match[c][1], 0); return { nom, marques, tentes, pct: tentes ? (100 * marques) / tentes : null }; }).filter((p) => p.tentes),
+    resultats: ['Gagné', 'Perdu', 'Égalité'].map((r) => matchs.filter((a) => resultatMatch(a.match) === r).length),
   };
 }
 export function erreursMatch(m) {
   const e = {};
   for (const [c, max] of [['points', 200], ['rebonds', 100], ['passes', 100]]) {
     if (!(Number.isInteger(m[c]) && m[c] >= 0 && m[c] <= max)) e[c] = `Un nombre entier entre 0 et ${max}.`;
+  }
+  for (const [c, max] of [['nous', 300], ['eux', 300], ['interceptions', 50], ['contres', 50]]) if (estNote(m[c]) && !(Number.isInteger(m[c]) && m[c] >= 0 && m[c] <= max)) e[c] = `Un nombre entier entre 0 et ${max}.`;
+  if (!e.nous && !e.eux && estNote(m.nous) !== estNote(m.eux)) e[estNote(m.nous) ? 'eux' : 'nous'] = 'Note les deux scores, ou aucun.';
+  for (const [c] of PANIERS) {
+    if (!m[c]) continue;
+    const [ok, total] = m[c], bon = (x) => Number.isInteger(x) && x >= 0 && x <= 200;
+    if (!bon(ok)) e[`${c}-ok`] = 'Un nombre entier.'; else if (!bon(total)) e[`${c}-total`] = 'Un nombre entier.'; else if (ok > total) e[`${c}-ok`] = 'Plus de tirs marqués que tentés.';
+  }
+  if (!Object.keys(e).length) { // des points impossibles avec les tirs notes : une faute de frappe
+    const des = pointsDesTirs(m), tous = PANIERS.every(([c]) => m[c]);
+    if (tous ? des !== m.points : des > m.points) e.points = `Avec tes tirs, ça fait ${tous ? '' : 'au moins '}${des} points.`;
+    else if (estNote(m.nous) && m.points > m.nous) e.nous = 'Ton équipe a au moins tes points.';
   }
   return e;
 }

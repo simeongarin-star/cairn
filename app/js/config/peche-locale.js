@@ -6,6 +6,8 @@ export const REGLES_LOCALES = {
     nom: 'Puy-de-Dôme', annee: 2026, site: 'https://www.peche63.com/reglementation',
     tailles: ['Brochet : 60 cm', 'Sandre : 50 cm en 2e catégorie', 'Black-bass : 40 cm en 2e catégorie', 'Ombre commun : 35 cm'],
     quotas: ['4 truites, ombles ou ombres par jour, dont 1 ombre au plus', '3 brochets, sandres ou black-bass par jour, dont 2 brochets au plus'],
+    // Les mêmes nombres, pour compter à ta place. À changer en même temps que la ligne du dessus.
+    limites: [{ nom: 'Truites, ombles et ombres', especes: ['truite', 'omble', 'ombre'], max: 4, dont: { nom: 'ombres', espece: 'ombre', max: 1 } }, { nom: 'Brochets, sandres et black-bass', especes: ['brochet', 'sandre', 'black-bass'], max: 3, dont: { nom: 'brochets', espece: 'brochet', max: 2 } }],
     truite: { 1: 'Truite : 20 cm', 2: 'Truite : 23 cm' }, // hors des rivières ci-dessous
     truiteIci: { dore: 'Truite : 23 cm de la source au pont de Sauviat, 30 cm en aval', allier: 'Truite : 30 cm', sioule: 'Truite : 25 cm de la Miouze au barrage de Queuille, 30 cm en aval', 'couze pavin': 'Truite : 23 cm', ance: 'Truite : 23 cm', morge: 'Truite : 23 cm', sioulet: 'Truite : 23 cm', durolle: 'Truite : 23 cm en aval du pont de Gouttenoire', dordogne: 'Truite : 23 cm en aval de La Bourboule' },
     cours: [

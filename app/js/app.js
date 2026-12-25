@@ -10,6 +10,8 @@ import { ecranCompte } from './ecrans/compte.js';
 import { ecranProfil } from './ecrans/profil.js';
 import { ecranProfilModifier } from './ecrans/profil-modifier.js';
 import { ecranStat } from './ecrans/stat.js';
+import { ecranCorps } from './ecrans/corps.js';
+import { ecranBilanImage } from './ecrans/bilan-image.js';
 import { ecranTest } from './ecrans/tests-filmes.js';
 import { ecranAujourdhui } from './ecrans/aujourdhui.js';
 import { toutesEnCours } from './ecrans/lancer.js';
@@ -33,6 +35,7 @@ import { ecranCarnet, ecranPrise } from './ecrans/carnet.js';
 import { ecranTerrains, ecranTerrain, ecranTerrainModifier } from './ecrans/terrains.js';
 import { ecranGuidee } from './ecrans/consignes.js';
 import { ecranStory } from './ecrans/story.js';
+import { ecranCouper } from './ecrans/couper.js';
 import { ecranPlanning, ecranProgramme, ecranEmploi, ecranSeancePrevue } from './ecrans/planning.js';
 import { ecranCalendrier } from './ecrans/calendrier.js';
 import { ecranCoach } from './ecrans/coach.js';
@@ -47,6 +50,7 @@ const ROUTES = [
   [/^#\/stat\/([^/]+)$/, ecranStat, 'profil'],
   [/^#\/test\/([a-z]+)$/, ecranTest, 'profil'],
   [/^#\/modeles$/, ecranModeles, 'profil'],
+  [/^#\/corps$/, ecranCorps, 'profil'],
   [/^#\/basket$/, ecranBasket, 'sports'],
   [/^#\/shoot$/, ecranShoot, 'sports'],
   [/^#\/basket\/terrains$/, ecranTerrains, 'sports'],
@@ -90,6 +94,8 @@ const ROUTES = [
   [/^#\/ami\/([^/]+)$/, ecranAmi, 'accueil'],
   [/^#\/publier\/([^/]+)$/, ecranPublier, 'accueil'],
   [/^#\/story\/([^/]+)$/, ecranStory, 'journal'],
+  [/^#\/bilan\/([^/]+)$/, ecranBilanImage, 'journal'],
+  [/^#\/couper\/([^/]+)$/, ecranCouper, 'journal'],
 ];
 // Les écrans d'un sport prennent sa couleur.
 const COULEURS = [[/^#\/(basket|shoot|terrain)/, 'basket'], [/^#\/(muscu|seance|exercice)/, 'muscu'], [/^#\/(peche|spot|prise)/, 'peche']];

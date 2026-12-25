@@ -32,6 +32,7 @@ export function periode(type, jour, decalage = 0) {
     return { debut, fin: ajouterJours(debut, 6) };
   }
   const [a, m] = jour.split('-').map(Number);
+  if (type === 'annee') return { debut: `${a + decalage}-01-01`, fin: `${a + decalage}-12-31` };
   const iso = (d) => d.toISOString().slice(0, 10);
   return {
     debut: iso(new Date(Date.UTC(a, m - 1 + decalage, 1))),

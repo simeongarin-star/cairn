@@ -3,15 +3,16 @@ import { segments } from '../interface/champs.js';
 import { calendrier } from '../interface/calendrier.js';
 import { icone } from '../interface/icones.js';
 import { etat } from '../donnees/magasin.js';
-import { bilan, filtrer, trierRecentes, objectifAtteint } from '../logique/journal.js';
+import { bilan, parMois, filtrer, trierRecentes, objectifAtteint } from '../logique/journal.js';
 import { barre } from '../interface/jauge.js';
 import { objectifSemaine, choisirObjectif } from '../plateforme/preferences.js';
 import { periode, jourLocal } from '../logique/dates.js';
 import { duree, nombre } from '../logique/nombres.js';
-import { jourCourt, nomPeriode, resumeActivite, nomActivite } from '../interface/textes.js';
+import { jourCourt, nomMois, nomPeriode, resumeActivite, nomActivite } from '../interface/textes.js';
 import { SPORTS } from '../config/sports.js';
 import { vuesSuivi } from '../interface/vues.js';
 import { jeton } from '../interface/seance.js';
+import { lienBilanImage } from './bilan-image.js';
 import { boutonPause, enPause, pauses } from './pauses.js';
 
 // Gardé en mémoire pour retrouver ses filtres en revenant sur l'écran.
@@ -58,20 +59,24 @@ function carteBilan(changer) {
   const avant = bilan(etat.activites, periode(vue.type, jourLocal(), vue.decalage - 1));
   const max = Math.max(1, ...b.parSport.map((x) => x.duree));
   const ecart = b.duree - avant.duree;
-  const nomAvant = vue.type === 'semaine' ? 'la semaine d’avant' : 'le mois d’avant';
+  const nomAvant = { semaine: 'la semaine d’avant', mois: 'le mois d’avant', annee: 'l’année d’avant' }[vue.type];
+  const annee = vue.type === 'annee' ? parMois(etat.activites, p.debut.slice(0, 4)).filter((x) => x.mois <= jourLocal()) : [], maxMois = Math.max(1, ...annee.map((x) => x.duree));
   const chiffre = (valeur, nom) => h('div', {}, h('dt', { class: 'discret' }, nom), h('dd', {}, valeur));
   return h('section', { class: 'carte' },
-    segments('Période', [['semaine', 'Semaine'], ['mois', 'Mois']], vue.type, (type) => changer({ type, decalage: 0 })),
+    segments('Période', [['semaine', 'Semaine'], ['mois', 'Mois'], ['annee', 'Année']], vue.type, (type) => changer({ type, decalage: 0 })),
     h('div', { class: 'periode' },
       h('button', { type: 'button', id: 'periode-avant', class: 'rond', 'aria-label': 'Période précédente', onclick: () => changer({ decalage: vue.decalage - 1 }) }, icone('gauche')),
       h('p', { class: 'fort', 'aria-live': 'polite' }, nomPeriode(vue.type, p)),
       h('button', { type: 'button', id: 'periode-apres', class: 'rond', 'aria-label': 'Période suivante', disabled: vue.decalage >= 0, onclick: () => changer({ decalage: vue.decalage + 1 }) }, icone('droite'))),
-    calendrier(p, new Set(etat.activites.map((a) => a.debut.slice(0, 10))), jourLocal()),
+    vue.type === 'annee' ? b.nombre > 0 && h('ul', { class: 'barres' }, annee.map((x) => h('li', {}, h('span', {}, nomMois(x.mois)), h('span', { class: 'piste' }, x.duree > 0 && h('span', { class: 'barre', largeur: `${(100 * x.duree) / maxMois}%` })), h('span', { class: 'valeur' }, x.duree ? duree(x.duree) : '–'))))
+      : calendrier(p, new Set(etat.activites.map((a) => a.debut.slice(0, 10))), jourLocal()),
     h('dl', { class: 'chiffres' },
-      chiffre(nombre(b.nombre), 'Séances'), chiffre(duree(b.duree), 'Temps'), b.distance > 0 && chiffre(`${nombre(b.distance, 1)} km`, 'Distance'), b.denivele > 0 && vue.type === 'mois' && chiffre(`${nombre(b.denivele)} m`, 'Montée')),
+      chiffre(nombre(b.nombre), 'Séances'), chiffre(duree(b.duree), 'Temps'), b.distance > 0 && chiffre(`${nombre(b.distance, 1)} km`, 'Distance'), b.denivele > 0 && vue.type !== 'semaine' && chiffre(`${nombre(b.denivele)} m`, 'Montée')),
+    vue.type === 'annee' && b.parSport.length > 1 && h('h3', {}, 'Par sport'),
     b.parSport.length > 1 && h('ul', { class: 'barres' }, b.parSport.map((x) => h('li', {},
       h('span', {}, x.sport.nom), h('span', { class: 'piste' }, h('span', { class: 'barre', largeur: `${(100 * x.duree) / max}%` })), h('span', { class: 'valeur' }, duree(x.duree))))),
     h('p', { class: 'discret' }, !b.nombre ? 'Aucune activité sur cette période.'
       : !avant.nombre ? `Rien de noté ${nomAvant}.`
-        : ecart === 0 ? `Autant que ${nomAvant}.` : `${duree(Math.abs(ecart))} de ${ecart > 0 ? 'plus' : 'moins'} que ${nomAvant}.`));
+        : ecart === 0 ? `Autant que ${nomAvant}.` : `${duree(Math.abs(ecart))} de ${ecart > 0 ? 'plus' : 'moins'} que ${nomAvant}.`),
+    vue.type !== 'semaine' && b.nombre > 0 && lienBilanImage(vue.type, p));
 }

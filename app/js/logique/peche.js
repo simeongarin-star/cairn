@@ -126,6 +126,19 @@ export function avisTaille(locales, { espece, taille }, ou = {}, jour = jourLoca
     : `Trop petit : remets-le à l’eau. Il faut au moins ${l.min} cm${l.max > l.min ? `, et jusqu’à ${l.max} selon la rivière` : ''}${l.categorie ? ` en ${l.categorie === '1' ? '1re' : '2e'} catégorie` : ''}.`;
   return [texte, doute].filter(Boolean).join(' ');
 }
+// Où tu en es de la limite du jour. prises : toutes celles du jour ; seules celles que tu gardes comptent.
+const estUn = (nom, espece) => { const n = simple(nom).trim(); return n === espece || n.startsWith(`${espece} `); };
+export function limitesDuJour(limites, prises) {
+  const gardees = prises.filter((p) => p.gardee === true);
+  return limites.map((l) => { const siennes = gardees.filter((p) => l.especes.some((e) => estUn(p.espece, e))); return { ...l, gardes: siennes.length, dont: { ...l.dont, gardes: siennes.filter((p) => estUn(p.espece, l.dont.espece)).length } }; });
+}
+// Avant de garder un poisson de plus : null, ou pourquoi il faut le relâcher.
+export function avisLimite(limites, prises, espece) {
+  const l = limitesDuJour(limites, prises).find((x) => x.especes.some((e) => estUn(espece ?? '', e)));
+  if (!l) return null;
+  if (l.gardes >= l.max) return `Limite du jour atteinte (${l.nom.toLowerCase()} : ${l.max}). Il faut le remettre à l’eau.`;
+  return estUn(espece, l.dont.espece) && l.dont.gardes >= l.dont.max ? `Limite du jour atteinte (${l.dont.nom} : ${l.dont.max}). Il faut le remettre à l’eau.` : null;
+}
 // Ce que le département ajoute aux règles nationales, pour l'eau touchée. null = rien de recopié pour ce département.
 export function reglesIci(locales, { nom, categorie, eau }, site = null, jour = jourLocal()) {
   if (!locales) return null;

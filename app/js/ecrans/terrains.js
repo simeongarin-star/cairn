@@ -11,7 +11,7 @@ import { etat, enregistrerTerrain, supprimerTerrain, nouvelId } from '../donnees
 import { reseau } from '../donnees/amis.js';
 import { parties, coequipiers, habitudes, resumeHabitudes, lireNoms } from '../logique/terrains.js';
 import { trierRecentes } from '../logique/journal.js';
-import { positionActuelle } from '../plateforme/position.js';
+import { positionActuelle, accordPosition } from '../plateforme/position.js';
 import { terrainsAutour } from '../plateforme/reseau.js';
 
 const JOURS = ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi', 'Dimanche'];
@@ -31,7 +31,12 @@ export function champsBasket({ terrain = '', avec = '' }, surChange = () => {}) 
   } }, nom));
   const marquer = () => { const noms = lireNoms(texte.value); boutons.forEach((b, i) => b.setAttribute('aria-pressed', String(noms.some((n) => pareil(n, connus[i]))))); };
   marquer();
-  return h('div', {}, etat.terrains.length > 0 && champ('Terrain', ou, { id: 'terrain-basket' }), champ('Avec qui', texte, { id: 'avec-qui', aide: 'Facultatif. Sépare les prénoms par une virgule.' }),
+  const bloc = h('div', {}), ajouter = h('button', { type: 'button', class: 'lien', id: 'ajouter-terrain', onclick: () => {
+    ajouter.hidden = true;
+    const fermer = () => { bloc.replaceChildren(); ajouter.hidden = false; };
+    bloc.replaceChildren(terrainIci((t) => { ou.append(h('option', { value: t.id }, t.nom)); ou.value = t.id; surChange({ terrain: t.id }); fermer(); }, fermer));
+  } }, 'Ajouter un terrain');
+  return h('div', {}, champ('Terrain', ou, { id: 'terrain-basket' }), ajouter, bloc, champ('Avec qui', texte, { id: 'avec-qui', aide: 'Facultatif. Sépare les prénoms par une virgule.' }),
     boutons.length > 0 && h('div', { class: 'puces-noms', role: 'group', 'aria-label': 'Personnes déjà notées' }, boutons));
 }
 export const detailsBasket = (terrain, avec) => { const noms = lireNoms(avec); return { terrain: terrain || undefined, avec: noms.length ? noms : undefined }; };
@@ -53,6 +58,25 @@ export function carteHabitudes(liste) {
 const boutonPosition = () => h('button', { type: 'button', class: 'rond', 'aria-label': 'Aller à ma position', onclick: async () => {
   try { const p = await positionActuelle(); carte.maPosition(p); carte.centrer([p.lat, p.lon], 14); } catch (e) { message(e.message); }
 } }, icone('position'));
+const viser = { auTap: (p) => carte.centrer(p) }, viseur = () => h('span', { class: 'viseur', 'aria-hidden': 'true' }); // toucher la carte suffit
+const auCentre = () => { const [lat, lon] = carte.centre().map((x) => Math.round(x * 1e5) / 1e5); return { lat, lon }; };
+// Ajoute un terrain sans quitter la séance qu'on est en train de noter.
+function terrainIci(surAjout, fermer) {
+  const nom = h('input', { type: 'text', maxlength: 60, autocomplete: 'off', onkeydown: (e) => { if (e.key === 'Enter') { e.preventDefault(); valider.click(); } } });
+  const valider = h('button', { type: 'button', class: 'bouton', onclick: () => occuper(valider, async () => {
+    if (montrerErreurs(bloc, nom.value.trim() ? {} : { 'nouveau-terrain': 'Donne un nom à ce terrain.' })) return;
+    const t = { id: nouvelId(), nom: nom.value.trim(), notes: '', ...auCentre() };
+    await enregistrerTerrain(t, { silencieux: true });
+    surAjout(t);
+    message('Terrain ajouté.');
+  }) }, 'Ajouter ce terrain');
+  const bloc = h('div', { class: 'encadre pile', id: 'bloc-terrain' }, champ('Nom du terrain', nom, { id: 'nouveau-terrain' }),
+    h('p', { class: 'discret' }, 'Touche la carte là où il est. Si tu y es, touche le bouton de position.'),
+    carte.plan({ classe: 'plan-moyen', ...viser }, viseur(), h('div', { class: 'carte-boutons bas' }, carte.boutonFond(), boutonPosition())),
+    valider, h('button', { type: 'button', class: 'lien', onclick: fermer }, 'Annuler'));
+  accordPosition().then(async (x) => { if (x !== 'granted') return; const p = await positionActuelle(); if (bloc.isConnected) { carte.maPosition(p); carte.centrer([p.lat, p.lon], 17); } }).catch(() => {}); // sans position, on place à la main
+  return bloc;
+}
 const poserTerrains = (aller) => etat.terrains.forEach((t) => carte.repere('spots', [t.lat, t.lon], { classe: 'spot', titre: t.nom, auClic: () => aller(adresse(t.id)) }));
 
 const vue = { trouves: null, choisi: null };
@@ -100,19 +124,18 @@ export function ecranTerrainModifier({ id, aller }) {
   const nouveau = id === 'nouveau', t = nouveau ? { nom: '' } : etat.terrains.find((x) => x.id === id);
   if (!t) return null;
   const idFinal = t.id ?? nouvelId();
-  const zone = carte.plan({}, h('span', { class: 'viseur', 'aria-hidden': 'true' }), h('div', { class: 'carte-boutons bas' }, carte.boutonFond(), boutonPosition()));
+  const zone = carte.plan(viser, viseur(), h('div', { class: 'carte-boutons bas' }, carte.boutonFond(), boutonPosition()));
   if (!nouveau) carte.centrer([t.lat, t.lon], 17);
   const formulaire = h('form', { class: 'panneau', novalidate: true, onsubmit: async (e) => {
     e.preventDefault();
     const v = Object.fromEntries(new FormData(formulaire)), nom = v['terrain-nom'].trim();
     if (montrerErreurs(formulaire, nom ? {} : { 'terrain-nom': 'Donne un nom à ce terrain.' })) return;
-    const [lat, lon] = carte.centre().map((x) => Math.round(x * 1e5) / 1e5);
-    await essayer(async () => { await enregistrerTerrain({ ...t, id: idFinal, nom, notes: v['terrain-notes'].trim(), lat, lon }); aller(adresse(idFinal)); message('Terrain enregistré.'); });
+    await essayer(async () => { await enregistrerTerrain({ ...t, id: idFinal, nom, notes: v['terrain-notes'].trim(), ...auCentre() }); aller(adresse(idFinal)); message('Terrain enregistré.'); });
   } }, h('div', { class: 'panneau-titre' }, h('a', { class: 'rond', href: nouveau ? '#/basket/terrains' : adresse(id), 'aria-label': 'Retour' }, icone('gauche')), h('h2', {}, nouveau ? 'Nouveau terrain' : t.nom)),
-    h('p', { class: 'discret' }, 'Déplace la carte pour mettre le cercle sur le terrain.'),
+    h('p', { class: 'discret' }, 'Touche la carte là où est le terrain : le cercle s’y place.'),
     champ('Nom', h('input', { type: 'text', maxlength: 60, autocomplete: 'off', value: t.nom }), { id: 'terrain-nom' }),
     champ('Notes', h('textarea', { rows: 2, maxlength: 500, value: t.notes ?? '' }), { id: 'terrain-notes', aide: 'Facultatif. État des paniers, éclairage, jours où il y a du monde.' }),
-    h('button', { class: 'bouton' }, 'Enregistrer'),
+    h('button', { class: 'bouton colle' }, 'Enregistrer'),
     !nouveau && h('button', { type: 'button', class: 'bouton danger', onclick: () => essayer(async () => { const annuler = await supprimerTerrain(t.id); aller('#/basket'); message('Terrain supprimé. Tes séances restent.', 'Annuler', annuler); }) }, 'Supprimer'));
   return { titre: nouveau ? 'Nouveau terrain' : t.nom, plein: true, sansOnglets: true, contenu: [zone, formulaire] };
 }

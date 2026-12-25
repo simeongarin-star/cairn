@@ -5,6 +5,7 @@ import { essayer, message } from '../interface/message.js';
 import { etat, enregistrerProfil } from '../donnees/magasin.js';
 import { reduirePhoto, demanderStockageDurable } from '../plateforme/fichiers.js';
 import { lireNombre } from '../logique/nombres.js';
+import { noterCorps, erreursCorps, enCm } from '../logique/corps.js';
 import { POSTES } from '../config/sports.js';
 import { commencerVisite } from './accueil.js';
 
@@ -32,13 +33,11 @@ export function ecranProfilModifier({ aller }) {
     const pseudo = v.pseudo.trim(), taille = lireNombre(v.taille), poids = lireNombre(v.poids);
     const erreurs = {};
     if (!pseudo) erreurs.pseudo = 'Choisis un pseudo.';
-    // « 1,80 » et « 180 » sont tous les deux acceptés.
-    const cm = taille !== null && taille < 3 ? Math.round(taille * 100) : taille;
-    if (cm !== null && !(cm >= 100 && cm <= 250)) erreurs.taille = 'Entre une taille entre 100 et 250 cm.';
-    if (poids !== null && !(poids >= 25 && poids <= 250)) erreurs.poids = 'Entre un poids entre 25 et 250 kg.';
+    const cm = enCm(taille);
+    Object.assign(erreurs, erreursCorps({ taille: cm, poids }));
     if (montrerErreurs(formulaire, erreurs)) return;
     await essayer(async () => {
-      await enregistrerProfil({ pseudo, taille: cm, poids, poste: v.poste, photo });
+      await enregistrerProfil({ ...noterCorps(etat.profil, { taille: cm, poids }), pseudo, poste: v.poste, photo });
       demanderStockageDurable();
       if (nouveau) { commencerVisite(); aller('#/visite'); return; }
       aller('#/profil');

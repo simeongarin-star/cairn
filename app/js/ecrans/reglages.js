@@ -1,9 +1,11 @@
 import { h } from '../interface/dom.js';
-import { segments } from '../interface/champs.js';
+import { champ, segments, montrerErreurs } from '../interface/champs.js';
+import { occuper } from '../interface/boutons.js';
 import { essayer, message } from '../interface/message.js';
 import { dateCourte } from '../interface/textes.js';
 import { etat, importer } from '../donnees/magasin.js';
 import { creerSauvegarde, lireSauvegarde } from '../logique/sauvegarde.js';
+import { fermer, ouvrir, lireCoffre, coffrePossible, LONGUEUR_MIN } from '../logique/coffre.js';
 import { jourLocal } from '../logique/dates.js';
 import { commencerVisite } from './accueil.js';
 import { demanderPosition } from './position.js';
@@ -15,16 +17,50 @@ import { themeChoisi, choisirTheme, derniereSauvegarde, noterSauvegarde } from '
 
 const compter = (n, mot) => `${n} ${mot}${n > 1 ? 's' : ''}`;
 let enAttente = null; // sauvegarde lue, pas encore importée
+let coffre = null; // sauvegarde fermée, qui attend son mot de passe
+let proteger = 'non';
+const motDePasse = (nom, id, neuf, aide) => champ(nom, h('input', { type: 'password', maxlength: 128, autocomplete: neuf ? 'new-password' : 'off' }), { id, aide });
 
 export function ecranReglages({ rafraichir }) {
   const fichier = h('input', { type: 'file', accept: '.json,application/json', id: 'import', class: 'invisible', onchange: async () => {
     const f = fichier.files[0];
     if (!f) return;
     if (tropGros(f, 200)) { message('Ce fichier est trop gros.'); return; }
-    const r = lireSauvegarde(await f.text());
-    if (r.erreur) { enAttente = null; message(r.erreur); } else enAttente = r;
-    rafraichir();
+    lire(await f.text());
   } });
+  const lire = (texte) => {
+    enAttente = null;
+    coffre = lireCoffre(texte);
+    if (!coffre) { const r = lireSauvegarde(texte); if (r.erreur) message(r.erreur); else enAttente = r; }
+    rafraichir();
+  };
+  const ouverture = coffre && h('form', { class: 'encadre', novalidate: true, onsubmit: (e) => {
+    e.preventDefault();
+    const essai = coffre, mot = new FormData(ouverture).get('mot-ouvrir');
+    if (montrerErreurs(ouverture, mot ? {} : { 'mot-ouvrir': 'Entre le mot de passe du fichier.' })) return;
+    occuper(ouverture.querySelector('.bouton'), async () => {
+      const r = await ouvrir(essai, mot);
+      if (coffre !== essai) return;
+      if (r.erreur) montrerErreurs(ouverture, { 'mot-ouvrir': r.erreur }); else lire(r.texte);
+    });
+  } }, h('p', { class: 'fort' }, 'Cette sauvegarde est fermée'), motDePasse('Son mot de passe', 'mot-ouvrir', false),
+    h('button', { class: 'bouton' }, 'Ouvrir'), h('button', { type: 'button', class: 'lien', onclick: () => { coffre = null; rafraichir(); } }, 'Annuler'));
+  const export_ = h('form', { class: 'pile', novalidate: true, onsubmit: (e) => {
+    e.preventDefault();
+    const v = Object.fromEntries(new FormData(export_)), ferme = proteger === 'oui', erreurs = {};
+    if (ferme && [...v['mot-neuf']].length < LONGUEUR_MIN) erreurs['mot-neuf'] = `Au moins ${LONGUEUR_MIN} caractères.`;
+    else if (ferme && v['mot-neuf'] !== v['mot-encore']) erreurs['mot-encore'] = 'Les deux ne sont pas pareils.';
+    if (ferme && montrerErreurs(export_, erreurs)) return;
+    occuper(export_.querySelector('#exporter'), async () => {
+      const contenu = JSON.stringify(creerSauvegarde(etat), null, ferme ? 0 : 1);
+      const fait = await exporterFichier(`cairn-sauvegarde-${jourLocal()}${ferme ? '-protegee' : ''}.json`, ferme ? await fermer(contenu, v['mot-neuf']) : contenu);
+      if (fait) { noterSauvegarde(); proteger = 'non'; rafraichir(); message(ferme ? 'Sauvegarde créée. Note bien son mot de passe.' : 'Sauvegarde créée.'); }
+    });
+  } },
+    coffrePossible() && segments('Protection', [['non', 'Lisible'], ['oui', 'Mot de passe']], proteger, (x) => { proteger = x; rafraichir(); }),
+    h('p', { class: 'discret' }, proteger === 'oui' ? 'Si tu l’oublies, personne ne pourra ouvrir ce fichier. Il n’est gardé nulle part, même pas dans l’appli.' : 'Toute personne qui a ce fichier peut le lire.'),
+    proteger === 'oui' && [motDePasse('Mot de passe', 'mot-neuf', true, 'Une phrase de plusieurs mots est plus solide, et plus facile à retenir.'), motDePasse('Encore une fois', 'mot-encore', true)],
+    h('button', { class: 'bouton', id: 'exporter' }, 'Exporter mes données'));
   const date = derniereSauvegarde();
   const etatStockage = h('p', { class: 'discret' }, '');
   stockageDurable().then((ok) => {
@@ -44,11 +80,8 @@ export function ecranReglages({ rafraichir }) {
     h('section', { class: 'carte' }, h('h2', {}, 'Sauvegarde'),
       h('p', {}, 'Tes données n’existent que sur ce téléphone. Le fichier de sauvegarde permet de les récupérer ou de changer d’appareil. Garde-le pour toi : il contient ton profil, tes activités, tes tracés GPS (donc sûrement ton adresse) et tes spots de pêche.'),
       h('p', { class: 'discret' }, date ? `Dernière sauvegarde : ${dateCourte(jourLocal(new Date(date)))}` : 'Aucune sauvegarde pour l’instant.'),
-      h('button', { type: 'button', class: 'bouton', id: 'exporter', onclick: () => essayer(async () => {
-        const fait = await exporterFichier(`cairn-sauvegarde-${jourLocal()}.json`, JSON.stringify(creerSauvegarde(etat), null, 1));
-        if (fait) { noterSauvegarde(); rafraichir(); message('Sauvegarde créée.'); }
-      }) }, 'Exporter mes données'),
-      fichier, h('label', { class: 'bouton secondaire', for: 'import' }, 'Importer une sauvegarde'),
+      export_,
+      fichier, h('label', { class: 'bouton secondaire', for: 'import' }, 'Importer une sauvegarde'), ouverture,
       enAttente && h('div', { class: 'encadre' },
         h('p', { class: 'fort' }, `Sauvegarde${enAttente.exporteLe && !Number.isNaN(Date.parse(enAttente.exporteLe)) ? ` du ${dateCourte(jourLocal(new Date(enAttente.exporteLe)))}` : ''}`),
         h('p', {}, `${enAttente.donnees.profil ? '1 profil' : 'Pas de profil'}, ${compter(enAttente.donnees.activites.length, 'activité')}, ${compter(enAttente.donnees.mesures.length, 'mesure')}, ${compter(enAttente.donnees.trajets.length, 'trajet')}, ${compter(enAttente.donnees.spots.length, 'spot')}, ${compter(enAttente.donnees.seances.length, 'séance')} au planning.`),

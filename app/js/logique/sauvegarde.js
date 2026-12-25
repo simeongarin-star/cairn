@@ -5,7 +5,7 @@ import { jourValide, dateHeureValide } from './dates.js';
 
 export const APPLICATION = 'cairn';
 const NOMS_ACCEPTES = [APPLICATION, 'rang-s']; // les sauvegardes faites avant le nom Cairn restent lisibles
-export const FORMAT = 5; // 2 : trajets, spots de pêche et planning. 3 : exercices en secondes. 4 : terrains de basket. 5 : détente avec élan. À augmenter si la structure des données change
+export const FORMAT = 6; // 2 : trajets, spots de pêche et planning. 3 : exercices en secondes. 4 : terrains de basket. 5 : détente avec élan. 6 : matchs complets, buts, favorites, taille et poids dans le temps. À augmenter si la structure des données change
 const TAILLE_PHOTO_MAX = 2_000_000;
 
 export const creerSauvegarde = ({ profil, mesures, activites, trajets = [], spots = [], seances = [], terrains = [] }, maintenant = new Date()) => ({
@@ -25,7 +25,10 @@ const liste = (x, test) => Array.isArray(x) && x.every(test);
 const exoPerso = (e) => objet(e) && identifiant(e.id) && texte(e.nom) && ['charge', 'corps', 'temps'].includes(e.type);
 const athletePerso = (a) => objet(a) && identifiant(a.id) && texte(a.nom) && objet(a.chiffres) && Object.values(a.chiffres).every(positif);
 const tirValide = (t) => objet(t) && typeof t.ok === 'boolean' && (t.lf === true || (positif(t.x) && positif(t.y) && t.x <= 15 && t.y <= 14));
-const matchValide = (m) => objet(m) && positif(m.points) && positif(m.rebonds) && positif(m.passes);
+const entier = (x) => Number.isInteger(x) && x >= 0 && x < 1000;
+const panier = (x) => Array.isArray(x) && x.length === 2 && x.every(entier) && x[0] <= x[1]; // [marqués, tentés]
+const matchValide = (m) => objet(m) && positif(m.points) && positif(m.rebonds) && positif(m.passes) && facultatif(m.adversaire, texte) &&
+  ['nous', 'eux', 'interceptions', 'contres'].every((c) => facultatif(m[c], entier)) && ['deux', 'trois', 'lf'].every((c) => facultatif(m[c], panier));
 const muscuValide = (m) => objet(m) && facultatif(m.poidsCorps, positif) &&
   liste(m.exercices, (e) => objet(e) && identifiant(e.exo) && liste(e.series, (s) => objet(s) && positif(s.poids) && (positif(s.reps) || positif(s.secondes))));
 
@@ -34,7 +37,7 @@ const degres = (x, max) => Number.isFinite(x) && Math.abs(x) <= max;
 const lieu = (o) => degres(o.lat, 90) && degres(o.lon, 180);
 const pointValide = (p) => Array.isArray(p) && p.length >= 2 && degres(p[0], 90) && degres(p[1], 180) && nombreOuNul(p[2]) && nombreOuNul(p[3]);
 const traceValide = (t) => liste(t, (seg) => liste(seg, pointValide));
-const priseValide = (p) => objet(p) && texte(p.espece) && facultatif(p.taille, positif) && facultatif(p.poids, positif) && facultatif(p.leurre, texte) && facultatif(p.photo, photoValide) && facultatif(p.heure, heure);
+const priseValide = (p) => objet(p) && texte(p.espece) && facultatif(p.taille, positif) && facultatif(p.poids, positif) && facultatif(p.leurre, texte) && facultatif(p.photo, photoValide) && facultatif(p.heure, heure) && facultatif(p.gardee, (x) => typeof x === 'boolean');
 const pecheValide = (p) => objet(p) && facultatif(p.spot, identifiant) && facultatif(p.lieu, texte) && facultatif(p.meteo, texte) && liste(p.prises, priseValide);
 const trajetValide = (t) => objet(t) && identifiant(t.id) && texte(t.nom) && SPORTS.some((s) => s.id === t.sport) && positif(t.distance) && facultatif(t.denivele, positif) &&
   liste(t.points, pointValide) && t.points.length > 1 && facultatif(t.indications, (l) => liste(l, (x) => objet(x) && Number.isInteger(x.i) && x.i >= 0 && x.i < t.points.length && Number.isFinite(x.code)));
@@ -46,8 +49,13 @@ const seanceValide = (s) => objet(s) && identifiant(s.id) && jourValide(s.date) 
   positif(s.duree) && facultatif(s.etapes, (l) => liste(l, texte)) && facultatif(s.exercices, (l) => liste(l, identifiant)) && facultatif(s.genre, texte);
 const creneauValide = (c) => objet(c) && identifiant(c.id) && Number.isInteger(c.jour) && c.jour >= 0 && c.jour <= 6 && texte(c.nom) && heure(c.debut) && heure(c.fin) && facultatif(c.type, texte);
 
+const favoriteValide = (f) => objet(f) && identifiant(f.id) && texte(f.nom) && liste(f.exercices, identifiant) && f.exercices.length > 0;
+const corpsValide = (c) => objet(c) && jourValide(c.date) && facultatif(c.taille, positif) && facultatif(c.poids, positif);
+const butValide = (b) => objet(b) && identifiant(b.id) && TOUTES_STATS.some((s) => s.id === b.stat) && positif(b.valeur) && jourValide(b.date) && jourValide(b.cree) && facultatif(b.depart, positif);
+
 const profilValide = (p) => objet(p) && facultatif(p.pseudo, texte) && facultatif(p.poste, texte) &&
-  facultatif(p.taille, positif) && facultatif(p.allonge, positif) && facultatif(p.pas, positif) && facultatif(p.poids, positif) && facultatif(p.photo, photoValide) &&
+  facultatif(p.taille, positif) && facultatif(p.allonge, positif) && facultatif(p.allongeTaille, positif) && facultatif(p.pas, positif) && facultatif(p.poids, positif) && facultatif(p.photo, photoValide) &&
+  facultatif(p.favorites, (l) => liste(l, favoriteValide)) && facultatif(p.corps, (l) => liste(l, corpsValide)) && facultatif(p.buts, (l) => liste(l, butValide)) &&
   facultatif(p.modeles, (l) => liste(l, identifiant)) && facultatif(p.athletes, (l) => liste(l, athletePerso)) &&
   facultatif(p.exercices, (l) => liste(l, exoPerso)) && facultatif(p.emploi, (l) => liste(l, creneauValide)) && facultatif(p.vacances, (l) => liste(l, jourValide)) && facultatif(p.coefs, (c) => objet(c) && Object.values(c).every((x) => positif(x) && x <= 10)) && facultatif(p.pauses, (l) => liste(l, jourValide)) &&
   facultatif(p.sports, (l) => liste(l, (x) => SPORTS.some((s) => s.id === x))) && facultatif(p.forme, (l) => liste(l, (f) => objet(f) && jourValide(f.jour) && ['douleur', 'fatigue', 'sommeil'].every((c) => [0, 1, 2].includes(f[c]))));

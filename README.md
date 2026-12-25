@@ -65,7 +65,7 @@ Puis ouvrir http://localhost:8123.
 
 ## Vie privée
 
-Aucune donnée personnelle n'est écrite dans le code. Sans compte, le profil et le journal ne quittent jamais le téléphone. Avec un compte, seul ce que tu publies part, pour tes amis acceptés. Les spots de pêche, les notes et le poids ne partent jamais. Le `.gitignore` bloque les sauvegardes et les fichiers GPX. Ne mets jamais une sauvegarde dans le dépôt : elle contient ton profil, tes activités, tes tracés GPS et tes spots.
+Aucune donnée personnelle n'est écrite dans le code. Sans compte, le profil et le journal ne quittent jamais le téléphone. Avec un compte, seul ce que tu publies part, pour tes amis acceptés. Les spots de pêche, les notes et le poids ne partent jamais. Le `.gitignore` bloque les sauvegardes et les fichiers GPX. Ne mets jamais une sauvegarde dans le dépôt : elle contient ton profil, tes activités, tes tracés GPS et tes spots. Elle peut être fermée par un mot de passe (`js/logique/coffre.js`, AES-GCM et PBKDF2 du navigateur) ; un mot de passe oublié ne se retrouve pas.
 
 ## Carte, GPS et trajets
 
@@ -73,7 +73,8 @@ Aucune donnée personnelle n'est écrite dans le code. Sans compte, le profil et
 - **Une seule carte** passe d'un écran à l'autre (`js/interface/carte.js`).
 - **GPS** (`js/donnees/enregistreur.js`) : chaque position est enregistrée tout de suite. Si l'appli se ferme, la sortie reprend à la réouverture. Écran verrouillé, le GPS s'arrête, dans le navigateur comme dans l'APK.
 - **Filtres** (`js/logique/gps.js`) : une position à plus de 30 m près, un saut impossible ou un tremblement à l'arrêt sont ignorés.
-- **Boucles** : BRouter demande un rayon, pas une longueur. L'appli essaie, corrige, puis retire les culs-de-sac.
+- **Boucles** : BRouter demande un rayon, pas une longueur. L'appli essaie, corrige, puis retire les culs-de-sac. On choisit la distance et le côté, ou les points par où passer (8 au maximum), et on trie les propositions selon la montée.
+- **Erreur de chemin** : après 10 secondes hors du trajet, l'appli demande un nouveau chemin toute seule. Sans réseau, elle réessaie de moins en moins souvent.
 - **Temps estimé** : la médiane des 10 dernières sorties. 100 m de montée comptent comme 2 km à vélo et 1 km à pied.
 
 ## Services extérieurs, vérifiés le 24 décembre 2026
@@ -86,13 +87,13 @@ Tous gratuits et sans clé. Ils sont dans `app/js/config/cartes.js` et `app/js/p
 | Waymarked Trails, IGN | circuits de rando et de vélo, altitudes | la zone affichée, le tracé du circuit ouvert |
 | Hub'Eau (OFB) | poissons recensés autour de l'eau touchée | l'endroit touché, arrondi à 1 km |
 | IGN Géoplateforme | recherche de lieux (France) | le texte cherché |
-| BRouter | trajets et boucles | le départ, l'arrivée |
+| BRouter | trajets, boucles, nouveau chemin si on se trompe, retour au départ | le départ, les points choisis, l'arrivée ; ta position au moment du nouveau calcul |
 | Open-Meteo | météo de pêche | une position arrondie à 10 km |
 | IGN (BD TOPO) | reconnaître la rivière ou le lac | le point touché |
 | Géo-IDE (État) | catégorie de pêche 1 ou 2 | la zone autour du point |
 | equipements.sports.gouv.fr | terrains de basket | la zone cherchée |
 
-BRouter et Waymarked Trails sont tenus par des bénévoles, sans limite d'usage publiée : l'appli envoie une demande à la fois et garde les réponses en mémoire. Les cartes ne sont pas téléchargées pour le hors-ligne : OpenStreetMap l'interdit.
+BRouter et Waymarked Trails sont tenus par des bénévoles, sans limite d'usage publiée : l'appli envoie une demande à la fois et garde les réponses en mémoire. Seule la carte IGN d'un trajet choisi peut être gardée pour le hors-ligne (`js/logique/tuiles.js`, licence ouverte), jamais celle d'OpenStreetMap, qui l'interdit.
 
 ## Installer l'appli
 

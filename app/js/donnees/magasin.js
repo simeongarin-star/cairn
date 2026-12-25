@@ -26,10 +26,10 @@ export async function enregistrerProfil(champs) {
   prevenir();
 }
 
-async function poser(magasin, element) {
+async function poser(magasin, element, silencieux = false) {
   await ecrire([magasin], (m) => m(magasin).put(element));
   etat[magasin] = [...etat[magasin].filter((x) => x.id !== element.id), element];
-  prevenir();
+  if (!silencieux) prevenir();
 }
 // Renvoie une fonction qui annule la suppression.
 async function retirer(magasin, id) {
@@ -50,7 +50,8 @@ export const enregistrerTrajet = (t) => poser('trajets', { ...t, id: t.id ?? nou
 export const supprimerTrajet = (id) => retirer('trajets', id);
 export const enregistrerSpot = (s) => poser('spots', { ...s, id: s.id ?? nouvelId(), modifieLe: Date.now() });
 export const supprimerSpot = (id) => retirer('spots', id);
-export const enregistrerTerrain = (t) => poser('terrains', { ...t, id: t.id ?? nouvelId(), modifieLe: Date.now() });
+// silencieux : ne redessine pas l'écran, pour ne pas effacer un formulaire en cours.
+export const enregistrerTerrain = (t, { silencieux = false } = {}) => poser('terrains', { ...t, id: t.id ?? nouvelId(), modifieLe: Date.now() }, silencieux);
 export const supprimerTerrain = (id) => retirer('terrains', id);
 export const enregistrerSeance = (s) => poser('seances', { ...s, id: s.id ?? nouvelId(), modifieLe: Date.now() });
 export const supprimerSeance = (id) => retirer('seances', id);

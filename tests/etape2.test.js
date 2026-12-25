@@ -35,7 +35,8 @@ test('détente par temps de vol', () => {
 test('matchs', () => {
   const m = moyennesMatchs([act('a', '2026-01-01T10:00', { match: { points: 10, rebonds: 4, passes: 2 }, duree: 20 }),
     act('b', '2026-01-02T10:00', { match: { points: 15, rebonds: 5, passes: 4 }, duree: 30 }), act('c', '2026-01-02T10:00')]);
-  assert.deepEqual(m, { nombre: 2, duree: 25, points: 12.5, rebonds: 4.5, passes: 3 });
+  assert.deepEqual([m.nombre, m.duree, m.points, m.rebonds, m.passes], [2, 25, 12.5, 4.5, 3]);
+  assert.deepEqual([m.interceptions, m.contres, m.paniers, m.resultats], [null, null, [], [0, 0, 0]]); // rien de noté en plus
   assert.equal(moyennesMatchs([]), null);
   assert.deepEqual(Object.keys(erreursMatch({ points: 1.5, rebonds: null, passes: 0 })), ['points', 'rebonds']);
 });

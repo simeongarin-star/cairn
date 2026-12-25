@@ -16,7 +16,7 @@ const vers = (c, part) => ecrireHex(lireHex(c).map((v) => (part > 0 ? v + (255 -
 const voiler = (c, force) => ecrireHex([...lireHex(c), force * 255]);
 
 const chargerImage = async (src) => { const img = new Image(); img.src = src; await img.decode(); return img; };
-// p : { couleur, titre, date, chiffres: [[nom, valeur]], trace: [[lat, lon]…] ou null, photo }
+// p : { couleur, titre, date, chiffres: [[nom, valeur]], trace: [[lat, lon]…] ou null, photo, barres: [[nom, part, valeur]] }
 export async function dessinerStory(toile, p) {
   toile.width = L; toile.height = H;
   const c = toile.getContext('2d'), look = getComputedStyle(document.documentElement), lire = (v) => look.getPropertyValue(v).trim();
@@ -57,9 +57,22 @@ export async function dessinerStory(toile, p) {
   petits.forEach(([nom, valeur], i) => { const x = MARGE + i * colonne; ecrire(valeur, x, y + 130, 84, { largeur: colonne - 24 }); c.globalAlpha = 0.85; ecrire(nom, x, y + 184, 40, { gras: 600, largeur: colonne - 24 }); c.globalAlpha = 1; });
 
   if (p.trace) dessinerTrace(c, p.trace, { x: MARGE, y: Math.max(1080, y + 240), l: 620, h: 1560 - Math.max(1080, y + 240) });
+  if (p.barres) dessinerBarres(c, p.barres, { y: y + 300, ecrire, encre, noir });
   // Le cairn, posé en bas à droite. La signature reste au-dessus de la zone des boutons d'Instagram.
   if (photo) pierres(MARGE - 24, 1560, 130); else pierres(690, 1330, 380);
   ecrire('Cairn', photo ? MARGE + 110 : MARGE, 1660, 76);
+}
+// Le temps passé dans chaque sport, à gauche du cairn.
+function dessinerBarres(c, barres, { y, ecrire, encre, noir }) {
+  const large = 560;
+  c.fillStyle = noir; c.globalAlpha = 0.3; c.beginPath(); c.roundRect(MARGE - 32, y - 68, large + 64, barres.length * 104 + 32, 36); c.fill(); c.globalAlpha = 1; c.fillStyle = encre;
+  barres.forEach(([nom, part, valeur], i) => {
+    const h = y + i * 104;
+    ecrire(nom, MARGE, h, 38, { gras: 600, largeur: 330 });
+    c.textAlign = 'right'; ecrire(valeur, MARGE + large, h, 38, { largeur: 200 }); c.textAlign = 'left';
+    c.globalAlpha = 0.25; c.beginPath(); c.roundRect(MARGE, h + 18, large, 18, 9); c.fill(); c.globalAlpha = 1;
+    c.fillStyle = encre; c.beginPath(); c.roundRect(MARGE, h + 18, Math.max(18, large * part), 18, 9); c.fill();
+  });
 }
 // Seulement la forme : ni carte, ni nom, ni échelle.
 function dessinerTrace(c, trace, { x, y, l, h }) {

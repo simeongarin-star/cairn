@@ -528,3 +528,11 @@ body:has(#onglets:not([hidden])) #messages:not(:empty) { padding-bottom: 32px; }
 .verrou-bouton { display: grid; place-items: center; width: 88px; height: 88px; padding: 0; border: 3px solid var(--poche-bord); border-radius: 50%; background: var(--poche-bouton); color: var(--sur-poche); touch-action: none; -webkit-touch-callout: none; }
 .verrou-bouton .icone { width: 32px; height: 32px; }
 .verrou-bouton.tenu { border-color: var(--sur-poche); background: var(--poche-tenu); transition: background 1500ms linear, border-color 1500ms linear; }
+
+/* Séance guidée, conseil de geste et séances favorites */
+.guide-pas .grand-chrono { font-size: 4.5rem; text-align: center; padding: var(--e4) 0; }
+.geste { padding: var(--e3); border-radius: var(--arrondi); background: var(--surface-2); }
+.rond.jouer-favorite { flex: none; width: var(--touche); height: var(--touche); background: var(--accent); color: var(--sur-accent); }
+.ligne.prise { flex-wrap: wrap; }
+.ligne.prise > .avertissement { flex-basis: 100%; }
+.rond.jouer-favorite .icone { width: 22px; height: 22px; color: inherit; }

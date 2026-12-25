@@ -13,6 +13,7 @@ import { jourLocal } from '../logique/dates.js';
 import { nombre } from '../logique/nombres.js';
 import { RANGS, STATS, COEFS, PRIORITES_MAX, LAISSEES_MAX, STATS_MIN_POUR_RANG_GLOBAL } from '../config/seuils.js';
 import { reseau } from '../donnees/amis.js';
+import { avisAllonge } from './corps.js';
 
 export function ecranProfil({ rafraichir }) {
   const p = etat.profil;
@@ -45,6 +46,8 @@ export function ecranProfil({ rafraichir }) {
         h('span', { class: 'discret stat-suite' }, s.valeur === null ? 'Touche pour voir comment faire' : phraseManque(s, p.poids).replace(/\.$/, '')),
         s.manque && h('span', { class: 'jauge fine', 'aria-hidden': 'true' }, h('span', { largeur: `${Math.round((s.score % 1) * 100)}%` })))))),
       reglerCoefs(p, rafraichir)),
+    avisAllonge(),
+    h('a', { class: 'carte identite', href: '#/corps' }, h('span', { class: 'pousse' }, h('span', { class: 'fort bloc' }, 'Taille et poids'), h('span', { class: 'discret' }, 'Vois-les changer dans le temps')), icone('droite')),
     carteModeles([...c.stats, ...c.plus]),
   ] };
 }

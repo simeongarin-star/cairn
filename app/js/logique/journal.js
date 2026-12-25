@@ -31,6 +31,9 @@ export function bilan(activites, { debut, fin }) {
   };
 }
 
+// Le temps de sport de chaque mois d'une année : 12 valeurs, en minutes.
+export const parMois = (activites, annee) => Array.from({ length: 12 }, (_, i) => { const m = `${annee}-${String(i + 1).padStart(2, '0')}`; return { mois: `${m}-01`, duree: activites.reduce((t, a) => t + (a.debut.startsWith(m) ? a.duree : 0), 0) }; });
+
 // Jours actifs par semaine sur 28 jours, aujourd'hui compris. null = pas encore d'activité.
 // Indulgent : on saute les semaines de pause (blessure, examens…), puis on oublie la moins bonne des 4 semaines.
 export function regularite(activites, aujourdhui, pauses = []) {
