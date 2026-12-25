@@ -160,3 +160,21 @@ test('recherche de pêche : accents, petits mots, et deux rivières du même nom
   assert.deepEqual(s.map((x) => x.spot.id), ['b', 'a']); // le nom d’abord, puis les notes
   assert.deepEqual(spotsTrouves([{ id: 'a', nom: 'Ponton nord', notes: 'perches', lat: 1, lon: 1 }], 'perches').map((x) => x.spot.id), ['a']);
 });
+
+test('tutos des tests : chaque stat à mesurer a le sien, avec un dessin par étape', async () => {
+  const { EFFETS, FACONS, TUTOS } = await import('../app/js/config/tutos-tests.js'), { TOUTES_STATS } = await import('../app/js/config/seuils.js'), { DESSINS_TESTS } = await import('../app/js/interface/dessins-tests.js');
+  assert.deepEqual(TOUTES_STATS.filter((s) => s.methodes.length).map((s) => s.id).sort(), Object.keys(FACONS).sort());
+  const servis = new Set();
+  for (const [t] of Object.values(FACONS).flat()) {
+    const x = TUTOS[t];
+    assert.ok(x.etapes.length >= 4 && x.etapes.length <= 5 && x.fausse.length >= 4 && x.essais, t);
+    for (const [dessin, texte] of [...x.etapes, ...Object.values(x.elan ?? {})]) { assert.ok(DESSINS_TESTS.includes(dessin), `${t} : ${dessin}`); assert.ok(texte.length < 190, texte); servis.add(dessin); }
+    for (const [quoi, effet, pourquoi] of x.fausse) assert.ok(quoi && pourquoi && EFFETS[effet], `${t} : ${quoi}`);
+  }
+  assert.deepEqual(DESSINS_TESTS.filter((d) => !servis.has(d)), []);
+});
+
+test('« Faire le test » du shoot mène à une page qui s’ouvre même sans séance commencée', async () => {
+  const { readFileSync } = await import('node:fs');
+  for (const f of ['tutos-tests', 'point']) assert.doesNotMatch(readFileSync(new URL(`../app/js/ecrans/${f}.js`, import.meta.url), 'utf8'), /'#\/(shoot|seance|gps|peche\/sortie)'/, f);
+});

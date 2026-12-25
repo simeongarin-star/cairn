@@ -13,8 +13,9 @@ import { sautFilme, allongeEstimee, hauteurTouchee, longueurPas, pasEstime, pasP
 import { ouvrirCamera, fermerCamera, filmer, saitFilmer, milieuGris, chaqueImage, preparerSon, bip } from '../plateforme/camera.js';
 import { garderAllume } from '../plateforme/ecran.js';
 import { allongeVieille } from '../logique/corps.js';
+import { facons, lienTuto } from './tutos-tests.js';
 
-const vue = { facon: { detente: 'vol', elan: 'toucher' }, delai: '25', placer: '10' };
+const vue = { delai: '25', placer: '10' };
 let course = 0; // change quand on quitte ou relance : les anciennes images sont ignorées
 const arreter = () => { course += 1; fermerCamera(); garderAllume(false); };
 addEventListener('hashchange', arreter);
@@ -67,8 +68,8 @@ async function enregistrer(statId, methode, details, aller, profil = {}) {
 
 export function ecranTest({ id, aller, rafraichir }) {
   if (id === 'detente' || id === 'elan') return { titre: id === 'elan' ? 'Détente avec élan' : 'Test de détente', retour: `#/stat/${id}`, contenu: [
-    segments('Façon', [['vol', 'Temps en l’air'], ['toucher', 'Toucher le panier']], vue.facon[id], (x) => { vue.facon[id] = x; rafraichir(); }), vue.facon[id] === 'vol' ? testVol(id, aller) : testToucher(id, aller)] };
-  if (id === 'vitesse') return { titre: 'Test de sprint', retour: '#/stat/vitesse', contenu: testSprint(aller) };
+    segments('Façon', [['vol', 'Temps en l’air'], ['toucher', 'Toucher le panier']], facons[id], (x) => { facons[id] = x; rafraichir(); }), lienTuto(id), facons[id] === 'vol' ? testVol(id, aller) : testToucher(id, aller)] };
+  if (id === 'vitesse') return { titre: 'Test de sprint', retour: '#/stat/vitesse', contenu: [lienTuto(id), ...testSprint(aller)] };
   return null;
 }
 const avant = h('p', { class: 'avertissement' }, 'Échauffe-toi 10 minutes. Si tu as mal, ne fais pas le test aujourd’hui.');
@@ -83,6 +84,7 @@ function testVol(id, aller) {
     r = sautFilme(decollage, atterrissage, e.ips, ralenti, Math.max(...Object.values(e.trous)));
     resultat.replaceChildren(...(r.erreur ? [h('p', {}, r.erreur)] : [h('p', { class: 'resultat-test' }, avecErreur(`${nombre(r.valeur)} cm`, r.marge)), h('p', { class: 'discret' }, `Ta vraie détente est entre ${nombre(r.valeur - r.marge)} et ${nombre(r.valeur + r.marge)} cm. ${nombre(r.secondes, 2)} s en l’air, vidéo à ${e.ips} images par seconde.`),
       r.marge > 1 && h('p', { class: 'discret' }, 'Pour être plus précis, filme en plein jour, ou au ralenti avec l’appareil photo du téléphone.'),
+      h('p', { class: 'fort' }, 'Pieds relevés ou jambes pliées en l’air ? Refais-le : le chiffre serait trop bon.'),
       h('button', { type: 'button', class: 'bouton', onclick: () => enregistrer(id, 'filme', { secondes: r.secondes, marge: r.marge }, aller) }, 'Enregistrer')].filter(Boolean)));
   };
   const vitesse = choix(RALENTIS, '1', { onchange: () => { ralenti = Number(vitesse.value); calculer(); } });

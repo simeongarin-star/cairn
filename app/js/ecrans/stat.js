@@ -15,6 +15,7 @@ import { lireNombre, nombre } from '../logique/nombres.js';
 import { dateCourte } from '../interface/textes.js';
 import { RANGS } from '../config/seuils.js';
 import { raccourcis } from '../interface/bandeau.js';
+import { lienTuto } from './tutos-tests.js';
 
 const methodeChoisie = {};
 
@@ -37,6 +38,7 @@ export function ecranStat({ id, rafraichir }) {
       source(s, etat.activites, jourLocal()) === 'confirmer' && h('p', { class: 'discret' }, `À prouver. ${s.rang === 'S' ? commentConfirmer(stat) : 'Ce progrès est très rapide : refais le test pour en être sûr.'}`),
       h('p', { class: 'discret' }, stat.aide)),
     autre && h('a', { class: 'carte avis', href: `#/stat/${paire}` }, autre.valeur === null ? `Mesure aussi ta ${paire === 'elan' ? 'détente avec élan' : 'détente sans élan'}` : `${paire === 'elan' ? 'Avec élan' : 'Sans élan'} : ${afficherValeur(autre.stat, autre.valeur)}`),
+    lienTuto(stat.id),
     stat.filme && h('a', { class: 'bouton', href: `#/test/${stat.id}` }, 'Faire le test avec la caméra'),
     paire && h('section', { class: 'carte serree' }, raccourcis([['chrono', 'rando', 'Coordination pour sauter', 'Élan, appuis et réception, 5 minutes guidées', '#/coordination/detente']])),
     s.historique.length > 1 && h('section', { class: 'carte' }, h('h2', {}, 'Ma progression'),
