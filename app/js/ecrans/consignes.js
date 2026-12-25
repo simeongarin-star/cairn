@@ -30,10 +30,10 @@ export async function commencerGuidee(s) {
 export function ecranGuidee({ aller }) {
   const b = etat.brouillons.guidee;
   if (!b) return null;
-  const s = seancePrevue(b.prevue);
+  const s = seancePrevue(b.prevue), retour = { reprise: '#/reprise', souplesse: '#/souplesse' }[s?.genre] ?? '#/planning';
   return { titre: s?.titre ?? 'Séance en cours', retour: '#/planning', contenu: [
     carteGuide('guidee', s?.etapes, { toutes: true }),
     consignes(b.prevue, { ouvert: !b.guide }),
     // Aucun appui pendant la séance, donc pas de vrai chrono : on propose la durée prévue.
-    formulaireFin({ ...b, duree: b.duree ?? (s && String(s.duree)) }, { retour: '#/planning', aller, details: () => ({ sport: b.sport }) })] };
+    formulaireFin({ ...b, duree: b.duree ?? (s && String(s.duree)) }, { retour, aller, details: () => ({ sport: b.sport, ...(s?.genre === 'souplesse' && { titre: s.titre, douce: true }) }) })] }; // une reprise reste sans titre : le journal peut être publié, la blessure ne regarde que toi
 }

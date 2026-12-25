@@ -109,5 +109,8 @@ export function ecranReglages({ rafraichir }) {
       h('p', {}, 'Cairn se met à jour toute seule, à l’ouverture ou quand tu la quittes. Jamais pendant une séance.'),
       ['prete', 'seule'].includes(maj.apk) ? h('button', { type: 'button', class: 'bouton', onclick: installerApk }, 'Installer la nouvelle version')
         : boutonEnvoi('Chercher une mise à jour', async () => { const trouve = await chercher(true); if (trouve !== null) message(trouve ? 'Une nouvelle version arrive.' : 'Rien de plus récent.'); else message('Pas de réseau. Réessaie plus tard.'); }, 'bouton secondaire')),
+    h('section', { class: 'carte' }, h('h2', {}, 'Un problème ?'),
+      h('p', {}, 'Écris ce qui ne va pas : Cairn ajoute sa version et le type de téléphone, et tu l’envoies à qui tu veux.'),
+      h('a', { class: 'bouton secondaire', href: '#/bug' }, 'Signaler un bug')),
   ] };
 }

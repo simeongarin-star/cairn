@@ -10,6 +10,7 @@ import { conseil, aDesSauts, nombreDeSauts, suiviZones } from '../logique/coach.
 import { estFaite } from '../logique/programme.js';
 import { jourLocal } from '../logique/dates.js';
 import { listeEtapes } from './consignes.js';
+import { lienReprise } from './reprise.js';
 
 let brouillon = { jour: null };
 const formes = () => etat.profil?.forme ?? [];
@@ -21,13 +22,13 @@ export function ecranCoach({ aller, rafraichir }) {
     if (fini()) essayer(() => enregistrerProfil({ forme: [...formes().filter((f) => f.jour !== jour), brouillon].slice(-LIMITES.gardes) })); else rafraichir();
   };
   const repondre = (id) => (v) => { const { zones: z, ...reste } = brouillon; brouillon = { ...reste, [id]: v, ...(z && (id !== 'douleur' || v > 0) && { zones: z }) }; garder(); };
-  const basculer = (id) => { brouillon = { ...brouillon, zones: zones.includes(id) ? zones.filter((x) => x !== id) : [...zones, id] }; garder(); };
+  const basculer = (id) => { const l = brouillon.zones ?? []; brouillon = { ...brouillon, zones: l.includes(id) ? l.filter((x) => x !== id) : [...l, id] }; garder(); }; // relu à chaque appui : deux appuis rapides comptent tous les deux
   return { titre: 'Coach du jour', retour: '#/planning', contenu: [
     h('section', { class: 'carte' }, QUESTIONS.map((q) => h('div', { class: 'question' }, h('h2', {}, q.nom), segments(q.nom, q.choix, brouillon[q.id], repondre(q.id)),
       q.id === 'douleur' && brouillon.douleur > 0 && [h('p', { class: 'fort' }, 'Où ça ?'), silhouette(zones, basculer),
         h('p', { class: 'discret' }, zones.length ? 'Le coach change seulement ce qui tire dessus.' : 'Touche la zone : le coach changera seulement les exercices concernés.'), h('p', { class: 'avertissement' }, URGENCES)])),
       h('p', { class: 'discret' }, 'Tes réponses restent sur ton téléphone.')),
-    complete && avis(jour, aller), suivi(jour)] };
+    lienReprise(), complete && avis(jour, aller), suivi(jour)] };
 }
 // Est-ce que ça passe, ou est-ce que ça dure ?
 function suivi(jour) {
@@ -41,7 +42,7 @@ function suivi(jour) {
 }
 function avis(jour, aller) {
   const seance = etat.seances.find((s) => s.date === jour && !s.laissee && !estFaite(s, etat.activites));
-  const c = conseil({ forme: brouillon, formes: formes(), seance, activites: etat.activites, seances: etat.seances, emploi: etat.profil?.emploi ?? [] }, jour);
+  const c = conseil({ forme: brouillon, formes: formes(), seance, activites: etat.activites, seances: etat.seances, emploi: etat.profil?.emploi ?? [], reprise: etat.profil?.reprise ?? null }, jour);
   const montree = c.nouvelle ?? seance, sauts = montree && nombreDeSauts(montree), ouvrir = (id) => aller(`#/prevue/${encodeURIComponent(id)}`);
   const poser = () => essayer(async () => {
     const id = seance?.id ?? nouvelId();

@@ -34,6 +34,8 @@ export function bilan(activites, { debut, fin }) {
 // Le temps de sport de chaque mois d'une année : 12 valeurs, en minutes.
 export const parMois = (activites, annee) => Array.from({ length: 12 }, (_, i) => { const m = `${annee}-${String(i + 1).padStart(2, '0')}`; return { mois: `${m}-01`, duree: activites.reduce((t, a) => t + (a.debut.startsWith(m) ? a.duree : 0), 0) }; });
 
+// Quelques minutes d'étirements (douce) font du bien, mais ne font pas un jour de sport.
+const jourActif = (a) => sportParId(a.sport).regularite && !a.douce;
 // Jours actifs par semaine sur 28 jours, aujourd'hui compris. null = pas encore d'activité.
 // Indulgent : on saute les semaines de pause (blessure, examens…), puis on oublie la moins bonne des 4 semaines.
 export function regularite(activites, aujourdhui, pauses = []) {
@@ -42,7 +44,7 @@ export function regularite(activites, aujourdhui, pauses = []) {
   return moyenneSemaines(activites, aujourdhui, pauses);
 }
 function moyenneSemaines(activites, aujourdhui, pauses) {
-  const comptees = activites.filter((a) => sportParId(a.sport).regularite);
+  const comptees = activites.filter(jourActif);
   if (!comptees.length) return null;
   const actifs = new Set(comptees.map((a) => a.debut.slice(0, 10))), semaines = [0, 0, 0, 0];
   for (let jour = aujourdhui, vus = 0, comptes = 0; comptes < 28 && vus < 364; jour = ajouterJours(jour, -1), vus += 1) {
@@ -61,7 +63,7 @@ export function objectifAtteint(activites, aujourdhui, objectif, pauses = []) {
   const semaines = new Map();
   for (const a of activites) {
     const jour = a.debut.slice(0, 10), lundi = debutSemaine(jour);
-    if (sportParId(a.sport).regularite && jour <= aujourdhui) semaines.set(lundi, (semaines.get(lundi) ?? new Set()).add(jour));
+    if (jourActif(a) && jour <= aujourdhui) semaines.set(lundi, (semaines.get(lundi) ?? new Set()).add(jour));
   }
   const jours = (lundi) => semaines.get(lundi)?.size ?? 0, cette = debutSemaine(aujourdhui), faits = jours(cette);
   let serie = faits >= objectif ? 1 : 0;

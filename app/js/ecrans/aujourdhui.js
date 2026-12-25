@@ -21,6 +21,7 @@ import { enPause, pauses } from './pauses.js';
 import { avisCalendrier } from './calendrier.js';
 import { cartesButs } from './buts.js';
 import { cartePoint } from './point.js';
+import { resumeReprise } from './reprise.js';
 import { enCours, toutesEnCours, carteReprise, rangeeSports } from './lancer.js';
 
 export const vuesAccueil = () => amisPossibles() && vues('Accueil', [['#/accueil', 'Moi'], ['#/amis', 'Mes amis', aRepondre() > 0 && 'Un ami attend ta réponse']]);
@@ -31,6 +32,8 @@ export function aFaire() {
   if (reprise) return ['En cours', reprise.nom, 'Elle t’attend, rien n’est perdu.', 'Reprendre', reprise.href];
   const prevue = etat.seances.filter((s) => s.date === jour && !s.laissee && !estFaite(s, etat.activites)).sort((a, b) => (a.heure ?? '99').localeCompare(b.heure ?? '99'))[0];
   if (prevue) return [prevue.heure ? `Au programme à ${prevue.heure.replace(/^0/, '').replace(':', ' h ').replace(/ 00$/, '')}` : 'Au programme', prevue.titre, `${duree(prevue.duree)}, et une pierre de plus dans ta semaine.`, 'C’est parti', `#/prevue/${encodeURIComponent(prevue.id)}`];
+  const retour = resumeReprise();
+  if (retour?.quoi === 'oui' || retour?.quoi === 'repondre') return ['Ta reprise', retour.titre, retour.detail, retour.quoi === 'oui' ? 'Voir la séance' : 'Répondre', '#/reprise'];
   if (!etat.activites.length) return ['Première séance', 'Pose ta première pierre', 'Choisis un sport juste en dessous, et lance-toi.', 'Choisir mon sport', '#/sports'];
   const faite = trierRecentes(etat.activites).find((a) => a.debut.slice(0, 10) === jour);
   if (faite) return ['C’est fait pour aujourd’hui', 'Bien joué', `${nomActivite(faite)}, ${duree(faite.duree)}. Le repos fait aussi progresser.`, 'Voir ma séance', `#/activite/${encodeURIComponent(faite.id)}`];

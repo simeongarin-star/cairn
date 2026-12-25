@@ -5,6 +5,7 @@ import { depuisMercator, versMercator } from '../logique/geo.js';
 import { lireEau, lireCategorie, lireSites } from '../logique/peche.js';
 import { lireCircuits, echantillon, poserAltitudes } from '../logique/circuits.js';
 import { lireMeteo } from '../logique/meteo-peche.js';
+import { lireMeteoSortie } from '../logique/meteo-sortie.js';
 import { regrouperTerrains } from '../logique/terrains.js';
 import { lireLieu, lirePlans } from '../logique/releves.js';
 import { DEPARTEMENTS, adresseCategorie } from '../config/peche.js';
@@ -126,6 +127,14 @@ export async function meteoIci([lat, lon]) {
   const c = (await demander(`https://api.open-meteo.com/v1/forecast?latitude=${lat.toFixed(1)}&longitude=${lon.toFixed(1)}&current=temperature_2m,weather_code,wind_speed_10m,surface_pressure`, 10)).current;
   memoire.clear();
   return `${TEMPS.find(([n]) => c.weather_code <= n)?.[1] ?? 'Variable'}, ${Math.round(c.temperature_2m)} °C, vent ${Math.round(c.wind_speed_10m)} km/h, ${Math.round(c.surface_pressure)} hPa`;
+}
+
+// Avant une sortie : orage, pluie et coucher du soleil, aujourd'hui et demain. Position arrondie à 10 km elle aussi.
+export async function meteoSortie([lat, lon]) {
+  const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat.toFixed(1)}&longitude=${lon.toFixed(1)}&hourly=temperature_2m,precipitation,precipitation_probability,weather_code&daily=sunrise,sunset&forecast_days=2&timezone=auto`;
+  const meteo = lireMeteoSortie(await demander(url, 12));
+  memoire.delete(url);
+  return meteo;
 }
 
 // Prévisions pour la pêche : 60 jours passés (pour estimer l'eau) et 3 jours à venir. Gardées 30 minutes.

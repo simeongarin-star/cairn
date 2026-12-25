@@ -1,4 +1,5 @@
 import { h } from './dom.js';
+import { noterSouci } from '../plateforme/soucis.js';
 
 let minuterie;
 // Message en bas de l'écran, avec un bouton facultatif (« Annuler »).
@@ -17,7 +18,7 @@ export function message(texte, bouton, surClic, secondes = bouton ? 8 : 4) {
 export async function essayer(action) {
   try { return await action(); } catch (e) {
     if (e?.name === 'ErreurServeur') { message(e.message, null, null, 6); return undefined; }
-    console.error(e);
+    console.error(e); noterSouci(e);
     message(e?.name === 'QuotaExceededError'
       ? 'Mémoire du téléphone pleine : rien n’a été enregistré. Libère de la place et réessaie.'
       : 'L’action n’a pas marché, rien n’a été enregistré. Réessaie.');

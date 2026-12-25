@@ -71,6 +71,10 @@ Aucune donnée personnelle n'est écrite dans le code. Sans compte, le profil et
 
 **Sauvegarde automatique** (`js/donnees/sauvegarde-auto.js`), éteinte au départ : tes données sans les photos, fermées sur ton téléphone avant d'être envoyées au serveur des comptes. Le serveur ne reçoit ni le mot de passe ni la clé : il voit seulement la date et la taille. Il garde les 3 dernières.
 
+**Reprise après une blessure** (`js/config/reprise.js`, `js/logique/reprise.js`) : quatre étapes, on avance après deux séances sans douleur ni pendant ni le lendemain. Les réponses restent sur le téléphone et ne vont jamais aux amis. Sources : Haute Autorité de santé (avril 2025) et critères PAASS (2021) ; le nombre de séances est un choix prudent, pas un chiffre d'étude.
+
+**Signaler un bug** (`js/ecrans/bug.js`) : prépare un message avec la version, le type de téléphone et les dernières erreurs techniques, sans texte entre guillemets, adresse ni position. La personne le relit et l'envoie elle-même.
+
 **SOS** (`js/ecrans/sos.js`) : la position reste à l'écran. Elle ne part que si tu l'envoies toi-même.
 
 ## Carte, GPS et trajets
@@ -93,7 +97,7 @@ Tous gratuits et sans clé. Ils sont dans `app/js/config/cartes.js` et `app/js/p
 | Waymarked Trails, IGN | circuits de rando et de vélo, altitudes | la zone affichée, le tracé du circuit ouvert |
 | IGN Géoplateforme | recherche de lieux (France) | le texte cherché |
 | BRouter | trajets, boucles, nouveau chemin si on se trompe, retour au départ | le départ, les points choisis, l'arrivée ; ta position au moment du nouveau calcul |
-| Open-Meteo | météo de pêche | une position arrondie à 10 km |
+| Open-Meteo | météo de pêche, orage, pluie et nuit avant une sortie | une position arrondie à 10 km |
 | IGN (BD TOPO) | reconnaître la rivière ou le lac, placer les étangs | le point touché, la zone affichée sur la carte de pêche |
 | Géo-IDE (État) | catégorie de pêche 1 ou 2 | la zone autour du point |
 | equipements.sports.gouv.fr | terrains de basket, sites de pêche | la zone cherchée |

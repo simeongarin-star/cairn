@@ -19,6 +19,7 @@ import { meteoIci } from '../plateforme/reseau.js';
 import { bandeau, raccourcis } from '../interface/bandeau.js';
 import { nouvelleSeance, formulaireFin, rouvrir } from './fin-seance.js';
 import { galerie } from './carnet.js';
+import { lienReussites } from './reussites.js';
 import { poserSpots } from './spots.js';
 
 const nomSpot = (id) => etat.spots.find((s) => s.id === id)?.nom;
@@ -47,6 +48,7 @@ export function ecranPeche({ aller }) {
       'Appuie sur « Commencer une sortie » en arrivant au bord de l’eau.', 'À chaque poisson, note l’espèce. La taille, le poids et la photo sont facultatifs.', 'Enregistre à la fin : tes prises vont dans ton carnet, et l’appli trouve tes records, tes meilleures heures et tes meilleurs leurres.',
     ].map((x) => h('li', {}, x)))),
     prises.length > 0 && h('section', { class: 'carte' }, h('h2', {}, 'Carnet de prises'), galerie(prises.slice(0, 6)), h('a', { class: 'bouton secondaire', href: '#/peche/carnet' }, `Voir le carnet (${pluriel(prises.length, 'prise')})`)),
+    prises.length > 0 && lienReussites(),
     r.length > 0 && h('section', { class: 'carte' }, h('h2', {}, 'Records par espèce'), h('ul', { class: 'liste' }, r.map((x) => h('li', { class: 'ligne' },
       h('span', { class: 'pousse' }, h('span', { class: 'fort bloc' }, x.espece), h('span', { class: 'discret' }, pluriel(x.nombre, 'prise'))),
       h('span', { class: 'valeur' }, [x.taille && `${nombre(x.taille.valeur, 1)} cm`, x.poids && `${nombre(x.poids.valeur, 2)} kg`].filter(Boolean).join(' · ') || '–'))))),

@@ -12,6 +12,8 @@ const CALMES = /^(#\/(accueil|profil|journal|planning|sports|amis|records|corps|
 export const peutRecharger = ({ hash, brouillons, saisie }) => !brouillons && !saisie && CALMES.test(hash);
 const calme = () => tranquille();
 
+// La version qui tourne : le nom de la copie gardée par le service worker.
+export const versionInstallee = async () => { try { return (await caches.keys()).filter((n) => n.startsWith('cairn-')).map((n) => n.slice(6)).join(' puis ') || 'sans copie hors ligne'; } catch { return 'inconnue'; } };
 function appliquer() { enAttente?.postMessage('activer'); enAttente = null; maj.prete = false; }
 const demandee = () => { maj.voulue = true; appliquer(); }; // la personne l'a demandée : on recharge quoi qu'il arrive
 function nouvelle(sw) {

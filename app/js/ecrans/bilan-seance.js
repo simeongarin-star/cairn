@@ -18,7 +18,7 @@ function details(a) {
   if (a.muscu) l.push(a.muscu.exercices.some((e) => e.exo === EXERCICE_FORCE) ? 'Ton développé couché met ton rang de force à jour.' : 'Tes records et tes courbes par exercice sont à jour.');
   if (a.tirs) l.push(tirs >= TIRS_MIN ? 'Tes tirs mettent ton rang d’adresse à jour.' : `Il faut ${TIRS_MIN} tirs dans le jeu pour compter dans ton rang d’adresse.`);
   if (a.trace) l.push('Le tracé est gardé sur ton téléphone, avec tes records de distance.');
-  l.push(sportParId(a.sport).regularite ? 'Ça compte comme un jour actif pour ta régularité.' : 'La pêche donne un peu d’XP, mais ne compte pas dans ta régularité.');
+  l.push(a.douce ? 'Les étirements donnent un peu d’XP, mais ne comptent pas comme un jour de sport.' : sportParId(a.sport).regularite ? 'Ça compte comme un jour actif pour ta régularité.' : 'La pêche donne un peu d’XP, mais ne compte pas dans ta régularité.');
   return l;
 }
 export function carteBilan(a, aller) {
@@ -29,5 +29,6 @@ export function carteBilan(a, aller) {
     h('div', { class: 'niveau' }, h('p', {}, h('span', { class: 'fort' }, monte ? `Tu passes niveau ${niveau}` : `Niveau ${niveau}`), h('span', { class: 'discret' }, `${acquis} / ${requis} XP`)), barre(acquis / requis, 'XP vers le niveau suivant')),
     montees.map((t) => h('p', { class: 'fort' }, t)),
     h('ul', { class: 'puces' }, [...details(a), 'Tu la retrouves dans l’onglet Suivi.'].map((t) => h('li', {}, t))),
-    h('button', { type: 'button', class: 'bouton', onclick: () => { dernier = null; aller(retour); } }, 'Terminé'));
+    h('button', { type: 'button', class: 'bouton', onclick: () => { dernier = null; aller(retour); } }, 'Terminé'),
+    !a.douce && a.sport !== 'peche' && h('a', { class: 'bouton secondaire', href: '#/souplesse' }, 'Finir par 5 min de souplesse'));
 }
