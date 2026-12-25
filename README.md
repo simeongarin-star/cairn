@@ -100,6 +100,9 @@ BRouter et Waymarked Trails sont tenus par des bénévoles, sans limite d'usage 
 - **Android sans APK** : dans Chrome, « Installer l'application ».
 - **Android avec l'APK** : `outils/android` est une petite enveloppe qui ouvre l'appli en ligne. L'appli se garde elle-même hors ligne et se met à jour seule : l'APK ne change que si l'enveloppe change. Elle n'ouvre que Cairn (les autres liens vont dans le navigateur), et ne demande que la caméra et la position.
 
+- **Widgets Android** (`java/Widget.java`, `java/Dessin.java`) : Démarrer, Ma semaine, Prochaine séance, Mon rang, Ma détente, Pêche. L'appli leur donne ce qu'il faut afficher (`js/logique/widgets.js`), sans nom, poids ni lieu. Ils ne vont jamais sur internet. Couleurs et icônes viennent de l'appli à la fabrication.
+- **Changer d'adresse** : `C:\Cairn-Android\adresse.json` dit quelle adresse ouvrir, où sont les pages de connexion, et l'ancienne adresse. Au premier lancement après une mise à jour, l'APK reprend les séances de l'ancienne adresse ; en cas d'échec, rien n'est perdu et on peut réessayer.
+
 Fabriquer l'APK : `node outils/android/fabriquer.mjs`, avec les outils Android et la clé de signature dans `C:\Cairn-Android`. **La clé ne va jamais dans le dépôt.** Sans elle, impossible de mettre à jour une APK déjà installée : garde une copie du dossier `cle`.
 
 ## Comptes et amis

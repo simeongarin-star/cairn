@@ -5,3 +5,5 @@ export function android(action, ...valeurs) {
   if (!dansApk) return false;
   try { globalThis.CairnAndroid[action](...valeurs); return true; } catch (e) { console.warn('APK :', action, e); return false; }
 }
+// Vrai si cette APK connaît déjà cette demande.
+export const saitFaire = (action) => typeof globalThis.CairnAndroid?.[action] === 'function';

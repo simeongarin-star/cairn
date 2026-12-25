@@ -22,5 +22,33 @@
         <category android:name="android.intent.category.LAUNCHER" />
       </intent-filter>
     </activity>
+    <!-- Les widgets. Rien n'est ouvert aux autres applis : seul Android peut les réveiller. -->
+    <activity android:name=".Style" android:exported="false" android:theme="@style/Choix" android:excludeFromRecents="true">
+      <intent-filter><action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" /></intent-filter>
+    </activity>
+    <receiver android:name=".Widget$Demarrer" android:label="@string/t_demarrer" android:exported="false">
+      <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+      <meta-data android:name="android.appwidget.provider" android:resource="@xml/w_demarrer" />
+    </receiver>
+    <receiver android:name=".Widget$Semaine" android:label="@string/t_semaine" android:exported="false">
+      <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+      <meta-data android:name="android.appwidget.provider" android:resource="@xml/w_semaine" />
+    </receiver>
+    <receiver android:name=".Widget$Seance" android:label="@string/t_seance" android:exported="false">
+      <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+      <meta-data android:name="android.appwidget.provider" android:resource="@xml/w_seance" />
+    </receiver>
+    <receiver android:name=".Widget$Rang" android:label="@string/t_rang" android:exported="false">
+      <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+      <meta-data android:name="android.appwidget.provider" android:resource="@xml/w_rang" />
+    </receiver>
+    <receiver android:name=".Widget$Detente" android:label="@string/t_detente" android:exported="false">
+      <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+      <meta-data android:name="android.appwidget.provider" android:resource="@xml/w_detente" />
+    </receiver>
+    <receiver android:name=".Widget$Peche" android:label="@string/t_peche" android:exported="false">
+      <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+      <meta-data android:name="android.appwidget.provider" android:resource="@xml/w_peche" />
+    </receiver>
   </application>
 </manifest>

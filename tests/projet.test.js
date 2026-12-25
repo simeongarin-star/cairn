@@ -68,6 +68,15 @@ test('l’APK demande le minimum et n’ouvre que Cairn en https', () => {
   assert.match(manifeste, /allowBackup="false"/);
   assert.match(manifeste, /usesCleartextTraffic="false"/);
   assert.match(source('fabriquer.mjs'), /'https:\/\/simeongarin-star\.github\.io\/cairn\/'/);
+  // Un seul morceau est ouvert aux autres applis : l'écran que lance l'icône. Et il n'accepte qu'une courte liste d'écrans.
+  assert.equal([...manifeste.matchAll(/android:exported="true"/g)].length, 1);
+  assert.match(manifeste, /name="\.Ecran" android:exported="true"/);
+  const accepte = new RegExp(`^${ecran.match(/r\.matches\("([^"]+)"\)/)[1]}$`);
+  for (const bon of ['#/accueil', '#/lancer/basket', '#/prevue/0f-A1']) assert.match(bon, accepte);
+  for (const piege of ['https://exemple.fr', 'javascript:alert(1)', '#/lancer/../x', "#/profil');alert(1)//", '#/reglages', '#/prevue/a b', '#/accueil\n']) assert.doesNotMatch(piege, accepte);
+  // Les pages de connexion s'ouvrent dans la même fenêtre : chaque demande vérifie donc qu'elle vient de Cairn.
+  for (const corps of java.split('@JavascriptInterface').slice(1)) assert.match(corps, /ecran\.(pourCairn|runOnUiThread\(\(\) -> ecran\.bagage)/);
+  assert.match(ecran, /void pourCairn\(Runnable action\) \{ runOnUiThread\(\(\) -> \{ if \(etape == Demenagement\.NON && surCairn\(\)\) action\.run\(\); \}\); \}/);
   assert.match(ecran, /setAllowFileAccess\(false\)/);
   assert.match(ecran, /setWebContentsDebuggingEnabled\(Reglages\.ESSAI\)/);
   assert.match(ecran, /h\.cancel\(\)/);

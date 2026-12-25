@@ -3,7 +3,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { createServer } from 'node:http';
 import { SignJWT, exportJWK, generateKeyPair } from 'jose';
 
-export async function fauxService({ clientId, clientSecret, port = 0 }) {
+export async function fauxService({ clientId, clientSecret, port = 0, origine = '' }) {
   const { publicKey, privateKey } = await generateKeyPair('RS256'), autre = (await generateKeyPair('RS256')).privateKey;
   const jwk = { ...(await exportJWK(publicKey)), kid: 'k1', alg: 'RS256', use: 'sig' };
   const codes = new Map(), acces = new Map(), etat = { compte: null, idToken: {}, autreCle: false, panne: false, decouverte: {} };
@@ -39,7 +39,7 @@ export async function fauxService({ clientId, clientSecret, port = 0 }) {
     return json(404, {});
   });
   await new Promise((ok) => { serveur.listen(port, 'localhost', ok); });
-  emetteur = `http://localhost:${serveur.address().port}/application/o/cairn/`;
+  emetteur = `${origine || `http://localhost:${serveur.address().port}`}/application/o/cairn/`;
   // Le jeton envoyé quand quelqu'un se déconnecte ailleurs. « change » : les champs à fausser (undefined = retiré).
   function jetonDeconnexion(sub, change = {}, { entete = {}, mauvaiseCle = false, hs256 = false } = {}) {
     const s = secondes(), charge = JSON.parse(JSON.stringify({ iss: emetteur, aud: clientId, sub, iat: s, exp: s + 300, jti: randomUUID(), events: { 'http://schemas.openid.net/event/backchannel-logout': {} }, ...change }));

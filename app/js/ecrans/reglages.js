@@ -10,6 +10,7 @@ import { demanderPosition } from './position.js';
 import { exporterFichier, stockageDurable, tropGros } from '../plateforme/fichiers.js';
 import { dansApk } from '../plateforme/android.js';
 import { installee } from '../plateforme/installation.js';
+import { widgetsPossibles } from './widgets.js';
 import { themeChoisi, choisirTheme, derniereSauvegarde, noterSauvegarde } from '../plateforme/preferences.js';
 
 const compter = (n, mot) => `${n} ${mot}${n > 1 ? 's' : ''}`;
@@ -58,6 +59,9 @@ export function ecranReglages({ rafraichir }) {
     etat.profil && h('section', { class: 'carte' }, h('h2', {}, 'Ma position'),
       h('p', {}, 'Pour ouvrir les cartes autour de toi et suivre tes sorties. Pour la couper, passe par les réglages du téléphone.'),
       h('button', { type: 'button', class: 'bouton secondaire', onclick: () => demanderPosition() }, 'Activer ma position')),
+    etat.profil && widgetsPossibles() && h('section', { class: 'carte' }, h('h2', {}, 'Widgets'),
+      h('p', {}, 'Ta semaine, ton rang ou les bonnes heures de pêche, directement sur ton écran d’accueil.'),
+      h('a', { class: 'bouton secondaire', href: '#/widgets' }, 'Ajouter un widget')),
     etat.profil && h('section', { class: 'carte' }, h('h2', {}, 'Découvrir l’appli'),
       h('a', { class: 'bouton secondaire', href: '#/visite', onclick: commencerVisite }, 'Revoir la visite')),
     !installee() && h('section', { class: 'carte' }, h('h2', {}, 'Installer l’appli'),

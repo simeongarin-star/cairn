@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Une image pour le jour, une pour la nuit (values-night choisit), et quatre touches invisibles pour « Démarrer ». -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/cadre" android:layout_width="match_parent" android:layout_height="match_parent" android:theme="@style/Widget">
+  <ImageView android:id="@+id/jour" style="@style/Jour" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitCenter" android:importantForAccessibility="no" />
+  <ImageView android:id="@+id/nuit" style="@style/Nuit" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitCenter" android:importantForAccessibility="no" />
+  <LinearLayout android:id="@+id/touches" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:visibility="gone">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1">
+      <ImageView android:id="@+id/t0" style="@style/Touche" />
+      <ImageView android:id="@+id/t1" style="@style/Touche" />
+    </LinearLayout>
+    <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1">
+      <ImageView android:id="@+id/t2" style="@style/Touche" />
+      <ImageView android:id="@+id/t3" style="@style/Touche" />
+    </LinearLayout>
+  </LinearLayout>
+</FrameLayout>

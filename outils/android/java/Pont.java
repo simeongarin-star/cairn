@@ -7,7 +7,7 @@ import java.util.Locale;
 
 /**
  * Ce que la page peut demander au téléphone, et rien de plus. Voir app/js/plateforme/android.js.
- * La fenêtre n'ouvre que les pages de Cairn, qui interdisent tout script venu d'ailleurs.
+ * Cairn interdit tout script venu d'ailleurs, et Ecran.pourCairn ignore ce que demande une autre page (celle de connexion).
  */
 final class Pont {
   private final Ecran ecran;
@@ -19,16 +19,16 @@ final class Pont {
 
   @JavascriptInterface public void enregistrer(String nom, String texte, String type) {
     String propre = nom.replaceAll("[^A-Za-z0-9._-]", "-");
-    ecran.runOnUiThread(() -> ecran.enregistrer(propre, texte, type));
+    ecran.pourCairn(() -> ecran.enregistrer(propre, texte, type));
   }
-  @JavascriptInterface public void partager(String texte) { ecran.runOnUiThread(() -> ecran.partager(texte)); }
-  @JavascriptInterface public void garderAllume(boolean oui) { ecran.runOnUiThread(() -> ecran.garderAllume(oui)); }
+  @JavascriptInterface public void partager(String texte) { ecran.pourCairn(() -> ecran.partager(texte)); }
+  @JavascriptInterface public void garderAllume(boolean oui) { ecran.pourCairn(() -> ecran.garderAllume(oui)); }
   @JavascriptInterface public void colorer(String haut, String bas) {
     if (!estCouleur(haut) || !estCouleur(bas)) return;
-    ecran.runOnUiThread(() -> ecran.colorer(Color.parseColor(haut), Color.parseColor(bas)));
+    ecran.pourCairn(() -> ecran.colorer(Color.parseColor(haut), Color.parseColor(bas)));
   }
   @JavascriptInterface public void dire(String texte) {
-    ecran.runOnUiThread(() -> {
+    ecran.pourCairn(() -> {
       if (voix == null) {
         enAttente = texte;
         voix = new TextToSpeech(ecran, etat -> {
@@ -42,8 +42,19 @@ final class Pont {
     });
   }
   @JavascriptInterface public void seTaire() {
-    ecran.runOnUiThread(() -> { enAttente = null; if (voixPrete) voix.stop(); });
+    ecran.pourCairn(() -> { enAttente = null; if (voixPrete) voix.stop(); });
   }
+  @JavascriptInterface public void demenager(String donnees) { ecran.runOnUiThread(() -> ecran.bagage(donnees)); } // Ecran vérifie d'où ça vient
+  /** Ce qu'affichent les widgets : gardé dans la mémoire privée de l'appli, jamais envoyé. */
+  @JavascriptInterface public void widgets(String json) {
+    ecran.pourCairn(() -> {
+      if (Widget.garder(ecran, "widgets", json)) Widget.toutRedessiner(ecran);
+      if (Widget.meteoARefaire(ecran)) ecran.prevenir("cairn-meteo", "");
+    });
+  }
+  @JavascriptInterface public void widgetPeche(String json) { ecran.pourCairn(() -> { if (Widget.garder(ecran, "meteo", json)) Widget.toutRedessiner(ecran); }); }
+  /** Android demande lui-même « Ajouter ce widget ? » : rien ne se pose sans un oui. */
+  @JavascriptInterface public void poserWidget(String nom) { ecran.pourCairn(() -> ecran.prevenir("cairn-widget", Widget.proposer(ecran, nom) ? "demande" : "impossible")); }
   private static boolean estCouleur(String c) { return c != null && c.matches("#[0-9a-fA-F]{6}"); }
   void fermer() { if (voix != null) voix.shutdown(); }
 }

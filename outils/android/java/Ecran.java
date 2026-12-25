@@ -4,9 +4,14 @@ import android.Manifest;
 import android.app.Activity;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
+import android.content.SharedPreferences;
+import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.RippleDrawable;
+import android.content.res.ColorStateList;
 import android.graphics.ColorFilter;
 import android.graphics.Paint;
 import android.graphics.PixelFormat;
@@ -21,6 +26,7 @@ import android.view.View;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
 import android.view.WindowManager;
+import android.webkit.CookieManager;
 import android.webkit.GeolocationPermissions;
 import android.webkit.PermissionRequest;
 import android.webkit.RenderProcessGoneDetail;
@@ -39,6 +45,7 @@ import android.widget.TextView;
 import android.window.OnBackInvokedDispatcher;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
+import org.json.JSONObject;
 
 /** Le seul écran de l'enveloppe : il affiche Cairn et lui prête la caméra, le GPS et les fichiers. */
 public final class Ecran extends Activity {
@@ -55,6 +62,10 @@ public final class Ecran extends Activity {
   private String originePosition;
   private ValueCallback<Uri[]> demandeFichier;
   private String texteAEnregistrer;
+  private boolean seConnecte;
+  private Demenagement etape = Demenagement.NON;
+  private String bagages;
+  private final Runnable tropLong = this::demenagementRate;
 
   @Override protected void onCreate(Bundle memoire) {
     super.onCreate(memoire);
@@ -94,7 +105,83 @@ public final class Ecran extends Activity {
     page.setWebChromeClient(new Demandes());
     page.addJavascriptInterface(pont, "CairnAndroid");
     cadre.addView(page, new FrameLayout.LayoutParams(-1, -1));
-    if (memoire == null || page.restoreState(memoire) == null) page.loadUrl(Reglages.ADRESSE);
+    if (memoire != null && page.restoreState(memoire) != null) return;
+    if (aDemenager()) demenager(); else page.loadUrl(adresseDe(getIntent()));
+  }
+
+  // ---- Ouvrir le bon écran depuis un widget ----
+  /** N'importe quelle appli peut nous envoyer un message : on n'accepte que ces écrans, qui ne font rien tout seuls. */
+  private static String route(Intent i) {
+    try {
+      String r = i == null ? null : i.getStringExtra("route");
+      return r != null && r.matches("#/(accueil|sports|planning|profil|stat/detente|peche/meteo|lancer/[a-z]{2,10}|prevue/[A-Za-z0-9-]{1,60})") ? r : null;
+    } catch (RuntimeException e) { return null; }
+  }
+  private static String adresseDe(Intent i) { return Reglages.ADRESSE + (route(i) == null ? "" : route(i)); }
+  @Override protected void onNewIntent(Intent i) {
+    super.onNewIntent(i);
+    String r = route(i);
+    if (r == null || etape != Demenagement.NON) return;
+    if (panne == null && surCairn()) page.evaluateJavascript("location.hash=" + JSONObject.quote(r), null); else { fermerPanne(); page.loadUrl(Reglages.ADRESSE + r); }
+  }
+
+  // ---- Déménagement : une page web ne voit que les données de sa propre adresse. L'APK 1.1 ouvrait l'ancienne,
+  // celle-ci en ouvre une autre : au premier lancement, les séances passent de l'une à l'autre, sans quitter le téléphone.
+  private enum Demenagement { NON, DEPART, LECTURE, ARRIVEE, POSE }
+  private static final String MODULES = "(async()=>{const a=document.baseURI.split(/[?#]/)[0],[m,s]=await Promise.all(['donnees/magasin.js','logique/sauvegarde.js'].map(f=>import(a+'js/'+f)));await m.charger();";
+  private static final String SINON = "})().catch(()=>CairnAndroid.demenager('erreur'))";
+  private SharedPreferences notes() { return getSharedPreferences("cairn", MODE_PRIVATE); }
+  private boolean aDemenager() {
+    if (Reglages.ANCIENNE.isEmpty() || notes().getBoolean("demenage", false)) return false;
+    try {
+      PackageInfo p = getPackageManager().getPackageInfo(getPackageName(), 0);
+      if (p.lastUpdateTime > p.firstInstallTime) return true; // une APK plus vieille était là avant
+    } catch (PackageManager.NameNotFoundException e) { /* impossible : c'est nous */ }
+    notes().edit().putBoolean("demenage", true).apply();
+    return false;
+  }
+  private void demenager() {
+    etape = Demenagement.DEPART;
+    montrerTexte("Cairn change d’adresse.\nJe reprends tes séances…");
+    cadre.postDelayed(tropLong, 40000);
+    page.loadUrl(Reglages.ANCIENNE);
+  }
+  private void demenagementSuite(String url) {
+    if (etape == Demenagement.DEPART && url.startsWith(Reglages.ANCIENNE)) {
+      etape = Demenagement.LECTURE;
+      page.evaluateJavascript(MODULES + "const e=m.etat;CairnAndroid.demenager(e.profil||e.activites.length||e.mesures.length?JSON.stringify(s.creerSauvegarde(e)):'rien')" + SINON, null);
+    } else if (etape == Demenagement.ARRIVEE && chezNous(Uri.parse(url))) {
+      etape = Demenagement.POSE;
+      page.evaluateJavascript(MODULES + "const r=s.lireSauvegarde(" + JSONObject.quote(bagages) + ");if(r.erreur)throw 0;await m.importer(r.donnees,'fusion');CairnAndroid.demenager('fait')" + SINON, null);
+    }
+  }
+  void bagage(String x) {
+    String ici = page.getUrl();
+    if (ici == null || x == null) return;
+    boolean lu = etape == Demenagement.LECTURE && ici.startsWith(Reglages.ANCIENNE), pose = etape == Demenagement.POSE && surCairn();
+    if (!lu && !pose) return;
+    if ("erreur".equals(x)) { demenagementRate(); return; }
+    if (lu && !"rien".equals(x)) { bagages = x; etape = Demenagement.ARRIVEE; page.loadUrl(Reglages.ADRESSE); return; }
+    notes().edit().putBoolean("demenage", true).apply();
+    finDuDemenagement();
+  }
+  // Rien n'est perdu : les séances restent à l'ancienne adresse, et on réessaie à la prochaine ouverture.
+  private void demenagementRate() {
+    if (etape == Demenagement.NON) return;
+    etape = Demenagement.NON;
+    cadre.removeCallbacks(tropLong);
+    page.stopLoading();
+    montrerTexte("Je n’ai pas réussi à reprendre tes séances. Elles sont toujours là : vérifie ta connexion et réessaie.",
+      bouton("Réessayer", this::demenager), bouton("Plus tard", this::finDuDemenagement));
+  }
+  private void finDuDemenagement() {
+    etape = Demenagement.NON;
+    bagages = null;
+    cadre.removeCallbacks(tropLong);
+    fermerPanne();
+    seConnecte = true; // l'ancienne adresse sort aussi de l'historique
+    page.loadUrl("about:blank"); // sinon la même adresse ne se rechargerait pas
+    page.loadUrl(Reglages.ADRESSE);
   }
 
   /** Vrai seulement pour les pages de Cairn : tout le reste s'ouvre dans le navigateur. */
@@ -105,24 +192,42 @@ public final class Ecran extends Activity {
     return SITE.getScheme().equals(u.getScheme()) && SITE.getAuthority().equals(u.getAuthority());
   }
 
+  /** Les pages de connexion au compte partagé : elles s'ouvrent ici pour que Cairn reçoive la réponse, mais n'ont droit à rien d'autre. */
+  private static boolean connexion(Uri u) {
+    for (String debut : Reglages.CONNEXION) if (u.toString().startsWith(debut)) return true;
+    return false;
+  }
+  private boolean surCairn() { return page.getUrl() != null && chezNous(Uri.parse(page.getUrl())); }
+  /** Tout ce que demande une page passe par ici : la page de connexion ne peut ni partager, ni enregistrer, ni parler. */
+  void pourCairn(Runnable action) { runOnUiThread(() -> { if (etape == Demenagement.NON && surCairn()) action.run(); }); }
+
   private final class Client extends WebViewClient {
     @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest d) {
       Uri u = d.getUrl();
       if (chezNous(u)) return false;
+      if (d.isForMainFrame() && connexion(u)) { seConnecte = true; return false; }
       if (d.isForMainFrame() && ("https".equals(u.getScheme()) || "http".equals(u.getScheme()))) {
         try { startActivity(new Intent(Intent.ACTION_VIEW, u).addCategory(Intent.CATEGORY_BROWSABLE)); } catch (ActivityNotFoundException e) { /* aucun navigateur */ }
       }
       return true;
     }
+    @Override public void onPageFinished(WebView v, String url) {
+      if (etape != Demenagement.NON) { demenagementSuite(url); return; }
+      // Une fois connecté, le bouton retour ne doit pas ramener à la page de connexion.
+      if (seConnecte && chezNous(Uri.parse(url))) { seConnecte = false; v.clearHistory(); CookieManager.getInstance().flush(); } // et la connexion est gardée tout de suite
+    }
     // La première ouverture demande internet. Ensuite, Cairn garde sa propre copie.
     @Override public void onReceivedError(WebView v, WebResourceRequest d, WebResourceError e) {
-      if (d.isForMainFrame()) montrerPanne("Cairn a besoin d’internet pour sa première ouverture. Ensuite, elle marche aussi sans réseau.");
+      if (!d.isForMainFrame()) return;
+      if (etape != Demenagement.NON) demenagementRate();
+      else if (connexion(d.getUrl()) || (d.getUrl().getPath() + "").contains("/api/")) montrerPanne("La page de connexion ne répond pas. Réessaie plus tard : tes séances marchent sans compte.");
+      else montrerPanne("Cairn a besoin d’internet pour sa première ouverture. Ensuite, elle marche aussi sans réseau.");
     }
     // Quelqu'un se fait passer pour le site (faux wifi…) : on n'ouvre jamais, et on ne propose pas de continuer quand même.
     @Override public void onReceivedSslError(WebView v, SslErrorHandler h, SslError e) {
       h.cancel();
       // Seulement si c'est la page elle-même : une appli déjà gardée hors ligne continue de marcher.
-      if (e.getUrl() != null && e.getUrl().split("#")[0].equals(Reglages.ADRESSE)) montrerPanne("La connexion à Cairn n’est pas sûre ici. Change de wifi, ou vérifie la date et l’heure du téléphone.");
+      if (e.getUrl() != null && e.getUrl().split("#")[0].equals(Reglages.ADRESSE) || e.getUrl() != null && connexion(Uri.parse(e.getUrl()))) montrerPanne("La connexion à Cairn n’est pas sûre ici. Change de wifi, ou vérifie la date et l’heure du téléphone.");
     }
     @Override public boolean onRenderProcessGone(WebView v, RenderProcessGoneDetail d) {
       cadre.removeView(v);
@@ -133,8 +238,32 @@ public final class Ecran extends Activity {
   }
 
   private void montrerPanne(String texte) {
+    if (panne == null) montrerTexte(texte, bouton("Réessayer", () -> { fermerPanne(); page.loadUrl(Reglages.ADRESSE); }));
+  }
+  private void fermerPanne() {
+    if (panne != null) cadre.removeView(panne);
+    panne = null;
+    page.setVisibility(View.VISIBLE);
+  }
+  private Button bouton(String nom, Runnable action) {
+    Button b = new Button(this);
+    b.setText(nom);
+    b.setAllCaps(false);
+    b.setTextSize(16);
+    b.setTextColor(Color.WHITE);
+    b.setStateListAnimator(null);
+    float dp = getResources().getDisplayMetrics().density;
+    GradientDrawable bleu = new GradientDrawable();
+    bleu.setColor(getColor(R.color.bleu));
+    bleu.setCornerRadius(16 * dp);
+    b.setBackground(new RippleDrawable(ColorStateList.valueOf(0x40FFFFFF), bleu, null));
+    b.setOnClickListener(x -> action.run());
+    return b;
+  }
+  /** Un message sans la page : pas de réseau, ou déménagement. */
+  private void montrerTexte(String texte, Button... boutons) {
+    fermerPanne();
     page.setVisibility(View.GONE);
-    if (panne != null) return;
     colorer(getColor(R.color.fond), getColor(R.color.fond));
     int e = Math.round(24 * getResources().getDisplayMetrics().density);
     LinearLayout l = new LinearLayout(this);
@@ -147,17 +276,12 @@ public final class Ecran extends Activity {
     t.setTextColor(getColor(R.color.encre));
     t.setGravity(Gravity.CENTER);
     t.setPadding(0, 0, 0, e);
-    Button b = new Button(this);
-    b.setText("Réessayer");
-    b.setAllCaps(false);
-    b.setOnClickListener(x -> {
-      cadre.removeView(panne);
-      panne = null;
-      page.setVisibility(View.VISIBLE);
-      page.loadUrl(Reglages.ADRESSE);
-    });
     l.addView(t);
-    l.addView(b, new LinearLayout.LayoutParams(-2, -2));
+    for (Button b : boutons) {
+      LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, e * 2);
+      p.topMargin = e / 2;
+      l.addView(b, p);
+    }
     panne = l;
     cadre.addView(l, new FrameLayout.LayoutParams(-1, -1));
   }
@@ -218,7 +342,11 @@ public final class Ecran extends Activity {
   }
   private void repondre(String etat) {
     texteAEnregistrer = null;
-    page.evaluateJavascript("dispatchEvent(new CustomEvent('cairn-fichier', { detail: '" + etat + "' }))", null);
+    prevenir("cairn-fichier", etat);
+  }
+  /** Prévient la page. Le nom et le détail sont écrits dans ce fichier, jamais reçus d'ailleurs. */
+  void prevenir(String evenement, String detail) {
+    if (surCairn()) page.evaluateJavascript("dispatchEvent(new CustomEvent('" + evenement + "', { detail: '" + detail + "' }))", null);
   }
 
   @Override protected void onActivityResult(int code, int resultat, Intent donnees) {
@@ -286,9 +414,11 @@ public final class Ecran extends Activity {
     if (panne == null && page.canGoBack()) page.goBack(); else moveTaskToBack(true);
   }
   @Override public void onBackPressed() { retour(); }
-  @Override protected void onSaveInstanceState(Bundle memoire) { super.onSaveInstanceState(memoire); page.saveState(memoire); }
+  @Override protected void onPause() { super.onPause(); CookieManager.getInstance().flush(); } // on reste connecté
+  @Override protected void onSaveInstanceState(Bundle memoire) { super.onSaveInstanceState(memoire); if (etape == Demenagement.NON) page.saveState(memoire); }
   @Override protected void onDestroy() {
     pont.fermer();
+    cadre.removeCallbacks(tropLong);
     cadre.removeAllViews();
     page.destroy();
     super.onDestroy();

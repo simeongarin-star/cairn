@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <style name="Widget" parent="@android:style/Theme.DeviceDefault" />
+  <style name="Jour"><item name="android:visibility">gone</item></style>
+  <style name="Nuit"><item name="android:visibility">visible</item></style>
+  <style name="Choix" parent="@android:style/Theme.DeviceDefault.Dialog" />
+</resources>

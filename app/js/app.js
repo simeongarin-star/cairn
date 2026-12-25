@@ -34,6 +34,7 @@ import { ecranTerrains, ecranTerrain, ecranTerrainModifier } from './ecrans/terr
 import { ecranGuidee } from './ecrans/consignes.js';
 import { ecranPlanning, ecranProgramme, ecranEmploi, ecranSeancePrevue } from './ecrans/planning.js';
 import { ecranCoach } from './ecrans/coach.js';
+import { ecranLancer, ecranWidgets, suivreWidgets } from './ecrans/widgets.js';
 import { retrouver } from './donnees/enregistreur.js';
 
 // Chaque adresse (#/…) correspond à un écran : le bouton retour du téléphone marche tout seul.
@@ -77,6 +78,8 @@ const ROUTES = [
   [/^#\/guidee$/, ecranGuidee, 'journal'],
   [/^#\/reglages$/, ecranReglages, 'profil'],
   [/^#\/installer$/, ecranInstaller, 'profil'],
+  [/^#\/widgets$/, ecranWidgets, 'profil'],
+  [/^#\/lancer\/(basket|muscu|course|velo|rando|marche|peche|autre)$/, ecranLancer, 'sports'],
   [/^#\/visite$/, ecranVisite, 'profil'],
   [/^#\/amis$/, ecranAmis, 'accueil'],
   [/^#\/publication\/([^/]+)$/, ecranPublication, 'accueil'],
@@ -178,6 +181,7 @@ async function demarrer() {
   afficher();
   proposerPosition();
   reprendreRepos();
+  suivreWidgets();
   chercherServeur().then(() => { const a = ANNONCES[prendreAnnonce()]; if (a) message(a); });
   addEventListener('pageshow', (e) => { if (e.persisted) chercherServeur(); }); // bouton Précédent : pas de vieille page connectée
   horsLigne();

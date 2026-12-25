@@ -10,11 +10,11 @@ import { jourLocal, ajouterJours } from '../app/js/logique/dates.js';
 const dossier = new URL('../essai/', import.meta.url), port = Number(process.env.PORT) || 8124;
 mkdirSync(dossier, { recursive: true });
 for (const f of ['essai.db', 'essai.db-wal', 'essai.db-shm']) rmSync(new URL(f, dossier), { force: true });
-const partage = process.argv.includes('partage'), origine = `http://localhost:${port}`;
+const partage = process.argv.includes('partage'), origine = process.env.ORIGINE || `http://localhost:${port}`; // ORIGINE et ORIGINE_COMPTES : derrière un relais https
 let oidc = null;
 if (partage) {
   const { fauxService } = await import('./essai/faux-service.mjs'), { ouvrirOidc } = await import('../serveur/oidc.mjs');
-  const faux = await fauxService({ clientId: 'essai', clientSecret: 'essai-seulement' });
+  const faux = await fauxService({ clientId: 'essai', clientSecret: 'essai-seulement', port: Number(process.env.PORT_COMPTES) || 0, origine: process.env.ORIGINE_COMPTES });
   Object.assign(faux.etat, { parDefaut: { sub: 'a'.repeat(64), preferred_username: 'Testeur', email: 'test@example.com', email_verified: true }, apres: `${origine}/` });
   oidc = ouvrirOidc({ emetteur: faux.emetteur, clientId: 'essai', clientSecret: 'essai-seulement', origine });
 }
