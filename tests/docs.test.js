@@ -11,7 +11,7 @@ const pages = readdirSync(DOCS).filter((f) => f.endsWith('.md')).map((f) => [f, 
 const JAMAIS_LA = new Set(['Node.js', 'exemple.js', 'fichier.js', 'ecrans/exemple.js']); // des exemples, ou un fichier fait pour manquer
 
 test('les liens et les fichiers cités existent', () => {
-  const connus = ['app', 'serveur', 'outils', 'tests', 'docs'].flatMap((d) => readdirSync(new URL(`${d}/`, RACINE), { recursive: true }).map((f) => `/${d}/${f.replaceAll('\\', '/')}`));
+  const connus = ['app', 'serveur', 'outils', 'tests', 'docs'].flatMap((d) => readdirSync(new URL(`${d}/`, RACINE), { recursive: true }).map((f) => `/${d}/${f.replaceAll('\\', '/')}`)).concat(readdirSync(RACINE).map((f) => `/${f}`)); // et la racine
   for (const [page, texte] of pages) {
     for (const [, lien] of texte.matchAll(/\]\((?!https?:)([^)#]+)[^)]*\)/g)) assert.ok(existsSync(new URL(lien, DOCS)), `${page} : ${lien}`);
     const prose = texte.replace(/```js[\s\S]*?```/g, '');

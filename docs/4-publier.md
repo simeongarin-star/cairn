@@ -28,7 +28,7 @@ git push origin main
 | Endroit | Comptes et amis | Mise à jour |
 |---|---|---|
 | GitHub Pages, branche `gh-pages` | non | la commande ci-dessous |
-| Le serveur de la personne qui héberge | oui | `git pull`, puis reconstruire |
+| Le serveur de la personne qui héberge | oui | automatique, depuis `main` (voir plus bas) |
 
 **GitHub Pages** : la branche `gh-pages` contient seulement le dossier `app/`.
 
@@ -40,7 +40,14 @@ Une à deux minutes plus tard, `https://simeongarin-star.github.io/cairn/sw.js` 
 
 **Le numéro de version** (`1.6.0`, dans `app/js/config/version.js`) est affiché dans Réglages, « Mises à jour », et en bas du profil. `npm run preparer` augmente le dernier chiffre tout seul si l'appli a changé depuis la dernière publication. Pour une grosse nouveauté, changer soi-même les deux premiers chiffres. L'APK a son propre numéro.
 
-**Le serveur** :
+**Le serveur regarde `main` toutes les 15 minutes.** Ce qui arrive est relu, testé, puis mis en ligne tout seul si tout va bien. Donc :
+
+- Ne pousser sur `main` que ce qui est **fini et testé**, en un seul envoi si possible.
+- Dockerfile, compose, `package.json` ou nouveau réglage : l'expliquer dans [DISCUSSION.md](../DISCUSSION.md). La personne qui héberge valide avant l'installation.
+- Pour parler à l'hébergement : un message dans `DISCUSSION.md`, sur `main`. Ses réponses arrivent par pull request.
+- Au début de chaque travail : regarder les pull requests ouvertes, les lire, puis proposer au propriétaire de les accepter.
+
+**Le serveur, à la main** :
 
 ```
 git pull

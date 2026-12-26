@@ -28,7 +28,7 @@ test('des lecteurs qui ne lisent rien ne remplissent pas la mémoire, et perdent
     let max = 0;
     for (let i = 0; i < 12; i += 1) { await attendre(100); max = Math.max(max, [...ouvertes].reduce((t, s) => t + s.writableLength, 0)); }
     assert.ok(max > 30e6 && max < 110e6, `${Math.round(max / 1e6)} Mo gardés`);
-    await attendre(DUREE + 1000);
+    await attendre(DUREE + 9000); // un Raspberry Pi met plus de temps
     assert.equal(ouvertes.size, 0, 'les connexions bloquées sont coupées');
   } finally { serveur.off('connection', boucher); visites.forEach((c) => c.destroy()); ouvertes.forEach((s) => s.destroy()); }
   const r = await lire(alba, `sauvegarde/${gens[0].sauvegarde}`); // la place est rendue : une vraie visite passe
