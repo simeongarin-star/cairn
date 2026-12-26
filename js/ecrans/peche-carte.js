@@ -48,7 +48,7 @@ function blocPoissons() {
   if (vue.site?.type === 'releve') {
     const l = especesDe(vue.site, RELEVES), depuis = Number(vue.releves?.date.slice(0, 4)) - 10;
     return h('div', { class: 'materiel' }, h('h3', {}, 'Poissons trouvés ici'), pucesPoissons(l),
-      h('p', { class: 'discret' }, `Comptés sur place par les services de l’État depuis ${depuis}. Dernier passage : ${vue.site.an}. Les petites espèces et les espèces protégées ne sont pas montrées.`));
+      h('p', { class: 'discret' }, `Comptés par les services de l’État depuis ${depuis}. Dernier passage : ${vue.site.an}.`));
   }
   const p = vue.releves && poissonsAutour(vue.releves.lieux, vue.point, RELEVES, { distance });
   if (!p) return vue.releves && h('p', { class: 'discret' }, 'Aucun relevé de poissons à moins de 10 km.');
@@ -67,11 +67,11 @@ function fiche(r, { aller, rafraichir, chercher }) {
       connue && h('p', { class: 'categorie-eau fort' }, h('span', { class: `puce-cat cat-${connue}`, 'aria-hidden': 'true' }, connue), nomDe(CATEGORIES, connue))),
     r.eau !== 'mer' && blocMoment(r.eau, categorie),
     releve && blocPoissons(),
-    vue.site?.type === 'plan' && h('p', { class: 'discret' }, 'Plan d’eau de la carte IGN. Rien ne dit qu’on a le droit d’y pêcher : vérifie sur place avant.'),
+    vue.site?.type === 'plan' && h('p', { class: 'discret' }, 'Rien ne dit qu’on a le droit d’y pêcher : vérifie sur place.'),
     vue.site?.type === 'site' && h('p', { class: 'discret' }, `Recensé comme site de pêche par le ministère des Sports${vue.site.libre ? ', accès libre' : ''}. Demande à l’association locale quelle carte il faut.`),
     locales?.etang && h('p', {}, locales.etang),
-    etang && h('p', {}, 'Dans un étang, c’est le règlement du lieu qui décide : lis le panneau à l’entrée. S’il est privé, il faut l’accord du propriétaire.'),
-    locales?.perimees && h('p', { class: 'encadre fort', role: 'status' }, `Attention : ces règles du département sont celles de ${locales.annee}. Elles ont pu changer. Vérifie sur le règlement officiel avant de pêcher.`),
+    etang && h('p', {}, 'Lis le panneau à l’entrée. S’il est privé, il faut l’accord du propriétaire.'),
+    locales?.perimees && h('p', { class: 'encadre fort', role: 'status' }, `Règles de ${locales.annee} : elles ont pu changer. Vérifie sur le règlement officiel avant de pêcher.`),
     locales?.annonce && h('details', { class: 'consignes', open: true }, h('summary', {}, `Nouveau en ${locales.annonce.annee}`), h('ul', { class: 'puces' }, locales.annonce.points.map((x) => h('li', {}, x))),
       h('p', { class: 'discret' }, 'Source : ', h('a', { class: 'lien-texte', href: locales.annonce.site, target: '_blank', rel: 'noopener' }, `le guide ${locales.annonce.annee} de la fédération`), '. Les dates et les tailles y sont au dos de la carte papier.')),
     r.eau !== 'mer' && [
@@ -183,11 +183,11 @@ export function ecranCartePeche({ aller, rafraichir }) {
     vue.eau ? fiche(vue.eau, { aller, rafraichir, chercher }) : [
       resume,
       h('div', { class: 'puces-ligne filtres-peche', role: 'group', 'aria-label': 'Montrer seulement' }, filtrer(null, '', null, 'Tout'), filtrer('1', '1', 'cat-1', '1re catégorie'), filtrer('2', '2', 'cat-2', '2e catégorie'), filtrer('etang', '', 'etang', 'Étangs et lacs')),
-      h('p', { class: 'discret' }, 'La 1re catégorie, ce sont les eaux à truites. « ? » : catégorie inconnue. Touche un point, une rivière ou un étang ; les traits de couleur apparaissent en zoomant.'),
+      h('p', { class: 'discret' }, '1re catégorie : les eaux à truites. « ? » : inconnue. Zoome pour voir les traits de couleur.'),
       suite],
     h('details', { class: 'consignes' }, h('summary', {}, 'D’où viennent ces infos ?'),
       h('p', { class: 'discret' }, `Les traits de catégorie s’affichent là où l’État les publie : ${DEPARTEMENTS.map((d) => d.nom).join(', ')}. Ailleurs, regarde les points 1 et 2.`),
-      h('p', { class: 'discret' }, 'Poissons : relevés des services de l’État (OFB, Hub’Eau) dans les rivières, depuis 10 ans. Ils sont faits pour surveiller la nature, pas pour indiquer un bon coin, et un poisson absent de la liste peut être là quand même. Rien n’est compté dans les lacs et les étangs.'),
+      h('p', { class: 'discret' }, 'Poissons : relevés de l’État (OFB, Hub’Eau) en rivière, depuis 10 ans. Un poisson absent de la liste peut être là quand même. Rien n’est compté dans les lacs et les étangs.'),
       h('p', { class: 'discret' }, 'Étangs et lacs : carte de l’IGN et recensement du ministère des Sports. Beaucoup d’étangs sont privés.'),
       h('p', { class: 'discret' }, `Réserves, parcours et tailles : ${Object.values(REGLES_LOCALES).map((x) => x.nom).join(', ')} pour l’instant. En cas de doute, c’est l’arrêté du préfet qui a raison.`), liens()))] };
 }

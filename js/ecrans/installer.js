@@ -31,13 +31,13 @@ export function ecranInstaller({ rafraichir }) {
   }
   return { titre: 'Installer Cairn', retour, contenu: [
     surIphone && etat.profil && h('section', { class: 'carte avis' }, h('h2', {}, 'Sauvegarde avant'),
-      h('p', {}, 'L’appli installée ne voit pas ce que tu as noté dans Safari. Exporte tes données dans les réglages, puis importe-les dans l’appli installée.'),
+      h('p', {}, 'Déjà des séances dans Safari ? Exporte-les dans les réglages, puis importe-les dans l’appli installée.'),
       h('a', { class: 'bouton secondaire', href: '#/reglages' }, 'Ouvrir les réglages')),
     h('section', { class: 'carte' }, h('h2', {}, surIphone ? 'Sur ton iPhone' : 'Sur ton téléphone'),
       !surIphone && peutInstaller()
         ? h('button', { type: 'button', class: 'bouton', onclick: () => essayer(async () => { if (await installer()) message('Cairn s’installe.'); rafraichir(); }) }, 'Installer')
         : h('ol', { class: 'pas-a-pas' }, (surIphone ? IPHONE : ANDROID)()),
-      h('p', { class: 'discret' }, 'C’est gratuit, sans App Store ni compte. Cairn s’ouvre alors en plein écran, marche sans réseau et se met à jour seule.')),
+      h('p', { class: 'discret' }, 'Gratuit, en plein écran et sans réseau.')),
     !etat.profil && h('a', { class: 'lien', href: '#/profil/modifier' }, 'Continuer sans installer'),
   ] };
 }

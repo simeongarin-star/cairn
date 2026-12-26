@@ -117,6 +117,23 @@ function choc(pierres, i, quand, force = 1) {
   }
 }
 
+const tomber = (p, i, quand, chute) => {
+  const r = (i % 2 ? -1 : 1) * (10 + i * 2);
+  p.animate([
+    { transform: `translateY(${-chute}px) rotate(${r}deg)`, opacity: 0, easing: CHUTE }, { opacity: 1, offset: 0.12 },
+    { transform: `rotate(${r * 0.3}deg)`, offset: 0.45, easing: 'ease-out' }, { transform: 'translateY(2px) scale(1.07, 0.84)', offset: 0.54, easing: 'ease-out' },
+    { transform: `translateY(-5px) rotate(${-r * 0.22}deg) scale(0.985, 1.04)`, offset: 0.7, easing: 'ease-in' }, { transform: `rotate(${r * 0.08}deg) scale(1.02, 0.96)`, offset: 0.84, easing: 'ease-out' }, { transform: 'none', opacity: 1 },
+  ], { duration: POSE / 0.45, delay: quand, fill: 'backwards' });
+};
+// Pose les nouvelles pierres d'un rang, une par une, puis montre le texte. Renvoie quand la dernière touche les autres.
+export function poserPierres(boite, nouvelles) {
+  if (immobile()) return 0;
+  const pierres = [...boite.querySelectorAll('.pierre')], fin = 500 + (nouvelles.length - 1) * 420;
+  nouvelles.forEach((i, k) => { const quand = 500 + k * 420; tomber(pierres[i], i, quand, 330); choc(pierres, i, quand + POSE, 1.5); });
+  [...boite.querySelector('.montee-texte').children].forEach((e, i) => e.animate([{ opacity: 0, transform: 'translateY(14px)' }, { opacity: 1, transform: 'none' }], { duration: 500, delay: fin + POSE + 160 + i * 90, easing: FREIN, fill: 'backwards' }));
+  return fin + POSE;
+}
+
 // Lance l'ouverture (une seule fois), puis fait réagir le décor au doigt ou à la souris.
 export function animerDecor(section) {
   if (immobile()) return;
@@ -154,12 +171,7 @@ function ouverture(tout, un, pierres) {
 
   // 2. Les pierres tombent, s'écrasent un peu, rebondissent et secouent celles du dessous.
   pierres.forEach((p, i) => {
-    const r = (i % 2 ? -1 : 1) * (10 + i * 2), chute = 380 - i * 38; // toutes partent du même endroit, sous le texte
-    p.animate([
-      { transform: `translateY(${-chute}px) rotate(${r}deg)`, opacity: 0, easing: CHUTE }, { opacity: 1, offset: 0.12 },
-      { transform: `rotate(${r * 0.3}deg)`, offset: 0.45, easing: 'ease-out' }, { transform: 'translateY(2px) scale(1.07, 0.84)', offset: 0.54, easing: 'ease-out' },
-      { transform: `translateY(-5px) rotate(${-r * 0.22}deg) scale(0.985, 1.04)`, offset: 0.7, easing: 'ease-in' }, { transform: `rotate(${r * 0.08}deg) scale(1.02, 0.96)`, offset: 0.84, easing: 'ease-out' }, { transform: 'none', opacity: 1 },
-    ], { duration: POSE / 0.45, delay: DEPARTS[i], fill: 'backwards' });
+    tomber(p, i, DEPARTS[i], 380 - i * 38); // toutes partent du même endroit, sous le texte
     choc(pierres, i, DEPARTS[i] + POSE, i === 5 ? 1.7 : 1);
   });
   montrer(un('.cairn-ombre'), [{ opacity: 0, transform: 'scale(0.3)' }, { opacity: 1, transform: 'none' }], { duration: POSE, delay: DEPARTS[0], easing: CHUTE });

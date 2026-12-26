@@ -37,7 +37,7 @@ export async function proposerPosition() {
     h('h2', { id: 'boite-titre' }, 'Cairn autour de toi'),
     h('p', {}, 'Avec ta position, l’appli te montre ce qui est tout près :'),
     h('ul', { class: 'boite-liste' }, [['rando', 'rando', 'Les circuits et le guidage pendant tes sorties'], ['peche', 'peche', 'Les rivières et les étangs, avec la météo'], ['basket', 'basket', 'Les terrains de basket']].map(([dessin, sport, texte]) => h('li', { 'data-sport': sport }, icone(dessin), h('span', {}, texte)))),
-    h('p', { class: 'discret' }, 'Tes amis ne la voient pas. L’endroit où tu cherches est envoyé aux services de cartes, sans ton nom.'),
+    h('p', { class: 'discret' }, 'Tes amis ne la voient pas. Les services de cartes reçoivent l’endroit, sans ton nom.'),
     activer, h('button', { type: 'button', class: 'lien', id: 'plus-tard', onclick: () => { noterPosition(String(Date.now())); fermer(); } }, 'Plus tard'));
   document.body.append(boite);
   boite.showModal();

@@ -43,5 +43,5 @@ export function ecranSos() {
     h('section', { class: 'carte' }, h('h2', {}, 'Que faire ?'), h('p', { class: 'discret' }, 'Ces fiches se lisent sans réseau.'),
       h('ul', { class: 'liste', id: 'fiches-secours' }, FICHES.map((f) => h('li', {}, h('a', { class: 'ligne', href: `#/secours/${f.id}` }, icone(f.icone), h('span', { class: 'pousse' }, h('span', { class: 'fort bloc' }, f.nom), h('span', { class: 'discret' }, f.resume)), icone('droite')))))),
     h('section', { class: 'carte' }, h('h2', {}, 'Ce qu’il faut dire'), h('ol', { class: 'sos-dire' }, ['Où tu es : lis les deux nombres, puis le chemin ou la commune.', 'Ce qui s’est passé, et combien de personnes sont blessées.', 'Ton numéro de téléphone.', 'Ne raccroche pas en premier.'].map((x) => h('li', {}, x)))),
-    h('p', { class: 'discret' }, 'Cairn ne prévient personne à ta place et ne garde pas cette position. Le message contient ta position et un lien Google Maps : il part seulement si tu l’envoies.')] };
+    h('p', { class: 'discret' }, 'Cairn ne prévient personne à ta place. Le message, avec ta position, part seulement si tu l’envoies.')] };
 }

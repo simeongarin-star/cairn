@@ -212,7 +212,7 @@ function carteSansReseau(t, rafraichir) {
     } catch (e) { console.warn(e); message(e.message); }
     if (location.hash.startsWith('#/carte')) rafraichir();
   } }, 'Garder la carte sans réseau'),
-  h('p', { class: 'discret' }, `Environ ${mo} Mo, à faire en wifi. C’est le plan de l’IGN, donc en France${zoom < 16 ? ', un peu moins détaillé car le trajet est long' : ''}. Sans réseau, la voix te guide, mais ne peut pas calculer un nouveau chemin.`)];
+  h('p', { class: 'discret' }, `Environ ${mo} Mo, à faire en wifi. En France seulement${zoom < 16 ? ', un peu moins détaillé car le trajet est long' : ''}. Sans réseau, la voix ne peut pas calculer un nouveau chemin.`)];
 }
 const texteGarde = () => `Téléchargement : ${Math.round(part * 100)} %`;
 

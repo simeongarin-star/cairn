@@ -58,5 +58,5 @@ export function ecranStory({ id, rafraichir }) {
       a.trace?.length > 0 && (p.trace ? [h('p', { class: 'fort' }, 'Trajet'), segments('Trajet', [['non', 'Sans'], ['oui', 'Avec sa forme']], p.trajet ? 'oui' : 'non', (v) => { p.trajet = v === 'oui'; rafraichir(); }),
         h('p', { class: 'discret' }, p.trajet ? 'Le début et la fin sont coupés, et il n’y a pas de carte. Quelqu’un qui connaît le coin peut quand même reconnaître la forme.' : 'L’image ne montre rien de ton trajet.')]
         : h('p', { class: 'discret' }, 'Ce trajet est trop court pour être montré sans dévoiler ton point de départ.')),
-      h('p', { class: 'discret' }, 'Ni ton nom, ni le lieu, ni l’heure, ni tes notes ne sont sur l’image. Seul le titre vient de toi.'))] };
+      h('p', { class: 'discret' }, 'Ni ton nom, ni le lieu, ni l’heure ne sont sur l’image.'))] };
 }

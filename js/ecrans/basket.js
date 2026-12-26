@@ -37,7 +37,7 @@ function carteProgres(basket, rafraichir) {
     points.length > 1 ? [courbe(points, '%', 0), h('p', { class: 'discret' }, ecart > 0 ? `${pluriel(ecart, 'point')} de plus qu’au début.` : ecart < 0 ? `${pluriel(-ecart, 'point')} de moins qu’au début. Ça monte et ça descend : regarde sur plusieurs semaines.` : 'Stable depuis le début.')]
       : h('p', { class: 'discret' }, 'Pas encore assez de tirs dans cette zone pour une courbe.'),
     h('div', { class: 'zones-progres', role: 'group', 'aria-label': 'Choisir la zone' }, zones.map(([z, nom]) => ligneZone(z, nom, seances, rafraichir))),
-    h('p', { class: 'discret' }, 'Touche une zone pour voir sa courbe. Chaque point réunit au moins 10 tirs : avec moins, ce serait surtout de la chance. « En 4 sem. » compare tes 4 dernières semaines à tout ce qu’il y a avant.'));
+    h('p', { class: 'discret' }, 'Touche une zone pour voir sa courbe.'));
 }
 const pct = (c) => (c.tentes ? `${nombre(c.pct)} %` : '–');
 
@@ -76,7 +76,7 @@ export function ecranBasket({ rafraichir, aller }) {
       tirs.length ? [
         h('p', {}, h('span', { class: 'fort' }, `${pct(jeu)} dans le jeu`), h('span', { class: 'discret' }, ` · ${jeu.marques} sur ${jeu.tentes}`)),
         ratesNotes > 0 && segments('Montrer', [['tirs', 'Réussite'], ['rates', 'Où je rate']], vue.montrer, (x) => { vue.montrer = x; rafraichir(); }),
-        ratesNotes > 0 && vue.montrer === 'rates' ? [terrain(tirs, { rates: ratesParPlace(tirs) }), h('p', { class: 'discret' }, 'La flèche montre vers où partent tes ratés à cet endroit, dans plus d’un cas sur deux. Un point : ça part partout.')] : [terrain(tirs), legendeTirs(), tableauZones(tirs)]]
+        ratesNotes > 0 && vue.montrer === 'rates' ? [terrain(tirs, { rates: ratesParPlace(tirs) }), h('p', { class: 'discret' }, 'La flèche montre où partent tes ratés. Un point : ça part partout.')] : [terrain(tirs), legendeTirs(), tableauZones(tirs)]]
         : h('p', { class: 'discret' }, 'Aucun tir sur cette période. Lance une séance et touche le terrain là où tu tires.')),
     vue.montrer === 'rates' && carteRates(tirs),
     carteProgres(basket, rafraichir),

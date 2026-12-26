@@ -43,7 +43,7 @@ function image(tous, rafraichir) {
     vue = atelier('cairn-records.jpg', `Mes records à partager : ${pris.map((r) => r.nom).join(', ')}`, pris[0].groupe.sport ?? 'basket', () => ({ titre: pris.length > 1 ? 'Mes records' : 'Mon record', date: 'Records personnels', chiffres: pris.map((r) => [r.nom, ecrireRecord(r)]) }));
     vue.dessiner();
   }
-  return h('section', { class: 'carte', id: 'atelier-records' }, h('h2', {}, 'Mon image'), h('p', { class: 'discret' }, 'Choisis 3 records au plus. Le premier est écrit en grand. Ni ton nom, ni tes lieux, ni les dates ne sont dessus.'),
+  return h('section', { class: 'carte', id: 'atelier-records' }, h('h2', {}, 'Mon image'), h('p', { class: 'discret' }, '3 records au plus. Ni ton nom, ni tes lieux, ni les dates ne sont dessus.'),
     h('div', { class: 'puces-noms' }, tous.map((r) => h('button', { type: 'button', class: 'puce', id: `record-${r.cle.replace(/[^\w-]/g, '_')}`, 'aria-pressed': String(choisis.includes(r.cle)), onclick: () => basculer(r.cle) }, r.nom === r.groupe.nom || ['tests', 'basket', 'muscu', 'peche'].includes(r.groupe.id) ? r.nom : `${r.groupe.nom} : ${r.nom[0].toLowerCase()}${r.nom.slice(1)}`))),
     vue ? [vue.toile, vue.boutons] : h('p', {}, 'Choisis au moins un record.'),
     h('button', { type: 'button', class: 'lien', onclick: () => { choisis = null; rafraichir(); } }, 'Fermer'));

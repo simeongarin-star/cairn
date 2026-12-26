@@ -70,7 +70,7 @@ function resultats(m, { maintenant, eau, rafraichir, spot }) {
         : h('p', {}, heures.length ? 'Aucun bon créneau ce jour-là.' : 'C’est fini pour aujourd’hui. Regarde demain.'),
       heures.length > 0 && h('ul', { class: 'bande-heures glisse' }, heures.map((x) => colonneHeure(x, creneaux)))),
     h('details', { class: 'consignes carte' }, h('summary', {}, 'Comment c’est calculé ?'),
-      h('p', {}, 'La note regarde la lumière, les nuages, le vent, la pluie et la température de l’eau. C’est une aide pour choisir, pas une promesse.'),
-      !INERTIE[eau] ? h('p', {}, 'La température de l’eau n’est pas affichée ici : un lac ou la mer sont trop profonds pour la calculer avec l’air.') : h('p', {}, `La température de l’eau est calculée avec l’air des 60 derniers jours, pas mesurée. En rivière, compte environ 2 °C d’erreur, parfois plus de 5.`),
+      h('p', {}, 'Une aide pour choisir, pas une promesse.'),
+      !INERTIE[eau] ? h('p', {}, 'Pas de température de l’eau pour un lac ou la mer.') : h('p', {}, `Eau : température calculée, à 2 °C près en rivière, parfois plus de 5.`),
       h('p', {}, 'La pression est affichée mais ne compte pas : son effet n’est pas prouvé.'))];
 }

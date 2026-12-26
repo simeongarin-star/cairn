@@ -57,9 +57,14 @@ const ROUTES = [
   [/^#\/planning$/, 'planning.ecranPlanning', 'journal'],
   [/^#\/coach$/, 'coach.ecranCoach', 'journal'],
   [/^#\/peche\/noeuds$/, 'noeuds.ecranNoeuds', 'sports'],
+  [/^#\/peche\/poissons$/, 'poissons.ecranPoissons', 'sports'],
+  [/^#\/poisson\/([^/]+)$/, 'poissons.ecranPoisson', 'sports'],
   [/^#\/noeud\/([^/]+)$/, 'noeuds.ecranNoeud', 'sports'],
   [/^#\/montage\/([^/]+)$/, 'noeuds.ecranMontage', 'sports'],
   [/^#\/tuto\/([^/]+)$/, 'tutos-tests.ecranTuto', 'profil'],
+  [/^#\/muscu\/gestes$/, 'gestes.ecranGestes', 'sports'],
+  [/^#\/telephone$/, 'telephone.ecranTelephone', 'profil'],
+  [/^#\/geste\/([^/]+)$/, 'gestes.ecranGeste', 'sports'],
   [/^#\/quand$/, 'quand.ecranQuand', 'journal'],
   [/^#\/grande-sortie$/, 'grande-sortie.ecranGrandeSortie', 'journal'],
   [/^#\/coordination(?:\/(detente|basket))?$/, 'coordination.ecranCoordination', 'sports'],
@@ -87,12 +92,12 @@ const ROUTES = [
   [/^#\/couper\/([^/]+)$/, 'couper.ecranCouper', 'journal'],
 ];
 // Les écrans d'un sport prennent sa couleur.
-const COULEURS = [[/^#\/(basket|shoot|terrain|coordination)/, 'basket'], [/^#\/(muscu|seance|exercice)/, 'muscu'], [/^#\/(peche|spot|prise|noeud|montage)/, 'peche']];
+const COULEURS = [[/^#\/(basket|shoot|terrain|coordination)/, 'basket'], [/^#\/(muscu|seance|exercice|geste)/, 'muscu'], [/^#\/(peche|spot|prise|noeud|montage|poisson)/, 'peche']];
 // Cinq onglets, avec la pierre « Démarrer » au milieu. « Suivi » réunit le journal et le planning ; les amis sont dans l'accueil.
 const ONGLETS = [['accueil', 'Accueil', 'accueil'], ['carte', 'Carte', 'carte'], ['sports', 'Démarrer', 'jouer'], ['journal', 'Suivi', 'suivi'], ['profil', 'Profil', 'profil']];
 const SUR_PLACE = ['#/amis', '#/planning']; // on y va par un bouton en haut de l'écran : pas de glissement
 const moment = (x = new Date().getHours()) => (x < 5 || x >= 21 ? 'nuit' : x < 9 ? 'aube' : x < 18 ? 'jour' : 'soir');
-const SANS_PROFIL = /^#\/(profil\/modifier|reglages|installer|bug|sos|secours\/[a-z]+|compte(\/[a-z]+)?)$/; // tout le reste attend que le profil existe
+const SANS_PROFIL = /^#\/(profil\/modifier|reglages|installer|bug|telephone|sos|secours\/[a-z]+|compte(\/[a-z]+)?)$/; // tout le reste attend que le profil existe
 
 const lireId = (x) => { try { return x && decodeURIComponent(x); } catch { return ''; } }; // adresse abîmée : on revient à l'accueil
 const aller = (adresse) => { location.hash = adresse; };

@@ -37,3 +37,10 @@ export function rangGlobal(scores, coefs = scores.map(() => 1)) {
   const indice = Math.min(5, Math.floor(moyenne + 1e-9));
   return { rang: RANGS[indice], suivant: RANGS[indice + 1] ?? null, moyenne, part: Math.min(1, moyenne - indice) };
 }
+
+// Le rang global est monté ? Renvoie le nouveau rang et les pierres à poser sur le cairn (0 = la pierre E, tout en bas).
+export function monteeDeRang(avant, apres) {
+  const de = RANGS.indexOf(avant), a = RANGS.indexOf(apres);
+  if (a < 0 || a <= de) return null;
+  return { rang: apres, premier: de < 0, pierres: a + 1, nouvelles: Array.from({ length: a - de }, (_, i) => de + 1 + i) };
+}

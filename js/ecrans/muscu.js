@@ -13,11 +13,11 @@ import { lireNombre, nombre } from '../logique/nombres.js';
 import { dureeRepos, choisirDureeRepos } from '../plateforme/preferences.js';
 import { consigneExercice } from '../logique/programme.js';
 import { jourLocal } from '../logique/dates.js';
-import { bandeau } from '../interface/bandeau.js';
+import { bandeau, raccourcis } from '../interface/bandeau.js';
 import { nouvelleSeance, formulaireFin } from './fin-seance.js';
 import { consignes, seancePrevue } from './consignes.js';
 import { carteGuide } from './guide.js';
-import { GESTES } from '../config/coach.js';
+import { carteGeste, gesteReplie } from './gestes.js';
 import { toucheMal, zonesDe, nomsZones } from '../logique/coach.js';
 import { carteFavorites, boutonRefaire } from './favorites.js';
 
@@ -43,6 +43,7 @@ export function ecranMuscu({ aller }) {
       h('ul', { class: 'liste' }, DEPART.map(([id, pourquoi]) => h('li', {}, h('button', { type: 'button', class: 'ligne', onclick: () => demarrer(id) },
         h('span', { class: 'pousse' }, h('span', { class: 'fort bloc' }, exercice(id).nom), h('span', { class: 'discret' }, pourquoi)), icone('droite')))))),
     carteFavorites(aller),
+    h('section', { class: 'carte serree' }, raccourcis([['muscu', 'muscu', 'Les bons gestes', '24 exercices en dessins', '#/muscu/gestes']])),
     faits.length > 0 && h('section', { class: 'carte' }, h('h2', {}, 'Mes exercices'),
       h('ul', { class: 'liste' }, faits.map((id) => {
         const exo = exercice(id), bilan = bilanExercice(exo, historiqueExercice(etat.activites, id));
@@ -63,11 +64,11 @@ export function ecranExercice({ id }) {
   const b = bilanExercice(exo, historique);
   const force = exo.type === 'charge';
   return { titre: exo.nom, retour: '#/muscu', contenu: [
-    GESTES[id] && h('section', { class: 'carte' }, h('h2', {}, 'Le geste'), h('p', {}, GESTES[id].split(' : ').slice(1).join(' : ').replace(/^./, (x) => x.toUpperCase()))),
+    carteGeste(id),
     b.record && h('section', { class: 'carte' }, h('h2', {}, 'Mon record'),
       h('p', { class: 'fort' }, texteSerie(exo, b.record.mieux.serie)),
       h('p', { class: 'discret' }, [dateCourte(b.record.date), force && `max estimé ${nombre(b.record.mieux.valeur, 1)} kg`].filter(Boolean).join(' · ')),
-      force && h('p', { class: 'discret' }, 'Le max est calculé à partir de tes séries normales. Tu n’as pas besoin de le tester.')),
+      force && h('p', { class: 'discret' }, 'Max calculé avec tes séries : ne le teste pas.')),
     b.progression.length > 0 && h('section', { class: 'carte' }, h('h2', {}, force ? 'Max estimé (kg)' : `Meilleure série (${exo.type === 'temps' ? 'secondes' : 'répétitions'})`),
       b.progression.length > 1 ? courbe(b.progression, uniteDe(exo)) : h('p', { class: 'discret' }, 'La courbe apparaît à partir de 2 séances.')),
     h('section', { class: 'carte' }, h('h2', {}, 'Historique'),
@@ -169,7 +170,7 @@ function carteActive(e, i) {
       prevu(b, exo) && h('p', { class: 'fort' }, prevu(b, exo)),
       propose && h('div', { class: 'encadre serre' }, h('p', { class: 'fort' }, `Aujourd’hui : ${texteSerie(exo, propose.serie)}`), h('p', { class: 'discret' }, `${propose.raison}${exo.type === 'charge' ? ' Garde 2 répétitions de réserve.' : ''}`)),
       h('p', { class: 'discret' }, bilan.derniere ? `Dernière fois (${dateCourte(bilan.derniere.date)}) : ${texteSeries(exo, bilan.derniere.series)}` : 'Première fois : commence léger et soigne le geste.'),
-      GESTES[exo.id] && h('p', { class: 'geste' }, h('span', { class: 'fort' }, 'Le geste : '), GESTES[exo.id].split(' : ').slice(1).join(' : ')),
+      gesteReplie(exo.id, !bilan.derniere && !e.series.length),
       bilan.record && h('p', { class: 'discret' }, `Record : ${texteSerie(exo, bilan.record.mieux.serie)}${exo.type === 'charge' ? ` (max estimé ${nombre(bilan.record.mieux.valeur, 1)} kg)` : ''}`)),
     e.series.length > 0 && h('ol', { class: 'liste series' }, e.series.map((s, n) => h('li', {},
       h('span', { class: 'discret' }, `Série ${n + 1}`), h('span', { class: 'fort' }, texteSerie(exo, s)),

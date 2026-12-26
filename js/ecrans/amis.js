@@ -26,8 +26,8 @@ const panne = () => reseau.erreur && h('section', { class: 'carte' }, h('p', {},
 function accueilCompte() {
   if (!reseau.pret) return [panne() || h('p', { class: 'discret' }, 'Connexion au serveur…')];
   return [h('section', { class: 'carte vide' }, h('h2', {}, 'Partage avec tes amis'),
-    h('p', {}, 'Publie tes sorties, tes séances et tes prises de pêche, avec des photos. Tes amis peuvent les aimer, te répondre, et venir à la prochaine.'),
-    h('p', { class: 'discret' }, 'Le compte est facultatif. Seuls les amis que tu acceptes voient ce que tu publies. Tes spots, tes notes et ton poids ne partent jamais.'),
+    h('p', {}, 'Partage tes sorties et tes prises en photo avec tes amis.'),
+    h('p', { class: 'discret' }, 'Facultatif. Seuls tes amis voient ce que tu publies. Tes spots, tes notes et ton poids ne partent jamais.'),
     comptePartage() ? [h('a', { class: 'bouton', href: adresseConnexion() }, 'Se connecter'),
       h('p', { class: 'discret' }, `Tu passes par ${new URL(reseau.adresseCompte).host} : un seul compte pour plusieurs sites. Cairn ne voit jamais ton mot de passe.`), confidentialite()] : [reseau.inscriptions && h('a', { class: 'bouton', href: '#/compte/creer' }, 'Créer un compte'),
     h('a', { class: `bouton${reseau.inscriptions ? ' secondaire' : ''}`, href: '#/compte/connexion' }, 'J’ai déjà un compte')])];

@@ -47,7 +47,7 @@ export function ecranModeles({ rafraichir }) {
 function miennes(choisis, basculer, chercher) {
   if (!choisis.length) return h('section', { class: 'carte' }, h('h2', {}, 'Personne pour l’instant'), h('p', {}, 'Choisis une ou plusieurs idoles : leurs chiffres se comparent aux tiens.'), h('button', { type: 'button', class: 'bouton', onclick: chercher }, 'Trouver une idole'));
   const c = calculerProfil(etat, jourLocal()), moi = mesChiffres(etat.activites, [...c.stats, ...c.plus]);
-  return [h('p', { class: 'discret' }, 'Ce sont des pros, à leur meilleur niveau et souvent en match. Sers-t’en comme direction : ce qui compte, c’est ton prochain palier.'),
+  return [h('p', { class: 'discret' }, 'Des pros à leur meilleur niveau : vise ton prochain palier.'),
     choisis.map((a, i) => h('details', { class: 'carte consignes', open: i === 0 }, h('summary', {}, a.nom),
       h('p', { class: 'discret' }, a.quoi ?? 'Fiche ajoutée par toi'),
       comparer(a.chiffres, moi).map((c) => h('div', { class: 'comparaison' },

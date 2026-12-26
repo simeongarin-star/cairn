@@ -41,11 +41,11 @@ export function carteCharge() {
     h('details', {}, h('summary', { class: 'lien au-bord' }, 'Comment c’est compté'), h('div', { class: 'pile' },
       h('p', {}, 'La barre, c’est le temps multiplié par la difficulté : une heure de match pèse plus qu’une heure de marche. Tes entraînements en club comptent, même sans les noter.'),
       h('p', {}, 'Si tu montes trop vite par rapport à tes 4 dernières semaines, le coach allège, puis propose du repos.'),
-      h('p', { class: 'discret' }, 'C’est un repère prudent, pas une mesure médicale. Aucune appli ne peut éviter toutes les blessures : si tu as mal, c’est ton corps qui a raison.'))));
+      h('p', { class: 'discret' }, 'Un repère, pas une mesure médicale. Si tu as mal, c’est ton corps qui a raison.'))));
 }
 // « C'était comment ? » Un appui suffit, et on peut l'enlever.
 export function choixEffort(valeur, change = () => {}) {
   let v = valeur ?? null;
   const cache = h('input', { type: 'hidden', name: 'effort', value: v ?? '' }), boutons = EFFORTS.map(([n, nom]) => h('button', { type: 'button', id: `effort-${n}`, 'aria-pressed': String(n === v), onclick: () => { v = v === n ? null : n; cache.value = v ?? ''; boutons.forEach((b, i) => b.setAttribute('aria-pressed', String(EFFORTS[i][0] === v))); change(v); } }, nom));
-  return h('div', { class: 'champ' }, h('p', { class: 'fort', id: 'effort-titre' }, 'C’était comment ?'), h('div', { class: 'segments', role: 'group', 'aria-labelledby': 'effort-titre' }, boutons), cache, h('p', { class: 'discret' }, 'Facultatif. Ça aide le coach à doser la suite, et ça reste sur ton téléphone.'));
+  return h('div', { class: 'champ' }, h('p', { class: 'fort', id: 'effort-titre' }, 'C’était comment ?'), h('div', { class: 'segments', role: 'group', 'aria-labelledby': 'effort-titre' }, boutons), cache, h('p', { class: 'discret' }, 'Facultatif. Reste sur ton téléphone.'));
 }

@@ -80,13 +80,13 @@ export function ecranPublier({ id, aller, rafraichir }) {
     } }, h('img', { src: x.image, alt: '' })))),
     p.photos.length > 0 && h('p', { class: 'discret' }, `${choisies().length} sur ${MAX} : touche une photo pour la mettre ou l’enlever.`),
     fichier, h('label', { class: 'bouton secondaire', for: 'photos' }, 'Ajouter des photos'),
-    a.sport === 'peche' && h('p', { class: 'avertissement' }, 'Ton spot n’est jamais envoyé. Vérifie quand même le fond des photos : un pont ou un clocher peut le trahir.'),
+    a.sport === 'peche' && h('p', { class: 'avertissement' }, 'Ton spot n’est jamais envoyé. Vérifie quand même le fond des photos.'),
     a.trace?.length > 0 && (p.trace
       ? [segments('Trajet', [['non', 'Sans le trajet'], ['oui', 'Avec le trajet']], p.trajet ? 'oui' : 'non', (v) => { p.trajet = v === 'oui'; rafraichir(); }), zone,
-        p.trajet && h('p', { class: 'discret' }, 'Voilà ce que tes amis verront. Le début et la fin sont coupés pour cacher ton adresse.')]
+        p.trajet && h('p', { class: 'discret' }, 'Le début et la fin sont coupés pour cacher ton adresse.')]
       : h('p', { class: 'discret' }, 'Ce trajet est trop court pour être montré sans dévoiler ton point de départ.')),
     h('h3', {}, 'Les chiffres publiés'), chiffresPublies(stats, 9, a.sport), detailsPublies(stats),
-    h('p', { class: 'discret' }, 'Seuls tes amis voient tes publications. Tes notes et ton poids restent sur ton téléphone.'),
+    h('p', { class: 'discret' }, 'Seuls tes amis la verront, sans tes notes ni ton poids.'),
     envoyer);
   return { titre: 'Publier', retour: `#/activite/${encodeURIComponent(id)}`, contenu: formulaire };
 }

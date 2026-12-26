@@ -48,5 +48,7 @@ export const cartesGardees = () => lireJson('cartesGardees', {});
 export const noterCartesGardees = (c) => ecrire('cartesGardees', JSON.stringify(c));
 export const voixActive = () => lire('voix') !== 'non';
 export const activerVoix = (oui) => ecrire('voix', oui ? 'oui' : 'non');
+export const voixPreferee = () => lire('voixChoisie');
+export const choisirVoixPreferee = (x) => ecrire('voixChoisie', x);
 export const ancienneBaseReprise = () => lire('ancienneBase') === 'reprise';
 export const noterReprise = () => ecrire('ancienneBase', 'reprise');

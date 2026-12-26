@@ -1,0 +1,16 @@
+/* Les gestes de muscu en dessins : le matériel autour du joueur. */
+.dessin-test .m-cadre { stroke: var(--encre-2); stroke-width: 4; }
+.dessin-test .m-cable { stroke: var(--encre-2); stroke-width: 1.5; }
+.dessin-test .m-dossier { stroke: var(--encre-2); stroke-width: 9; }
+.dessin-test .m-plateau { stroke: var(--encre-2); stroke-width: 6; }
+.dessin-test .m-barre-large { stroke: var(--encre-2); stroke-width: 6; }
+.dessin-test .m-milieu { stroke: var(--bord); stroke-width: 1.5; }
+.dessin-test .m-siege { fill: var(--encre-2); }
+.dessin-test .m-disque-trou { fill: none; stroke: var(--surface-2); stroke-width: 1.5; opacity: .5; }
+.dessin-muscu .t-disque { fill: var(--encre-2); }
+.grille-gestes { display: grid; grid-template-columns: 1fr 1fr; gap: var(--e3); }
+.grille-gestes a { display: grid; align-content: start; gap: var(--e1); min-width: 0; color: var(--encre); text-decoration: none; }
+.grille-gestes .fort { overflow-wrap: anywhere; }
+.mini-geste { display: block; overflow: hidden; aspect-ratio: 176 / 178; border-radius: var(--arrondi); }
+.mini-geste .dessin-test { width: 204%; max-width: none; border-radius: 0; }
+.geste-dessin > * + * { margin-top: var(--e2); }

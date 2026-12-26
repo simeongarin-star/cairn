@@ -30,15 +30,15 @@ export function ecranPoint({ rafraichir }) {
       h('span', { class: 'avant-apres' }, h('span', { class: 'discret' }, l.avant === null ? 'pas de mesure' : afficherValeur(l.stat, l.avant)), icone('droite'), h('span', { class: 'fort' }, l.apres === null ? 'pas fait' : afficherValeur(l.stat, l.apres)))));
   };
   return { titre: 'Où j’en suis', retour: '#/profil', contenu: [
-    !p.dernier && h('section', { class: 'carte' }, h('h2', {}, 'Quatre tests, toutes les 6 semaines'), h('p', {}, 'Détente, sprint, tirs et force. Toujours les mêmes, pour voir si ton entraînement marche. Tu as une semaine pour les faire, dans l’ordre que tu veux.'),
-      h('p', { class: 'discret' }, 'Fais-les reposé, bien échauffé, et jamais deux tests durs le même jour si tu es fatigué. Une douleur ? Attends qu’elle passe.'), bouton('Commencer')),
+    !p.dernier && h('section', { class: 'carte' }, h('h2', {}, 'Quatre tests, toutes les 6 semaines'), h('p', {}, 'Détente, sprint, tirs et force, sur une semaine, dans l’ordre que tu veux.'),
+      h('p', { class: 'discret' }, 'Reposé et bien échauffé. Une douleur ? Attends qu’elle passe.'), bouton('Commencer')),
     h('details', { class: 'carte consignes' }, h('summary', {}, 'Bien faire chaque test, en images'), h('ul', { class: 'liste' }, p.lignes.map((l) => h('li', {}, h('a', { class: 'ligne', href: `#/tuto/${l.stat.id}` }, h('span', { class: 'pousse fort' }, l.stat.nom), icone('droite')))))),
     p.dernier && h('section', { class: 'carte' }, h('div', { class: 'entre' }, h('h2', {}, p.enCours ? `${p.faits} sur 4` : 'Avant, après'), h('span', { class: 'discret' }, p.enCours ? `encore ${pluriel(p.reste, 'jour')}` : dateCourte(p.dernier))),
       p.avant && h('p', { class: 'discret' }, `Du ${dateCourte(p.avant)} au ${dateCourte(p.dernier)}.`),
       h('ul', { class: 'liste' }, p.lignes.map(ligne)),
       !p.avant && !p.enCours && h('p', { class: 'discret' }, 'C’est ton point de départ. La comparaison arrive au prochain test.'),
-      compares.length > 0 && !compares.some((l) => l.progres > 0) && h('p', { class: 'discret' }, 'Pas de progrès cette fois : ça arrive, un test dépend aussi de la fatigue et du sommeil. Regarde sur plusieurs mois.')),
-    p.dernier && !p.enCours && (p.du ? h('section', { class: 'carte' }, h('h2', {}, 'C’est le moment d’en refaire un'), bouton('Refaire les 4 tests')) : h('p', { class: 'discret' }, `Prochain test conseillé : le ${dateCourte(p.prochain)}. Avant, l’écart est trop petit pour vouloir dire quelque chose.`)),
+      compares.length > 0 && !compares.some((l) => l.progres > 0) && h('p', { class: 'discret' }, 'Pas de progrès cette fois ? Ça arrive. Regarde sur plusieurs mois.')),
+    p.dernier && !p.enCours && (p.du ? h('section', { class: 'carte' }, h('h2', {}, 'C’est le moment d’en refaire un'), bouton('Refaire les 4 tests')) : h('p', { class: 'discret' }, `Prochain test conseillé : le ${dateCourte(p.prochain)}.`)),
     compares.length > 0 && (enImage ? image(p, compares, rafraichir) : h('button', { type: 'button', class: 'bouton secondaire', id: 'image-point', onclick: () => { enImage = true; rafraichir(); } }, 'En faire une image à partager'))] };
 }
 function image(p, compares, rafraichir) {

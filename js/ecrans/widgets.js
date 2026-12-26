@@ -38,8 +38,8 @@ export const ecranWidgets = () => (widgetsPossibles() ? { titre: 'Widgets', reto
       h('span', { class: 'pousse' }, h('span', { class: 'fort bloc' }, nom), h('span', { class: 'discret' }, detail)),
       h('button', { type: 'button', class: 'lien', 'aria-label': `Ajouter le widget ${nom}`, onclick: () => android('poserWidget', id) }, 'Ajouter'))))),
   h('section', { class: 'carte' }, h('h2', {}, 'Bon à savoir'),
-    h('p', {}, 'Ils suivent le thème clair ou sombre du téléphone. Pour un widget transparent ou aux couleurs de ton fond d’écran, appuie longtemps dessus, puis sur le crayon.'),
-    h('p', { class: 'discret' }, 'Ils montrent ce que Cairn savait la dernière fois que tu l’as ouverte. Celui de la pêche a besoin de ta position. Rien de ce qu’ils affichent n’est envoyé.')),
+    h('p', {}, 'Pour le rendre transparent : appuie longtemps dessus, puis sur le crayon.'),
+    h('p', { class: 'discret' }, 'Ils se mettent à jour quand tu ouvres Cairn. Rien n’est envoyé.')),
 ] } : null);
 
 // Un widget ouvre #/lancer/basket : on prépare la séance, puis on remplace l'adresse pour que « retour » ne la relance pas.

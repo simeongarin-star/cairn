@@ -262,7 +262,7 @@ export function ecranGps({ aller, rafraichir }) {
         h('div', { class: 'deux-boutons' }, h('a', { class: 'bouton secondaire', href: '#/carte/circuits' }, 'Un circuit'), h('a', { class: 'bouton secondaire', href: '#/carte/trajet', onclick: () => choisirSport(projet.sport) }, 'Un trajet'))),
       projet.sport === 'course' && !projet.prevue && avisCourse(t ? tempsEstime({ ...t, sport: 'course' }, etat.activites).minutes : null),
       carteMeteoSortie(t, projet.sport, rafraichir),
-      h('p', { class: 'discret' }, 'Garde l’appli ouverte et l’écran allumé pendant la sortie. Pour le mettre dans ta poche, touche le cadenas : l’écran devient noir et ne réagit plus. N’éteins pas le téléphone, le GPS s’arrêterait.'),
+      h('p', { class: 'discret' }, 'Garde l’écran allumé, sinon le GPS s’arrête. Dans ta poche : touche le cadenas.'),
       h('button', { type: 'button', class: 'bouton haut depart-gps', id: 'demarrer', onclick: () => essayer(async () => { suivre = true; nav = null; situation = null; morceauDit = null; await gps.demarrer(projet.sport, t, projet.prevue, etapesDuChrono()); projet.prevue = null; projet.chrono = ''; battreMorceaux(); if (t) dire('J’attends ta position.'); }) }, icone('jouer'), 'C’est parti'),
       t && h('button', { type: 'button', class: 'lien', onclick: () => { projet.trajet = null; rafraichir(); } }, 'Partir sans trajet'))] };
   }

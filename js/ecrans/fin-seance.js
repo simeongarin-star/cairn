@@ -47,7 +47,6 @@ export function formulaireFin(b, { details, retour, aller, plus = null, effort =
     effort && choixEffort(b.effort, (x) => modifierBrouillon(b.id, { effort: x }, { silencieux: true })),
     plus,
     champ('Notes', h('textarea', { rows: 2, maxlength: 1000, value: b.notes ?? '', onchange: garder('notes') }), { id: 'fin-notes', aide: 'Facultatif' }),
-    !b.original && h('p', { class: 'discret' }, 'Elle ira dans ton journal, te donnera de l’XP et mettra tes records à jour.'),
     h('button', { class: 'bouton' }, 'Enregistrer la séance'),
     h('button', { type: 'button', class: 'bouton danger', onclick: () => essayer(async () => {
       const libre = etat.seances.find((s) => s.id === b.prevue && s.libre); // lancée sur un coup de tête : elle ne reste pas au planning

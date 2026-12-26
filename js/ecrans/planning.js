@@ -36,7 +36,7 @@ export function ecranPlanning({ rafraichir }) {
   const semaine = etat.seances.filter((s) => s.date >= p.debut && s.date <= p.fin), faites = semaine.filter((s) => estFaite(s, etat.activites)).length;
   return { titre: 'Suivi', action: { href: '#/prevue/nouvelle', nom: 'Ajouter une séance au planning', icone: 'plus' }, contenu: [
     vuesSuivi(),
-    !etat.seances.some((s) => s.date >= aujourdhui) && h('section', { class: 'carte' }, h('h2', {}, 'Un programme à ta mesure'), h('p', { class: 'discret' }, 'Dis ton objectif et tes jours libres : l’appli place tes séances autour de tes cours, avec assez de repos.'),
+    !etat.seances.some((s) => s.date >= aujourdhui) && h('section', { class: 'carte' }, h('h2', {}, 'Un programme à ta mesure'), h('p', { class: 'discret' }, 'Ton objectif, tes jours libres, et l’appli place tes séances.'),
       h('a', { class: 'bouton', href: '#/planning/programme' }, 'Créer mon programme')),
     etat.brouillons.guidee && h('a', { class: 'bouton', href: '#/guidee' }, 'Reprendre ma séance en cours'),
     avisCalendrier(),
@@ -112,8 +112,8 @@ export function ecranProgramme({ aller, rafraichir }) {
       p.sansPlace.length > 0 && h('p', { class: 'discret' }, `Pas de créneau libre trouvé : ${p.sansPlace.map((j) => JOURS[j].toLowerCase()).join(', ')}. Choisis l’heure toi-même.`),
       p.enleves.length > 0 && h('p', {}, h('span', { class: 'fort' }, `${JOURS[p.enleves[0]]} reste libre. `), 'Avec ton club, ça faisait 7 jours de sport. C’est au repos que tu progresses.'),
       p.paliers[0] < p.paliers[6] && h('p', {}, h('span', { class: 'fort' }, `Tu commences avec ${pluriel(p.paliers[0], 'séance')} par semaine`), `, puis ça monte jusqu’à ${p.paliers[6]}.`),
-      h('p', { class: 'discret' }, 'Les 2 premières semaines sont légères, puis une semaine sur 4. Chaque jour, le coach peut encore alléger selon ta forme.'),
-      a.objectif === 'detente' && !a.douleur && h('p', { class: 'discret' }, 'À quoi t’attendre : dans les études, environ 2 à 5 cm de détente en plus après 8 semaines ou plus. Méfie-toi des promesses de +30 cm.'),
+      h('p', { class: 'discret' }, 'Léger les 2 premières semaines, puis une semaine sur 4.'),
+      a.objectif === 'detente' && !a.douleur && h('p', { class: 'discret' }, 'Dans les études : 2 à 5 cm de détente en plus après 8 semaines.'),
       !a.douleur && a.lieu === 'salle' && h('p', { class: 'discret' }, 'Fais vérifier tes gestes au squat et au soulevé par un adulte formé. Pas de maximum à tester.'),
       h('p', { class: 'discret' }, 'Si une douleur apparaît, arrête la séance et relance l’assistant.'),
       h('button', { type: 'button', class: 'bouton', id: 'poser-programme', onclick: () => essayer(async () => {
@@ -159,7 +159,7 @@ export function ecranEmploi({ rafraichir }) {
       h('ul', { class: 'liste' }, l.map((c) => h('li', {}, h('button', { type: 'button', class: 'ligne', 'aria-label': `Modifier ${c.nom}, ${nom}`, onclick: () => ouvrir(c.id) },
         h('span', { class: 'pousse' }, h('span', { class: 'fort bloc' }, c.nom), h('span', { class: 'discret' }, `${hh(c.debut)} – ${hh(c.fin)}`)), icone('droite')))))); })),
     etat.profil && formulaire,
-    h('p', { class: 'discret' }, 'L’assistant place tes séances autour de ces créneaux et évite les gros sauts les jours de club et le lendemain.')] };
+    h('p', { class: 'discret' }, 'Pas de gros sauts les jours de club ni le lendemain.')] };
 }
 
 export function ecranSeancePrevue({ id, aller }) {
