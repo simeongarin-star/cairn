@@ -12,6 +12,7 @@ import { jourCourt, nomMois, nomPeriode, resumeActivite, nomActivite } from '../
 import { SPORTS } from '../config/sports.js';
 import { vuesSuivi } from '../interface/vues.js';
 import { jeton } from '../interface/seance.js';
+import { cartesKm } from './objectif-km.js';
 import { lienBilanImage } from './bilan-image.js';
 import { boutonPause, enPause, pauses } from './pauses.js';
 
@@ -32,7 +33,7 @@ export function ecranJournal({ rafraichir }) {
   return { titre: 'Suivi', action: { href: '#/activite/nouvelle', nom: 'Noter une séance', icone: 'plus' }, contenu: [
     vuesSuivi(),
     carteBilan(changer),
-    carteObjectif(rafraichir),
+    carteObjectif(rafraichir), cartesKm(),
     presents.length > 1 && h('div', { class: 'puces-ligne glisse', role: 'group', 'aria-label': 'Filtrer par sport' }, [{ id: '', nom: 'Tout' }, ...presents].map((s) =>
       h('button', { type: 'button', class: 'puce', id: `filtre-${s.id || 'tout'}`, 'data-sport': s.id || null, 'aria-pressed': String(vue.sport === s.id), onclick: () => changer({ sport: s.id, combien: 12 }) }, s.id && icone(s.id), s.nom))),
     mois.map(([m, liste]) => h('section', { class: 'carte serree' }, h('h2', {}, nomPeriode('mois', { debut: `${m}-01` })),

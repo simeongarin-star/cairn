@@ -1,11 +1,12 @@
 // Prépare ce qui part chez les amis. Tout ce qui n'est pas écrit ici reste sur le téléphone :
 // notes, lieu et spot de pêche, heure des prises, météo, terrain de basket, noms des coéquipiers, poids, taille, heures de passage.
-import { distance, longueur, simplifier } from './geo.js';
+import { distance, simplifier } from './geo.js';
 import { compter } from './basket.js';
 import { exerciceParId, meilleureSerie } from './muscu.js';
 import { debutSemaine } from './dates.js';
-import { source, RANG_S } from './fiabilite.js';
+import { source, suiviGps, RANG_S } from './fiabilite.js';
 import { rangGlobal } from './rangs.js';
+import { TOUTES_STATS } from '../config/seuils.js';
 
 export const RAYON_CACHE = 600, CASE = 400; // mètres
 const POINTS_MAX = 1500, RESTE_MIN = 300;
@@ -42,7 +43,7 @@ export function tracePublique(trace) {
 
 const garder = (o) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== null && v !== undefined && v !== ''));
 // Suivi au GPS ? Oui si le trajet existe et colle à la distance écrite, à 15 % près. Seule la réponse part, pas le trajet.
-const suivi = (a) => (a.distance ? Math.abs((a.trace ?? []).reduce((t, s) => t + longueur(s), 0) / 1000 - a.distance) <= 0.15 * a.distance : null);
+const suivi = (a) => (a.distance ? suiviGps(a) : null);
 export function statsPubliques(a, exercices = []) {
   return garder({
     duree: Math.max(1, Math.round(a.duree)), secondes: a.secondes ? Math.round(a.secondes) : null,
@@ -61,12 +62,12 @@ export function statsPubliques(a, exercices = []) {
 // sources : filmée ou suivie au GPS, tapée à la main, ou à confirmer. Un rang S à confirmer s'affiche A.
 export function fichePublique(profil, activites, aujourdhui) {
   const lundi = debutSemaine(aujourdhui), rempli = (s) => s.score !== null && s.coef > 0, montrees = profil.stats.filter(rempli);
-  const enPlus = profil.stats.some((s) => s.stat.id === 'detente' && s.coef > 0) ? (profil.plus ?? []).filter(rempli) : []; // « pas pour moi » cache les deux détentes
+  const enPlus = (profil.plus ?? []).filter((s) => rempli(s) && (s.stat.id !== 'elan' || profil.stats.some((x) => x.stat.id === 'detente' && x.coef > 0))); // « pas pour moi » cache les deux détentes
   const sources = Object.fromEntries([...montrees, ...enPlus].map((s) => [s.stat.id, source(s, activites, aujourdhui)]));
   const score = (s) => (sources[s.stat.id] === 'confirmer' ? Math.min(RANG_S - 0.001, s.score) : s.score);
   return {
-    scores: Object.fromEntries([...profil.stats, ...(profil.plus ?? [])].map((s) => [s.stat.id, sources[s.stat.id] ? Math.min(5, Math.floor(score(s))) + 0.5 : null])),
-    sources,
+    scores: Object.fromEntries(TOUTES_STATS.map(({ id }) => { const s = sources[id] && [...montrees, ...enPlus].find((x) => x.stat.id === id); return [id, s ? Math.min(5, Math.floor(score(s))) + 0.5 : null]; })),
+    sources: Object.fromEntries(TOUTES_STATS.filter(({ id }) => sources[id]).map(({ id }) => [id, sources[id]])), // le même ordre que le serveur
     rang: rangGlobal(montrees.map(score), montrees.map((s) => s.coef))?.rang ?? null,
     niveau: Math.min(200, profil.niveau),
     semaine: Math.min(50, activites.filter((a) => a.debut.slice(0, 10) >= lundi && a.debut.slice(0, 10) <= aujourdhui).length),

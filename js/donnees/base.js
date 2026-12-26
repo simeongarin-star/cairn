@@ -51,6 +51,12 @@ export async function ecrire(magasins, action) {
 export const ajouterPoint = (p) => ecrire(['points'], (m) => m('points').add(p));
 export const viderPoints = () => ecrire(['points'], (m) => m('points').clear());
 
+// Vide tout, séances en cours et positions comprises, et supprime l'ancienne base.
+export async function toutEffacer() {
+  const magasins = [...MAGASINS, 'brouillons', 'points'];
+  await ecrire(magasins, (m) => magasins.forEach((n) => m(n).clear()));
+  await new Promise((ok) => { const r = indexedDB.deleteDatabase(ANCIEN_NOM); r.onsuccess = r.onerror = r.onblocked = () => ok(); });
+}
 // Ouvre l'ancienne base sans la créer. null = elle n'a jamais existé sur cet appareil.
 const ouvrirAncienne = () => new Promise((ok) => {
   const r = indexedDB.open(ANCIEN_NOM);

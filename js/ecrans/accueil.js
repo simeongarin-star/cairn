@@ -33,10 +33,10 @@ const etapes = (choisis, basculer) => [
   { titre: `Salut ${etat.profil.pseudo} !`, contenu: [
     h('p', {}, 'Je te montre Cairn en une minute. D’abord, quels sports tu fais ?'),
     h('div', { class: 'visite-sports', role: 'group', 'aria-label': 'Tes sports' }, SPORTS.map((s) => h('button', { type: 'button', class: 'puce', id: `mon-sport-${s.id}`, 'data-sport': s.id, 'aria-pressed': String(choisis.has(s.id)), onclick: () => basculer(s.id) }, icone(s.id), s.nom))),
-    h('p', { class: 'discret' }, 'Ils seront en premier sur l’accueil. Les autres restent disponibles.'),
+    h('p', { class: 'discret' }, 'Ils seront en premier sur l’accueil. Ils décident de tes stats, et le coach en tient compte.'),
     choisis.has('basket') && champ('Ton poste au basket', choix([['', 'Je ne sais pas encore'], ...POSTES.map((x) => [x, x])], etat.profil.poste, { onchange: (e) => essayer(() => enregistrerProfil({ poste: e.target.value })) }), { id: 'poste', aide: 'Facultatif. Tu peux le changer dans ton profil.' })] },
   { titre: 'Tu montes de rang, de E à S', dessin: 'rangs', contenu: [h('p', { class: 'six-rangs' }, RANGS.map((r) => pastille(r))),
-    h('p', {}, `6 stats, chacune avec son rang. À chaque rang global gagné, une pierre se pose sur ton cairn. Il en faut ${STATS_MIN_POUR_RANG_GLOBAL} pour commencer.`),
+    h('p', {}, `Tes stats suivent tes sports, chacune avec son rang. À chaque rang global gagné, une pierre se pose sur ton cairn. Il en faut ${STATS_MIN_POUR_RANG_GLOBAL} pour commencer.`),
     ou('profil', 'Onglet Profil', 'touche une stat pour la mesurer, même avec la caméra.')] },
   { titre: 'Chaque séance compte', dessin: 'seance', contenu: [
     h('p', {}, 'Lance ta séance, note, enregistre. Tes rangs et tes records suivent.'),

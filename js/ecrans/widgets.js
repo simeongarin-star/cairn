@@ -14,6 +14,8 @@ import { lancer, sportsTries } from './lancer.js';
 export const widgetsPossibles = () => saitFaire('poserWidget');
 
 const donner = () => { if (etat.profil) android('widgets', JSON.stringify(donneesWidgets(etat, { aujourdhui: jourLocal(), objectif: objectifSemaine(), sports: sportsTries() }))); };
+// Avant de tout effacer : les widgets de l'écran d'accueil se vident aussi.
+export const viderWidgets = () => { if (saitFaire('widgets')) android('widgets', JSON.stringify(donneesWidgets({ profil: null, activites: [], mesures: [], seances: [], trajets: [], spots: [], terrains: [], brouillons: {} }, { aujourdhui: jourLocal(), objectif: 3, sports: sportsTries() }))); };
 let attente = 0;
 const bientot = () => { clearTimeout(attente); attente = setTimeout(donner, 800); }; // plusieurs changements d'affilée : un seul envoi
 

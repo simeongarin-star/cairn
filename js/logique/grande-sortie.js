@@ -4,6 +4,7 @@ import { JAMBES } from '../config/coach.js';
 import { REGLES } from '../config/programme.js';
 import { ajouterJours, debutSemaine, jourVersNombre } from './dates.js';
 import { estFaite, genreDe, heureLibre, numeroJour } from './programme.js';
+import { sortiePossible } from './humain.js';
 import { vitessePerso } from './trajets.js';
 
 // Toujours vers le bas : un arrondi ne doit pas faire dépasser la hausse permise.
@@ -11,7 +12,7 @@ const arrondi = (km) => { const pas = km >= 20 ? 1 : km >= 10 ? 2 : 10; return M
 // Ta plus longue sortie de ces 6 dernières semaines, en km. 0 : rien.
 export function plusLongueRecente(activites, sport, jour) {
   const debut = ajouterJours(jour, -RYTHME.recentes);
-  return Math.max(0, ...activites.filter((a) => a.sport === sport && a.distance > 0 && a.debut.slice(0, 10) >= debut && a.debut.slice(0, 10) <= jour).map((a) => a.distance));
+  return Math.max(0, ...activites.filter((a) => a.sport === sport && a.distance > 0 && sortiePossible(a) && a.debut.slice(0, 10) >= debut && a.debut.slice(0, 10) <= jour).map((a) => a.distance));
 }
 // Les distances semaine par semaine, avant la grande sortie. n : le nombre de semaines disponibles. La dernière est légère.
 // Renvoie { km: [...], assez, plusLongue }.

@@ -17,7 +17,7 @@ import { vuesAccueil } from './aujourdhui.js';
 import { carteProposees } from './proposer.js';
 import { confidentialite } from './compte.js';
 import { reseau, amisPossibles, chercherServeur, rafraichirFil, suiteDuFil, amiParId, demanderAmi, accepterAmi, retirerAmi, bloquerAmi, debloquerAmi, publicationParId, lirePublication, modifierPublication } from '../donnees/amis.js';
-import { STATS, TOUTES_STATS, RANGS } from '../config/seuils.js';
+import { TOUTES_STATS, RANGS } from '../config/seuils.js';
 import { calculerProfil } from '../logique/profil.js';
 import { jourLocal } from '../logique/dates.js';
 
@@ -79,7 +79,11 @@ export function ecranAmi({ id, aller }) {
   const a = amiParId(id);
   if (!a) return reseau.lu ? null : { titre: 'Ami', retour: '#/amis', contenu: h('p', { class: 'discret' }, 'Chargement…') };
   rafraichirFil(id);
-  const calcul = calculerProfil(etat, jourLocal()), moi = calcul.stats, maFiche = fichePublique(calcul, etat.activites, jourLocal()), lui = a.fiche && STATS.map((s) => a.fiche.scores[s.id] ?? null);
+  const calcul = calculerProfil(etat, jourLocal()), maFiche = fichePublique(calcul, etat.activites, jourLocal());
+  // Les stats de mes sports, et celles des siens : on ne montre pas une ligne vide des deux côtés.
+  const miennes = new Set(calcul.stats.map((s) => s.stat.id)), aussi = (s) => miennes.has(s.stat.id) || (s.stat.id !== 'elan' && (a.fiche?.scores[s.stat.id] ?? null) !== null);
+  const moi = calcul.toutes.filter(aussi), lui = a.fiche && moi.map((s) => a.fiche.scores[s.stat.id] ?? null);
+  const montrees = TOUTES_STATS.filter((s) => miennes.has(s.id) || (maFiche.scores[s.id] ?? a.fiche?.scores[s.id] ?? null) !== null);
   const lettre = (v) => (v === null ? '–' : RANGS[Math.min(5, Math.floor(v))]);
   const cellule = (f, s) => h('td', {}, lettre(f.scores[s.id] ?? null), f.sources?.[s.id] && h('span', { class: 'discret bloc' }, SOURCES[f.sources[s.id]]));
   return { titre: a.pseudo, retour: '#/amis', contenu: [
@@ -89,7 +93,7 @@ export function ecranAmi({ id, aller }) {
       lui && [radar(moi, { nom: a.pseudo, scores: lui }),
         h('p', { class: 'legende' }, h('span', {}, h('svg', { viewBox: '0 0 10 10', class: 'moi', 'aria-hidden': 'true' }, h('circle', { cx: 5, cy: 5, r: 4 })), 'Toi'), h('span', {}, h('svg', { viewBox: '0 0 10 10', class: 'lui', 'aria-hidden': 'true' }, h('rect', { x: 1, y: 1, width: 8, height: 8 })), a.pseudo)),
         h('table', { class: 'comparees' }, h('thead', {}, h('tr', {}, h('th', { scope: 'col' }, 'Stat'), h('th', { scope: 'col' }, 'Toi'), h('th', { scope: 'col' }, a.pseudo))),
-          h('tbody', {}, TOUTES_STATS.map((s) => h('tr', {}, h('th', { scope: 'row' }, s.nom), cellule(maFiche, s), cellule(a.fiche, s))))),
+          h('tbody', {}, montrees.map((s) => h('tr', {}, h('th', { scope: 'row' }, s.nom), cellule(maFiche, s), cellule(a.fiche, s))))),
         h('p', { class: 'discret' }, 'Mesuré : filmé, ou suivi au GPS. Déclaré : tapé à la main. À prouver : un rang S sans preuve, affiché A, ou un progrès très rapide.')]),
     listePublications(id, reseau.fils.get(id), h('p', { class: 'discret' }, `${a.pseudo} n’a rien publié pour l’instant.`)),
     h('section', { class: 'carte' }, boutonSur('Retirer de mes amis', 'Appuie encore pour retirer', async () => { await retirerAmi(id); aller('#/amis'); message(`${a.pseudo} n’est plus dans tes amis.`); }, 'bouton secondaire'),

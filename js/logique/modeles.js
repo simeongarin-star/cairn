@@ -2,6 +2,7 @@ import { METRIQUES } from '../config/athletes.js';
 import { TIRS_MIN } from './mesures.js';
 import { compter, troisPoints, moyennesMatchs } from './basket.js';
 import { trierRecentes } from './journal.js';
+import { sortiePossible } from './humain.js';
 
 const TIRS_RECENTS = 100; // on compare avec ta forme actuelle, pas avec tes débuts
 
@@ -11,7 +12,7 @@ export function mesChiffres(activites, stats) {
   const pct = (liste) => { const c = compter(liste.slice(0, TIRS_RECENTS)); return c.tentes >= TIRS_MIN ? c.pct : null; };
   const matchs = moyennesMatchs(activites);
   const valeur = (id) => stats.find((s) => s.stat.id === id)?.valeur ?? null;
-  const allures = activites.filter((a) => a.sport === 'course' && a.distance >= 1 && a.duree > 0).map((a) => a.distance / (a.duree / 60));
+  const allures = activites.filter((a) => a.sport === 'course' && a.distance >= 1 && a.duree > 0 && sortiePossible(a)).map((a) => a.distance / (a.duree / 60));
   return {
     pct3: pct(troisPoints(tirs)), pctLF: pct(tirs.filter((t) => t.lf)),
     points: matchs?.points ?? null, rebonds: matchs?.rebonds ?? null, passes: matchs?.passes ?? null,

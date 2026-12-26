@@ -22,10 +22,10 @@ const methodeChoisie = {};
 
 export function ecranStat({ id, rafraichir }) {
   const calcul = calculerProfil(etat, jourLocal());
-  const s = [...calcul.stats, ...calcul.plus].find((x) => x.stat.id === id);
+  const s = calcul.toutes.find((x) => x.stat.id === id), compte = calcul.stats.some((x) => x.stat.id === id);
   if (!s) return null;
   const { stat } = s;
-  const paire = { detente: 'elan', elan: 'detente' }[id], autre = paire && [...calcul.stats, ...calcul.plus].find((x) => x.stat.id === paire);
+  const paire = { detente: 'elan', elan: 'detente' }[id], autre = paire && calcul.toutes.find((x) => x.stat.id === paire);
   const limite = (r) => stat.sens === 'bas' ? `${nombre(stat.seuils[r], 2)} ou moins` : `${nombre(stat.seuils[r], 2)} et plus`;
 
   return { titre: stat.nom, retour: '#/profil', contenu: [
@@ -33,11 +33,12 @@ export function ecranStat({ id, rafraichir }) {
       h('div', { class: 'rang-global' }, pastille(s.rang, true),
         h('div', { class: 'pousse' },
           h('p', { class: 'fort' }, s.valeur === null ? 'Pas encore de valeur' : avecErreur(afficherValeur(stat, s.valeur), s.historique.find((m) => m.valeur === s.valeur)?.details?.marge)),
-          h('p', { class: 'discret' }, s.coef > 0 ? phraseManque(s, etat.profil?.poids) : 'Laissée de côté : elle ne compte pas dans ton rang.'),
+          h('p', { class: 'discret' }, s.coef > 0 || !compte ? phraseManque(s, etat.profil?.poids) : 'Laissée de côté : elle ne compte pas dans ton rang.'),
           phraseCalcul(s) && h('p', { class: 'discret' }, phraseCalcul(s)),
           s.record !== null && h('p', { class: 'discret' }, `Record : ${afficherValeur(stat, s.record)}`))),
       source(s, etat.activites, jourLocal()) === 'confirmer' && h('p', { class: 'discret' }, `À prouver. ${s.rang === 'S' ? commentConfirmer(stat) : 'Ce progrès est très rapide : refais le test pour en être sûr.'}`),
-      h('p', { class: 'discret' }, stat.aide)),
+      h('p', { class: 'discret' }, stat.aide),
+      !compte && stat.id !== 'elan' && h('p', { class: 'discret' }, 'Elle est à part : ton rang global vient des stats de tes sports.')),
     autre && h('a', { class: 'carte avis', href: `#/stat/${paire}` }, autre.valeur === null ? `Mesure aussi ta ${paire === 'elan' ? 'détente avec élan' : 'détente sans élan'}` : `${paire === 'elan' ? 'Avec élan' : 'Sans élan'} : ${afficherValeur(autre.stat, autre.valeur)}`),
     lienTuto(stat.id),
     stat.filme && h('a', { class: 'bouton', href: `#/test/${stat.id}` }, 'Faire le test avec la caméra'),
@@ -52,8 +53,8 @@ export function ecranStat({ id, rafraichir }) {
     h('section', { class: 'carte' }, h('h2', {}, `Seuils (${stat.unite})`),
       h('table', {}, h('tbody', {}, [...RANGS].reverse().map((r) => h('tr', { class: r === s.rang ? 'actuel' : null },
         h('th', { scope: 'row' }, r), h('td', {}, r === 'E' ? 'en dessous du rang D' : limite(r)), h('td', {}, r === s.rang ? 'ton rang' : '')))))),
-    s.historique.length > 0 && h('section', { class: 'carte' }, h('h2', {}, 'Mes mesures'),
-      h('ul', { class: 'liste' }, s.historique.map((m) => h('li', { class: 'ligne' },
+    s.historique.length > 0 && h('section', { class: 'carte' }, h('h2', {}, stat.champ ? 'Mes sorties' : 'Mes mesures'),
+      h('ul', { class: 'liste' }, s.historique.slice(0, 40).map((m) => h('li', { class: 'ligne' },
         pastille(rang(stat, m.valeur)),
         h('span', { class: 'pousse' }, h('span', { class: 'fort' }, avecErreur(afficherValeur(stat, m.valeur), m.details?.marge)),
           h('span', { class: 'discret bloc' }, [dateCourte(m.date), resumeMesure(m)].filter(Boolean).join(' · '))),
@@ -87,7 +88,7 @@ function formulaireMesure({ stat, historique }, rafraichir) {
       await ajouterMesure({ id: idMesure, stat: stat.id, date: v.date, valeur: resultat.valeur, methode, details });
       const apres = calculerProfil(etat, jourLocal());
       feterRang(avant, apres);
-      const rangDe = (c) => [...c.stats, ...c.plus].find((x) => x.stat.id === stat.id).rang;
+      const rangDe = (c) => c.toutes.find((x) => x.stat.id === stat.id).rang;
       message([rangDe(apres) !== rangDe(avant) ? `${stat.nom} : rang ${rangDe(apres)}` : 'Mesure enregistrée',
         apres.xp > avant.xp && `+${apres.xp - avant.xp} XP`, apres.niveau > avant.niveau && `niveau ${apres.niveau}`].filter(Boolean).join(' · '));
     });

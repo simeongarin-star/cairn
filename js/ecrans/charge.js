@@ -10,7 +10,7 @@ import { duree } from '../logique/nombres.js';
 
 const NEUTRE = { douleur: 0, fatigue: 1, sommeil: 0 }; // tant que tu n'as pas répondu, le coach regarde seulement tes derniers jours
 export const phrase = (raisons) => { const t = raisons.join(', '); return `${t[0].toUpperCase()}${t.slice(1)}.`; };
-export const monde = () => ({ formes: etat.profil?.forme ?? [], activites: etat.activites, seances: etat.seances, emploi: etat.profil?.emploi ?? [], pauses: etat.profil?.pauses ?? [], reprise: etat.profil?.reprise ?? null });
+export const monde = () => ({ formes: etat.profil?.forme ?? [], activites: etat.activites, seances: etat.seances, emploi: etat.profil?.emploi ?? [], pauses: etat.profil?.pauses ?? [], reprise: etat.profil?.reprise ?? null, sports: etat.profil?.sports ?? [], coach: etat.profil?.coach ?? null });
 export function avisDuJour(seance = null) {
   const jour = jourLocal(), forme = etat.profil?.forme?.find((f) => f.jour === jour);
   return conseil({ ...monde(), forme: forme ?? NEUTRE, seance }, jour);

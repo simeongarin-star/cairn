@@ -1,6 +1,6 @@
 import { h } from '../interface/dom.js';
 import { champ, choix, segments, montrerErreurs } from '../interface/champs.js';
-import { occuper, boutonEnvoi } from '../interface/boutons.js';
+import { occuper, boutonEnvoi, boutonSur } from '../interface/boutons.js';
 import { essayer, message } from '../interface/message.js';
 import { dateCourte } from '../interface/textes.js';
 import { etat, importer } from '../donnees/magasin.js';
@@ -16,7 +16,9 @@ import { installee } from '../plateforme/installation.js';
 import { carteSauvegardeAuto } from './sauvegarde-auto.js';
 import { chercher, installerApk, maj } from '../plateforme/mise-a-jour.js';
 import { DATE, VERSION } from '../config/version.js';
-import { widgetsPossibles } from './widgets.js';
+import { effacerTout } from '../donnees/effacer.js';
+import { reseau } from '../donnees/amis.js';
+import { viderWidgets, widgetsPossibles } from './widgets.js';
 import { dire, listeVoix, seTaire } from '../plateforme/voix.js';
 import { activerVoix, choisirVoixPreferee, themeChoisi, choisirTheme, derniereSauvegarde, noterSauvegarde, voixActive, voixPreferee } from '../plateforme/preferences.js';
 
@@ -117,5 +119,12 @@ export function ecranReglages({ rafraichir }) {
     h('section', { class: 'carte' }, h('h2', {}, 'Un problème ?'),
       h('a', { class: 'bouton secondaire', href: '#/telephone' }, 'Vérifier mon téléphone'),
       h('a', { class: 'bouton secondaire', href: '#/bug' }, 'Signaler un bug')),
+    etat.profil && h('details', { class: 'carte consignes', id: 'effacer' }, h('summary', {}, 'Effacer toutes mes données'),
+      h('p', {}, `Ton profil, ${compter(etat.activites.length, 'séance')}, tes mesures, tes trajets, tes spots et ton planning partent de ce téléphone. On ne peut pas revenir en arrière.`),
+      h('p', { class: 'discret' }, date ? `Ta dernière sauvegarde en fichier date du ${dateCourte(jourLocal(new Date(date)))}.` : 'Tu n’as jamais exporté tes données : fais-le d’abord si tu veux les garder.'),
+      reseau.moi && h('p', { class: 'discret' }, 'Ton compte, ce que tu as publié et tes sauvegardes en ligne restent. Ils s’effacent dans ', h('a', { href: '#/compte' }, 'Mon compte'), '.'),
+      h('button', { type: 'button', class: 'bouton secondaire', onclick: () => document.querySelector('#exporter').scrollIntoView({ block: 'center' }) }, 'Exporter d’abord'),
+      etat.brouillons.gps ? h('p', { class: 'avertissement' }, 'Termine d’abord ta sortie GPS en cours.')
+        : boutonSur('Tout effacer', 'Appuie encore pour tout effacer', async () => { viderWidgets(); await effacerTout(); location.replace(location.pathname); }, 'bouton danger')),
   ] };
 }

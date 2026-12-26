@@ -1,4 +1,4 @@
-// Trois questions, puis un conseil pour aujourd'hui.
+// Quatre questions, puis un conseil pour aujourd'hui.
 import { h } from '../interface/dom.js';
 import { silhouette } from '../interface/silhouette.js';
 import { dateCourte, pluriel } from '../interface/textes.js';
@@ -9,6 +9,8 @@ import { QUESTIONS, LIMITES, BIEN_SAUTER, URGENCES } from '../config/coach.js';
 import { aDesSauts, conseil, nombreDeSauts, suiviZones } from '../logique/coach.js';
 import { estFaite } from '../logique/programme.js';
 import { jourLocal } from '../logique/dates.js';
+import { aQuiMontrer } from '../logique/profil-coach.js';
+import { lienProfilCoach } from './coach-profil.js';
 import { listeEtapes } from './consignes.js';
 import { lienReprise } from './reprise.js';
 import { carteCharge, monde, phrase } from './charge.js';
@@ -30,7 +32,7 @@ export function ecranCoach({ aller, rafraichir }) {
         h('p', { class: 'discret' }, zones.length ? 'Le coach change seulement ce qui tire dessus.' : 'Touche la zone : le coach changera seulement les exercices concernés.'), h('p', { class: 'avertissement' }, URGENCES)])),
       brouillon.malade === 2 && h('p', { class: 'avertissement' }, 'Avec de la fièvre, le sport peut abîmer le cœur. Attends 8 jours avant de forcer à nouveau. Essoufflé au repos, mal à la poitrine ou malaise : appelle le 15.'),
       h('p', { class: 'discret' }, 'Tes réponses restent sur ton téléphone.')),
-    lienReprise(), complete && avis(jour, aller), carteCharge(), suivi(jour)] };
+    lienReprise(), complete && avis(jour, aller), lienProfilCoach(), carteCharge(), suivi(jour)] };
 }
 // Est-ce que ça passe, ou est-ce que ça dure ?
 function suivi(jour) {
@@ -52,7 +54,7 @@ function avis(jour, aller) {
     ouvrir(id); message(seance ? 'Séance adaptée.' : 'Séance ajoutée à aujourd’hui.', 'Annuler', () => (seance ? enregistrerSeance(seance) : supprimerSeance(id)));
   });
   return [
-    c.medecin && h('section', { class: 'carte avis' }, h('p', { class: 'fort' }, 'Parles-en à un parent et à un médecin ou un kiné.'), h('p', {}, 'Une douleur qui revient ne passe pas en s’entraînant dessus.')),
+    c.medecin && h('section', { class: 'carte avis' }, h('p', { class: 'fort' }, aQuiMontrer(etat.profil?.coach)), h('p', {}, 'Une douleur qui revient ne passe pas en s’entraînant dessus.')),
     h('section', { class: 'carte' }, h('h2', {}, c.titre), h('p', {}, phrase(c.raisons)),
       montree && !(c.repos && !c.nouvelle) && [h('h3', {}, `${c.repos ? 'Si tu veux bouger : ' : ''}${montree.titre}`), montree.etapes?.length > 0 && listeEtapes(montree),
         sauts > 0 && h('p', { class: 'fort' }, `Environ ${sauts} sauts en tout, pas plus.`)],

@@ -1,5 +1,6 @@
 import { SPORTS_TRAJET } from '../config/cartes.js';
 import { distance, longueur, montee } from './geo.js';
+import { sortiePossible } from './humain.js';
 
 export const sportTrajet = (id) => SPORTS_TRAJET.find((s) => s.id === id) ?? SPORTS_TRAJET[0];
 const effort = (s, km, denivele) => km + (denivele || 0) * s.effortParMetre;
@@ -7,7 +8,7 @@ const effort = (s, km, denivele) => km + (denivele || 0) * s.effortParMetre;
 // Ta vraie vitesse : la médiane de tes 10 dernières sorties, montées comprises.
 export function vitessePerso(activites, sport) {
   const s = sportTrajet(sport);
-  const v = activites.filter((a) => a.sport === sport && a.distance >= 0.5 && a.duree >= 5)
+  const v = activites.filter((a) => a.sport === sport && a.distance >= 0.5 && a.duree >= 5 && sortiePossible(a))
     .sort((a, b) => b.debut.localeCompare(a.debut)).slice(0, 10)
     .map((a) => effort(s, a.distance, a.denivele) / ((a.secondes ?? a.duree * 60) / 3600)).sort((a, b) => a - b);
   return v.length >= 2 ? { vitesse: v[Math.floor(v.length / 2)], sorties: v.length } : { vitesse: s.vitesse, sorties: 0 };

@@ -7,6 +7,7 @@ import { ajouterJours } from './dates.js';
 import { enReprise, zoneAMenager } from './reprise.js';
 import { activiteDe, numeroJour, genreDe } from './programme.js';
 import { BORNES } from '../config/charge.js';
+import { debute, joursDeSautsMax, seanceCalme, seanceDuSport, seancesDouces, avecTests, zonesFragiles } from './profil-coach.js';
 import { bilanCharge, minutesCourse, plafondCourse, pointsSeance } from './charge.js';
 
 const LEGER = { series: 2, contrebas: false, allegee: true, variante: 0 };
@@ -39,7 +40,7 @@ const lourde = (s) => JAMBES.genres.includes(genreDe(s)) || exosJambes(s) >= 2;
 export function grosseSeance(a, seances = []) {
   if (seriesDe(a, DES_JAMBES) >= JAMBES.seriesMuscu) return 'de la muscu pour les jambes';
   const limite = JAMBES.sorties[a.sport];
-  if (limite && Object.entries(limite).some(([cle, v]) => a[cle] >= v)) return { course: 'une grosse course', velo: 'une grosse sortie à vélo', rando: 'une grosse randonnée', marche: 'une longue marche' }[a.sport];
+  if (limite && Object.entries(limite).some(([cle, v]) => a[cle] >= v)) return { course: 'une grosse course', velo: 'une grosse sortie à vélo', rando: 'une grosse randonnée', marche: 'une longue marche', foot: 'un long foot', tennis: 'beaucoup de tennis' }[a.sport];
   if (a.match) return 'un match';
   if (a.sport === 'basket' && !a.tirs && !a.prevue && a.duree >= JAMBES.basket) return 'une longue séance de basket';
   const prevue = !a.muscu && a.prevue && seances.find((s) => s.id === a.prevue);
@@ -133,7 +134,9 @@ function avecZones({ forme, seance, lieu, haut, zones, rend, dit }) {
 // Les règles d'un jour : ce qui fait mal, puis les muscles qui ont travaillé hier.
 // forme : { douleur, fatigue, sommeil, zones }. Renvoie { titre, raisons, medecin, repos, nouvelle } ; nouvelle = la séance à faire à la place, ou null.
 // reprise : le retour après une blessure en cours. Sa zone est ménagée comme si elle gênait, un peu moins à chaque étape.
-function regles({ forme, formes = [], seance = null, activites = [], seances = [], emploi = [], reprise = null }, jour) {
+// sports, coach : ce que le coach sait de toi (logique/profil-coach.js).
+function regles({ forme, formes = [], seance = null, activites = [], seances = [], emploi = [], reprise = null, sports = [], coach = null }, jour) {
+  const calme = seanceCalme(sports), tranquille = () => fabriquer(calme, 'maison', calme === 'shoot' ? NORMAL : LEGER), tests = avecTests(sports);
   const sautes = joursSautes(activites, seances, emploi, jour), hier = sautes.has(ajouterJours(jour, -1)), lieu = lieuDe(seances);
   const club = (d) => emploi.some((c) => c.type === 'club' && c.jour === numeroJour(d)), demain = ajouterJours(jour, 1);
   const genes = new Set(formes.filter((f) => f.jour > ajouterJours(jour, -7) && f.jour < jour && f.douleur > 0).map((f) => f.jour)).size + (forme.douleur > 0 ? 1 : 0);
@@ -151,7 +154,7 @@ function regles({ forme, formes = [], seance = null, activites = [], seances = [
     const c = avecZones({ forme, seance, lieu, haut, zones, rend, dit });
     if (c) return c;
     // La séance prévue ne touche pas ce qui fait mal : les autres règles s'appliquent, mais ce qu'elles proposent doit aussi respecter la zone.
-    const suite = regles({ forme: { ...forme, douleur: 0 }, seance, activites, seances, emploi }, jour), n = suite.nouvelle, plus = `${dit}, mais ta séance n’y touche pas`;
+    const suite = regles({ forme: { ...forme, douleur: 0 }, seance, activites, seances, emploi, sports, coach }, jour), n = suite.nouvelle, plus = `${dit}, mais ta séance n’y touche pas`;
     if (!n) return { ...suite, medecin, raisons: [plus, ...suite.raisons.filter((r) => r !== 'rien ne t’en empêche')] };
     const sure = zones.some((z) => z.seances.includes(n.genre)) ? null : n.exercices ? sansZones(n, zones, lieu) : n;
     if (!sure) return rend('Repos aujourd’hui', [...suite.raisons, dit], { repos: true });
@@ -164,19 +167,21 @@ function regles({ forme, formes = [], seance = null, activites = [], seances = [
   if (forme.douleur === 1 && (jambes || !seance)) return rend('Pas de sauts ni de jambes', ['une gêne aujourd’hui, on ne force pas dessus'], { nouvelle: fabriquer('haut', lieu, NORMAL) });
 
   const fatiguees = jambesFatiguees(activites, seances, jour) ?? (club(ajouterJours(jour, -1)) ? 'tu as eu club hier' : null);
-  const tropDeSauts = [hier && 'tu as déjà sauté hier', sautes.size >= LIMITES.joursDeSauts && `${sautes.size} jours de sauts ou de matchs cette semaine`, club(jour) && 'tu as club aujourd’hui'].filter(Boolean);
+  const tropDeSauts = [hier && 'tu as déjà sauté hier', sautes.size >= joursDeSautsMax(coach) && `${sautes.size} jours de sauts ou de matchs cette semaine`, club(jour) && 'tu as club aujourd’hui'].filter(Boolean);
   if (!seance) {
-    if (tropDeSauts.length) return rend('Tranquille aujourd’hui', tropDeSauts, { nouvelle: fabriquer('shoot') });
+    if (tropDeSauts.length) return rend('Tranquille aujourd’hui', tropDeSauts, { nouvelle: tranquille() });
     const sautsDemain = club(demain) || seances.some((s) => s.date === demain && aDesSauts(s));
-    if (haut && (fatiguees || sautsDemain)) return rend('Tranquille aujourd’hui', [haut, fatiguees || 'tu sautes demain, garde tes jambes'], { nouvelle: fabriquer('shoot') });
+    if (haut && (fatiguees || sautsDemain)) return rend('Tranquille aujourd’hui', [haut, fatiguees || 'tu sautes demain, garde tes jambes'], { nouvelle: tranquille() });
+    // Sans basket ni muscu : une sortie douce repose mieux qu'une séance de pompes que tu n'as jamais faite.
+    if (!tests && fatiguees) return rend('Tranquille aujourd’hui', [fatiguees, 'laisse tes jambes récupérer'], { nouvelle: tranquille() });
     if (fatiguees) return rend('Haut du corps', [fatiguees, 'laisse tes jambes récupérer'], { nouvelle: fabriquer('haut', lieu) });
     if (sautsDemain) return rend('Haut du corps', ['tu sautes demain, garde tes jambes'], { nouvelle: fabriquer('haut', lieu) });
-    return rend('Tu peux t’entraîner', ['jambes reposées', haut && `${haut}, laisse tes bras récupérer`], { nouvelle: fabriquer(seances.some(aDesSauts) ? 'force' : haut ? 'facile' : 'complet', lieu, forme.fatigue || forme.sommeil ? LEGER : NORMAL) });
+    return rend('Tu peux t’entraîner', ['jambes reposées', haut && `${haut}, laisse tes bras récupérer`], { nouvelle: fabriquer(seances.some(aDesSauts) && tests ? 'force' : seanceDuSport(sports, activites, haut ? ['complet', 'nage'] : []) ?? (haut ? 'facile' : 'complet'), lieu, forme.fatigue || forme.sommeil ? LEGER : NORMAL) });
   }
-  if (aDesSauts(seance) && (tropDeSauts.length || fatiguees)) return rend('Pas de sauts aujourd’hui', tropDeSauts.length ? tropDeSauts : [fatiguees], { nouvelle: fabriquer('shoot') });
-  if (haut && duHaut(seance)) return rend('Pas le haut du corps deux fois de suite', [haut, 'le muscle se construit au repos'], { nouvelle: fabriquer(fatiguees || forme.fatigue === 2 || tropDeSauts.length ? 'shoot' : 'facile', lieu, forme.sommeil === 2 ? LEGER : NORMAL) });
-  if (lourde(seance) && club(jour)) return rend('Garde tes jambes pour le club', ['tu as club aujourd’hui'], { nouvelle: haut ? fabriquer('shoot') : fabriquer('haut', lieu, LEGER) });
-  if (lourde(seance) && fatiguees) return rend('Tes jambes récupèrent', [fatiguees], { nouvelle: haut ? fabriquer('shoot') : fabriquer('haut', lieu, LEGER) });
+  if (aDesSauts(seance) && (tropDeSauts.length || fatiguees)) return rend('Pas de sauts aujourd’hui', tropDeSauts.length ? tropDeSauts : [fatiguees], { nouvelle: tranquille() });
+  if (haut && duHaut(seance)) return rend('Pas le haut du corps deux fois de suite', [haut, 'le muscle se construit au repos'], { nouvelle: fabriquer(fatiguees || forme.fatigue === 2 || tropDeSauts.length ? calme : seanceDuSport(sports, activites, ['complet', 'nage']) ?? 'facile', lieu, forme.sommeil === 2 ? LEGER : NORMAL) });
+  if (lourde(seance) && club(jour)) return rend('Garde tes jambes pour le club', ['tu as club aujourd’hui'], { nouvelle: haut || !tests ? tranquille() : fabriquer('haut', lieu, LEGER) });
+  if (lourde(seance) && fatiguees) return rend('Tes jambes récupèrent', [fatiguees], { nouvelle: haut || !tests ? tranquille() : fabriquer('haut', lieu, LEGER) });
   const doucement = [genreDe(seance) === 'complet' && haut, forme.fatigue === 2 && 'jambes lourdes', forme.sommeil === 2 && 'mauvaise nuit', aDesSauts(seance) && club(demain) && 'tu as club demain'].filter(Boolean);
   if (doucement.length && !seance.allegee && genreDe(seance)) return rend('Séance allégée', doucement, { nouvelle: fabriquer(genreDe(seance), lieu, LEGER) });
   if (doucement.length) return rend('Vas-y doucement', doucement);
@@ -187,7 +192,7 @@ function regles({ forme, formes = [], seance = null, activites = [], seances = [
 // Combien de jours, sur les 7 derniers avec aujourd'hui, cette réponse a été donnée.
 const fois = (formes, forme, jour, test) => new Set(formes.filter((f) => f.jour > ajouterJours(jour, -7) && f.jour < jour && test(f)).map((f) => f.jour)).size + (test(forme) ? 1 : 0);
 // force : 1 on allège, 2 seulement une séance douce, 3 repos. sansSauts : et rien qui saute.
-export function gardeFous({ forme, formes = [], activites = [], seances = [], emploi = [], pauses = [] }, jour) {
+export function gardeFous({ forme, formes = [], activites = [], seances = [], emploi = [], pauses = [], coach = null }, jour) {
   const charge = bilanCharge({ activites, seances, emploi, pauses }, jour), l = [], dire = (force, raison, plus) => l.push({ force, raison, ...plus });
   const recentes = (n, test) => formes.filter((f) => f.jour < jour && f.jour >= ajouterJours(jour, -n) && test(f)).sort((a, b) => b.jour.localeCompare(a.jour));
   const fievre = recentes(BORNES.fievre, (f) => f.malade === 2)[0], nuits = fois(formes, forme, jour, (f) => f.sommeil === 2), lourdes = fois(formes, forme, jour, (f) => f.fatigue === 2);
@@ -206,13 +211,13 @@ export function gardeFous({ forme, formes = [], activites = [], seances = [], em
   // Ce qui interdit de sauter, ou de charger les jambes, quelle que soit la séance proposée : même une séance déjà adaptée à une douleur.
   const club = (d) => emploi.some((c) => c.type === 'club' && c.jour === numeroJour(d)), hier = ajouterJours(jour, -1), sautes = joursSautes(activites, seances, emploi, jour);
   const jambes = (club(jour) && 'tu as club aujourd’hui') || jambesFatiguees(activites, seances, jour) || (club(hier) && 'tu as eu club hier') || null;
-  const sauts = (sautes.has(hier) && 'tu as déjà sauté hier') || (sautes.size >= LIMITES.joursDeSauts && `${sautes.size} jours de sauts ou de matchs cette semaine`) || jambes;
+  const sauts = (sautes.has(hier) && 'tu as déjà sauté hier') || (sautes.size >= joursDeSautsMax(coach) && `${sautes.size} jours de sauts ou de matchs cette semaine`) || jambes;
   return { charge, jambes, sauts, regles: l, force: Math.max(0, ...l.map((x) => x.force)), sansSauts: l.some((x) => x.sansSauts) };
 }
 const legere = (s, lieu) => (s.allegee ? s : genreDe(s) ? { ...fabriquer(genreDe(s), lieu, LEGER) } : null);
 // Une séance douce, sans danger pour les zones qui font mal ni pour les bras s'ils ont travaillé hier. null : il n'y en a pas.
-function douce({ zones, floue, haut, lieu }) {
-  for (const genre of ['shoot', 'velo', 'haut']) {
+function douce({ zones, floue, haut, lieu, sports }) {
+  for (const genre of seancesDouces(sports)) {
     if ((genre === 'haut' && haut) || (floue && genre !== 'haut') || zones.some((z) => z.seances.includes(genre))) continue;
     const s = fabriquer(genre, lieu, LEGER), x = zones.length && s.exercices ? sansZones(s, zones, lieu) : s;
     if (!x) continue;
@@ -223,8 +228,13 @@ function douce({ zones, floue, haut, lieu }) {
 }
 // formes : tes réponses des jours d'avant. pauses : les lundis des semaines de pause. reprise : le retour après une blessure.
 // Renvoie { titre, raisons, medecin, repos, nouvelle, charge, malade } ; nouvelle = la séance à faire à la place, ou null.
+// Là où tout le monde se reposerait, le profil ne change rien : il ne remet jamais une séance à la place d'un repos.
 export function conseil(tout, jour) {
-  const { forme, formes = [], seance = null, activites = [], seances = [], reprise = null } = tout, lieu = lieuDe(seances);
+  const connu = tout.coach || tout.sports?.length, sans = connu && selon({ ...tout, coach: null, sports: [] }, jour);
+  return sans && sans.repos && !sans.nouvelle ? sans : selon(tout, jour);
+}
+function selon(tout, jour) {
+  const { forme, formes = [], seance = null, activites = [], seances = [], reprise = null, sports = [], coach = null } = tout, lieu = lieuDe(seances);
   const c = regles(tout, jour), g = gardeFous(tout, jour), { charge } = g, malade = g.regles.some((r) => r.malade);
   const dure = suiviZones([...formes.filter((f) => f.jour !== jour), { ...forme, jour }], jour).some((z) => z.fois >= LIMITES.zoneQuiDure);
   const rendre = (x) => ({ ...x, medecin: c.medecin || (dure && forme.douleur > 0), charge, malade });
@@ -235,7 +245,7 @@ export function conseil(tout, jour) {
   if (suivi && !c.repos && !forme.douleur) return rendre({ titre: 'Jour de repos', raisons: ['ton programme ne prévoit rien aujourd’hui, c’est voulu', 'tes muscles se construisent au repos'], repos: true, nouvelle: null });
   if (!depart) return rendre(c);
   const menagee = reprise && enReprise(reprise) ? zoneAMenager(reprise) : null, zones = [...zonesDe(forme), ...(menagee ? [menagee] : [])];
-  const monde = { zones, floue: forme.douleur > 0 && !zonesDe(forme).length, haut: hautFatigue(activites, seances, jour), lieu };
+  const monde = { zones, floue: forme.douleur > 0 && !zonesDe(forme).length, haut: hautFatigue(activites, seances, jour), lieu, sports };
   const raisons = g.regles.map((r) => r.raison), apres = (s) => (charge.points + pointsSeance(s)) / charge.base;
   const beaucoup = `beaucoup de sport ces 7 derniers jours par rapport à d’habitude`;
   let s = depart, change = false;
@@ -245,6 +255,12 @@ export function conseil(tout, jour) {
   else if (g.sansSauts && aDesSauts(s)) adoucir();
   else if (g.force >= 1 && !s.allegee && genreDe(s)) { s = legere(s, lieu); change = true; }
   if (aDesSauts(s) ? g.sauts : lourde(s) && g.jambes) adoucir(aDesSauts(s) ? g.sauts : g.jambes);
+  // ce que le coach sait de toi : une ancienne blessure encore sensible, ou des débuts
+  const fragiles = s ? zonesFragiles(coach).filter((z) => (genreDe(s) ? z.seances.includes(genreDe(s)) : false) || (s.exercices ?? []).some((e) => z.evite.includes(e))) : [];
+  const sensible = fragiles.length > 0 && `encore sensible : ${fragiles.map((z) => z.nom.toLowerCase()).join(', ')}`;
+  if (s && aDesSauts(s) && fragiles.some((z) => z.bas)) adoucir(sensible);
+  else if (s && !s.allegee && sensible && pointsSeance(s) > BORNES.douce) { raisons.push(sensible); if (genreDe(s)) { s = legere(s, lieu); change = true; } }
+  if (s && !s.allegee && genreDe(s) && (lourde(s) || aDesSauts(s)) && debute(coach, activites, jour)) { raisons.push('tu débutes, on monte petit à petit'); s = legere(s, lieu); change = true; }
   // 2. la charge de la semaine, une fois cette séance faite
   if (s && apres(s) > BORNES.attention) {
     const l = legere(s, lieu), x = douce(monde);

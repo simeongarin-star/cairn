@@ -26,7 +26,7 @@ const FACES = [
 ];
 const deuxCotes = (dessin) => [h('g', {}, dessin()), h('g', { transform: 'scale(-1 1)' }, dessin())];
 
-export function silhouette(choisies, basculer) {
+export function silhouette(choisies, basculer, question = 'Où as-tu mal ?') {
   const forme = () => [TETE, TRONC, BRAS].map((p) => h('path', { d: courbe(p) }));
   const corps = ({ nom, zones, traits }, i) => h('figure', {}, h('svg', { viewBox: '-80 -4 160 412', 'aria-hidden': 'true' },
     h('defs', {}, h('clipPath', { id: `decoupe-${i}` }, [TRONC, BRAS].map((p) => h('path', { d: courbe(p) })))),
@@ -34,6 +34,6 @@ export function silhouette(choisies, basculer) {
     ZONES_CORPS.filter((z) => zones[z.id]).map((z) => h('g', { class: `zone${choisies.includes(z.id) ? ' mal' : ''}`, onclick: () => basculer(z.id) },
       deuxCotes(() => h('g', { 'clip-path': `url(#decoupe-${i})` }, zones[z.id].map((d) => h('path', { d })))))),
     h('g', { class: 'traits' }, deuxCotes(() => traits.map((p) => h('path', { d: courbe(p, false) }))))), h('figcaption', {}, nom));
-  return h('div', { class: 'silhouette', role: 'group', 'aria-label': 'Où as-tu mal ?' }, h('div', { class: 'corps-deux' }, FACES.map(corps)),
+  return h('div', { class: 'silhouette', role: 'group', 'aria-label': question }, h('div', { class: 'corps-deux' }, FACES.map(corps)),
     h('div', { class: 'silhouette-noms' }, ZONES_CORPS.map((z) => h('button', { type: 'button', class: 'puce', id: `mal-${z.id}`, 'aria-pressed': String(choisies.includes(z.id)), onclick: () => basculer(z.id) }, z.nom))));
 }
