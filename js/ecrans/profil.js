@@ -12,6 +12,7 @@ import { essayer, message } from '../interface/message.js';
 import { jourLocal } from '../logique/dates.js';
 import { nombre } from '../logique/nombres.js';
 import { RANGS, STATS, COEFS, PRIORITES_MAX, LAISSEES_MAX, STATS_MIN_POUR_RANG_GLOBAL } from '../config/seuils.js';
+import { VERSION } from '../config/version.js';
 import { reseau } from '../donnees/amis.js';
 import { lienRecords } from './records.js';
 import { lienPoint } from './point.js';
@@ -53,6 +54,7 @@ export function ecranProfil({ rafraichir }) {
     avisAllonge(),
     h('a', { class: 'carte identite', href: '#/corps' }, h('span', { class: 'pousse' }, h('span', { class: 'fort bloc' }, 'Taille et poids'), h('span', { class: 'discret' }, 'Vois-les changer dans le temps')), icone('droite')),
     carteModeles([...c.stats, ...c.plus]),
+    h('a', { class: 'lien', href: '#/reglages', id: 'version-profil' }, `Cairn ${VERSION}`),
   ] };
 }
 

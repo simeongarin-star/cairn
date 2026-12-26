@@ -15,6 +15,7 @@ import { dansApk } from '../plateforme/android.js';
 import { installee } from '../plateforme/installation.js';
 import { carteSauvegardeAuto } from './sauvegarde-auto.js';
 import { chercher, installerApk, maj } from '../plateforme/mise-a-jour.js';
+import { DATE, VERSION } from '../config/version.js';
 import { widgetsPossibles } from './widgets.js';
 import { dire, listeVoix, seTaire } from '../plateforme/voix.js';
 import { activerVoix, choisirVoixPreferee, themeChoisi, choisirTheme, derniereSauvegarde, noterSauvegarde, voixActive, voixPreferee } from '../plateforme/preferences.js';
@@ -110,9 +111,9 @@ export function ecranReglages({ rafraichir }) {
       h('p', {}, 'Sur ton écran d’accueil, en plein écran et sans réseau.'),
       h('a', { class: 'bouton secondaire', href: '#/installer' }, 'Voir comment faire')),
     h('section', { class: 'carte' }, h('h2', {}, 'Mises à jour'),
-      h('p', {}, 'Automatiques, jamais pendant une séance.'),
+      h('p', { id: 'version' }, h('span', { class: 'fort bloc' }, `Version ${VERSION}`), h('span', { class: 'discret' }, `Du ${dateCourte(DATE)}. Les mises à jour se font seules, jamais pendant une séance.`)),
       ['prete', 'seule'].includes(maj.apk) ? h('button', { type: 'button', class: 'bouton', onclick: installerApk }, 'Installer la nouvelle version')
-        : boutonEnvoi('Chercher une mise à jour', async () => { const trouve = await chercher(true); if (trouve !== null) message(trouve ? 'Une nouvelle version arrive.' : 'Rien de plus récent.'); else message('Pas de réseau. Réessaie plus tard.'); }, 'bouton secondaire')),
+        : boutonEnvoi('Chercher une mise à jour', async () => { const trouve = await chercher(true); if (trouve !== null) message(trouve ? 'Une nouvelle version arrive.' : 'Tu as la dernière version.'); else message('Pas de réseau. Réessaie plus tard.'); }, 'bouton secondaire')),
     h('section', { class: 'carte' }, h('h2', {}, 'Un problème ?'),
       h('a', { class: 'bouton secondaire', href: '#/telephone' }, 'Vérifier mon téléphone'),
       h('a', { class: 'bouton secondaire', href: '#/bug' }, 'Signaler un bug')),
