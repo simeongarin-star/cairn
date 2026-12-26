@@ -36,6 +36,8 @@ git subtree push --prefix app origin gh-pages
 
 Une à deux minutes plus tard, `https://simeongarin-star.github.io/cairn/sw.js` doit montrer la même `VERSION` que `app/sw.js`.
 
+**Le numéro de version** (`1.6.0`, dans `app/js/config/version.js`) est affiché dans Réglages, « Mises à jour », et en bas du profil. `npm run preparer` augmente le dernier chiffre tout seul si l'appli a changé depuis la dernière publication. Pour une grosse nouveauté, changer soi-même les deux premiers chiffres. L'APK a son propre numéro.
+
 **Le serveur** :
 
 ```
@@ -44,6 +46,8 @@ cd serveur
 docker compose build --pull && docker compose up -d
 docker compose logs --tail 20
 ```
+
+La première ligne du journal donne la version : `Cairn 1.6.0 (2026-12-26) écoute sur…`. Si c'est l'ancienne, l'image n'a pas été reconstruite : `git pull` seul ne suffit pas.
 
 Les données des comptes ne sont pas touchées : elles sont dans un volume à part. Faire quand même une sauvegarde avant une grosse mise à jour ([INSTALLER.md](../serveur/INSTALLER.md)).
 

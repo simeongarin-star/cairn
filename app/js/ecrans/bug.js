@@ -8,6 +8,7 @@ import { derniersSoucis } from '../plateforme/soucis.js';
 import { partagerTexte, copierTexte } from '../plateforme/fichiers.js';
 import { dansApk, saitFaire } from '../plateforme/android.js';
 import { installee } from '../plateforme/installation.js';
+import { VERSION } from '../config/version.js';
 import { versionInstallee } from '../plateforme/mise-a-jour.js';
 import { verification } from './telephone.js';
 
@@ -17,7 +18,7 @@ let version = null;
 export function ecranBug({ rafraichir }) {
   if (version === null) { version = ''; versionInstallee().then((v) => { version = v; if (location.hash === '#/bug' && !document.activeElement?.matches('textarea, select')) rafraichir(); else apercu(); }); }
   const t = lireTelephone(navigator.userAgent, { ecranTactile: navigator.maxTouchPoints > 1 });
-  const infos = () => [['Version', version || 'inconnue'], ['Téléphone', t.systeme], ['Navigateur', t.navigateur],
+  const infos = () => [['Version', `${VERSION} (${version || 'copie inconnue'})`], ['Téléphone', t.systeme], ['Navigateur', t.navigateur],
     ['Installée', dansApk ? `APK${saitFaire('miseAJour') ? ' 1.4 ou plus' : ' avant la 1.4'}` : installee() ? 'oui, sur l’écran d’accueil' : 'non'], ...(verification() ? [['Vérification', verification()]] : []), ['Taille de l’écran', `${innerWidth} × ${innerHeight}`], ['Réseau', navigator.onLine === false ? 'non' : 'oui']];
   const complet = () => messageBug({ texte: brouillon.texte, ecran: brouillon.ecran, infos: infos(), soucis: derniersSoucis() });
   const zone = h('pre', { class: 'apercu-message', id: 'apercu-bug' }, complet()), apercu = () => { zone.textContent = complet(); };

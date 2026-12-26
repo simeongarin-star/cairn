@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { runInNewContext } from 'node:vm';
 import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
-import { calculer } from '../outils/preparer.mjs';
+import { calculer, versionSuivante } from '../outils/preparer.mjs';
+import { DATE, VERSION } from '../app/js/config/version.js';
 
 const APP = new URL('../app/', import.meta.url);
 const fichiers = readdirSync(APP, { recursive: true }).map((f) => f.replaceAll('\\', '/'));
@@ -145,4 +146,14 @@ test('chaque nom importé existe dans le fichier d’où il vient (sinon l’app
     for (const nom of noms.split(',').map((x) => x.trim().split(' as ')[0]).filter(Boolean)) { n += 1; assert.match(code, new RegExp(`export (async )?(function\\*?|const|let|class) ${nom}\\b|export \\{[^}]*\\b${nom}\\b|export const [^;]*[,\\s]${nom} =`), `${f} : ${nom}`); }
   }
   assert.ok(n > 500);
+});
+
+test('le numéro de version est lisible, et augmente tout seul quand l’appli a changé depuis la dernière publication', () => {
+  assert.match(VERSION, /^\d+\.\d+\.\d+$/);
+  assert.match(DATE, /^20\d\d-\d\d-\d\d$/);
+  const v = (ici, enLigne, empreinteIci, empreinteEnLigne) => versionSuivante({ ici, enLigne, empreinteIci, empreinteEnLigne });
+  assert.equal(v('1.6.9', '1.6.9', 'a', 'b'), '1.6.10');
+  assert.equal(v('1.6.0', '1.6.0', 'a', 'a'), '1.6.0', 'rien de changé');
+  assert.equal(v('1.7.0', '1.6.4', 'a', 'b'), '1.7.0', 'déjà changé à la main, ou déjà augmenté');
+  assert.equal(v('1.6.0', undefined, 'a', undefined), '1.6.0', 'sans git ou jamais publié');
 });

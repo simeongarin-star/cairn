@@ -2,6 +2,7 @@
 // La version est une empreinte du contenu : elle change dès qu'un fichier change.
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
+import { execFileSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 
 const APP = new URL('../app/', import.meta.url);
@@ -24,8 +25,23 @@ export function calculer() {
     .replace(/^const FICHIERS = .*$/m, `const FICHIERS = ${JSON.stringify(liste)};`);
   return { actuel, nouveau };
 }
+// La version lisible (1.6.0) : si l'appli a changé depuis ce qui est en ligne et que personne n'a changé le numéro, on augmente le dernier chiffre.
+const lire = (texte, nom) => texte?.match(new RegExp(`const ${nom} = '([^']+)'`))?.[1];
+export function versionSuivante({ ici, enLigne, empreinteIci, empreinteEnLigne }) {
+  if (!enLigne || ici !== enLigne || empreinteIci === empreinteEnLigne) return ici;
+  const [a, b, c] = ici.split('.').map(Number);
+  return `${a}.${b}.${c + 1}`;
+}
+function numeroter() {
+  const publie = (f) => { try { return execFileSync('git', ['show', `origin/main:${f}`], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 1e7 }); } catch { return null; } }; // sans git, on ne touche à rien
+  const fichier = new URL('js/config/version.js', APP), texte = readFileSync(fichier, 'utf8'), ici = lire(texte, 'VERSION');
+  const suivante = versionSuivante({ ici, enLigne: lire(publie('app/js/config/version.js'), 'VERSION'), empreinteIci: lire(calculer().nouveau, 'VERSION'), empreinteEnLigne: lire(publie('app/sw.js'), 'VERSION') });
+  if (suivante !== ici) writeFileSync(fichier, texte.replace(`VERSION = '${ici}'`, `VERSION = '${suivante}'`).replace(/DATE = '[^']+'/, `DATE = '${new Date().toLocaleDateString('sv')}'`));
+  return suivante;
+}
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
+  const version = numeroter();
   const { actuel, nouveau } = calculer();
   if (actuel !== nouveau) writeFileSync(new URL('sw.js', APP), nouveau);
-  console.log(actuel === nouveau ? 'sw.js était déjà à jour.' : 'sw.js mis à jour.');
+  console.log(`${actuel === nouveau ? 'sw.js était déjà à jour.' : 'sw.js mis à jour.'} Version ${version}.`);
 }

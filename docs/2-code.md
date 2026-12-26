@@ -13,6 +13,7 @@
 | `app/style/` | Le look. Toutes les couleurs sont dans `variables.css` | Aucune couleur ailleurs. Un test le vérifie. |
 | `app/donnees/` | Eau potable et poissons de France, préparés à l'avance | Fabriqués par `outils/` |
 | `app/photos/`, `app/ia/` | Photos des poissons, IA des poissons | Fabriqués par `outils/poissons-ia/` |
+| `app/js/config/version.js` | Le numéro de version affiché | Le dernier chiffre est augmenté par `npm run preparer` |
 | `app/sw.js` | Le mode sans réseau | Les 2 lignes `VERSION` et `FICHIERS` sont écrites par `npm run preparer` |
 | `serveur/` | Les comptes et les amis | Voir plus bas |
 | `outils/` | Ce qui sert à fabriquer et à tester | N'est jamais envoyé aux téléphones |

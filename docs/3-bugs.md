@@ -3,7 +3,7 @@
 ## La méthode
 
 1. **Récupérer les infos.** Dans l'appli : Réglages → « Signaler un bug ». Le message donne la version, le téléphone et les dernières erreurs, avec le fichier et la ligne : `TypeError : … (shoot.js, ligne 42)`.
-2. **Vérifier la version.** Si elle est ancienne, le bug est peut-être déjà corrigé : fermer et rouvrir l'appli.
+2. **Vérifier la version** (Réglages, « Mises à jour »). Si elle est plus ancienne que celle de `app/js/config/version.js` sur GitHub, le bug est peut-être déjà corrigé : fermer et rouvrir l'appli.
 3. **Le refaire sur le PC** : `npm start` (ou `npm run essai` pour les amis), puis F12. La console montre l'erreur, l'onglet Réseau les demandes ratées. F12 simule aussi la taille d'un téléphone.
 4. **Trouver le fichier** : avec la ligne de l'erreur, avec le tableau ci-dessous, ou avec `git grep "le texte affiché"`.
 5. **Écrire un test qui échoue**, puis corriger, puis le voir réussir.
@@ -41,6 +41,7 @@
 | Dans l'APK, « Prendre une photo » n'ouvre que la galerie | APK avant la 1.5, ou caméra refusée | Réglages d'Android → Cairn → Autorisations, puis `choisir` dans `java/Ecran.java` |
 | Sur Android, le site ne propose pas l'APK, seulement le navigateur | `Cairn.apk` n'est pas posée à côté de la base du serveur | [INSTALLER.md](../serveur/INSTALLER.md), « L'APK Android » |
 | Le tuto d'installation n'est pas le bon | Téléphone ou navigateur mal reconnu | `logique/installation.js`, `ecrans/installer.js` |
+| Le serveur montre encore une ancienne version | `git pull` fait, mais image pas reconstruite | [Page 4](4-publier.md), « Le serveur » |
 | L'APK ne se met pas à jour | Signature différente, ou numéro pas augmenté | `java/MiseAJour.java`, `app/apk/version.json` |
 
 ## Quand un test échoue
