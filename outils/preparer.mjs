@@ -9,12 +9,12 @@ export function calculer() {
   const fichiers = readdirSync(APP, { recursive: true, withFileTypes: true })
     .filter((f) => f.isFile())
     .map((f) => pathToFileURL(`${f.parentPath}/${f.name}`).href.slice(APP.href.length))
-    .filter((f) => f !== 'sw.js' && !f.startsWith('apk/')).sort(); // l'APK n'a rien à faire dans la copie hors ligne
+    .filter((f) => f !== 'sw.js' && !f.startsWith('apk/') && !f.startsWith('ia/')).sort(); // ni l'APK ni l'IA des poissons (9 Mo) dans la copie hors ligne : prises seulement par ceux qui s'en servent
   const empreinte = createHash('sha256'), liste = { './': '', 'index.html': '' }; // la page peut être complétée par le serveur : toujours reprise
   for (const f of fichiers) {
     const brut = readFileSync(new URL(f, APP));
     // Windows et Linux ne terminent pas les lignes pareil : on ignore cette différence.
-    const contenu = /\.(png|woff2)$/.test(f) ? brut : brut.toString('utf8').replaceAll('\r\n', '\n');
+    const contenu = /\.(png|webp|woff2)$/.test(f) ? brut : brut.toString('utf8').replaceAll('\r\n', '\n');
     empreinte.update(f).update(contenu);
     liste[f] ??= createHash('sha256').update(contenu).digest('hex').slice(0, 10); // le service worker s'en sert pour ne reprendre que ce qui change
   }

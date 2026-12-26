@@ -1,0 +1,66 @@
+/* Reconnaître un poisson : les dessins, les repères et les fiches. Leurs couleurs sont celles du vrai poisson, le jour comme la nuit. */
+.dessin-poisson { display: block; width: 100%; height: auto; border-radius: var(--arrondi); background: var(--surface-2); }
+.dessin-poisson path, .dessin-poisson circle, .dessin-poisson ellipse { stroke-linecap: round; stroke-linejoin: round; }
+.dessin-poisson .p-gris { fill: var(--p-gris); }
+.dessin-poisson .p-argent { fill: var(--p-argent); }
+.dessin-poisson .p-blanc { fill: var(--p-blanc); }
+.dessin-poisson .p-ventre { fill: var(--p-ventre); }
+.dessin-poisson .p-creme { fill: var(--p-creme); }
+.dessin-poisson .p-vert { fill: var(--p-vert); }
+.dessin-poisson .p-olive { fill: var(--p-olive); }
+.dessin-poisson .p-bronze { fill: var(--p-bronze); }
+.dessin-poisson .p-or { fill: var(--p-or); }
+.dessin-poisson .p-ardoise { fill: var(--p-ardoise); }
+.dessin-poisson .p-noir { fill: var(--p-noir); }
+.dessin-poisson .p-bleu { fill: var(--p-bleu); }
+.dessin-poisson .p-rouge { fill: var(--p-rouge); }
+.dessin-poisson .p-orange { fill: var(--p-orange); }
+.dessin-poisson .p-rose { fill: var(--p-rose); }
+.dessin-poisson .p-violet { fill: var(--p-violet); }
+.dessin-poisson .p-clair { fill: var(--p-clair); }
+.p-stop-gris { stop-color: var(--p-gris); }
+.p-stop-argent { stop-color: var(--p-argent); }
+.p-stop-blanc { stop-color: var(--p-blanc); }
+.p-stop-ventre { stop-color: var(--p-ventre); }
+.p-stop-creme { stop-color: var(--p-creme); }
+.p-stop-vert { stop-color: var(--p-vert); }
+.p-stop-olive { stop-color: var(--p-olive); }
+.p-stop-bronze { stop-color: var(--p-bronze); }
+.p-stop-or { stop-color: var(--p-or); }
+.p-stop-ardoise { stop-color: var(--p-ardoise); }
+.p-stop-noir { stop-color: var(--p-noir); }
+.p-stop-bleu { stop-color: var(--p-bleu); }
+.dessin-poisson .p-corps { stroke: var(--p-noir); stroke-width: 1.6; }
+.dessin-poisson .p-nageoire { stroke: var(--p-noir); stroke-width: 1.3; }
+.dessin-poisson .p-rayons { fill: none; stroke: var(--p-noir); stroke-width: .8; opacity: .4; }
+.dessin-poisson .p-ecaille { fill: none; stroke: var(--p-noir); stroke-width: .6; opacity: .28; }
+.dessin-poisson .p-sombre { fill: var(--p-noir); }
+.dessin-poisson .p-halo { stroke: var(--p-creme); stroke-width: 1.4; }
+.dessin-poisson .p-trait-noir { fill: none; stroke: var(--p-noir); }
+.dessin-poisson .p-trait-rose { fill: none; stroke: var(--p-rose); }
+.dessin-poisson .p-trait-or { fill: none; stroke: var(--p-or); }
+.dessin-poisson .p-ligne { fill: none; stroke: var(--p-noir); opacity: .55; }
+.dessin-poisson .p-ouie { fill: none; stroke: var(--p-noir); stroke-width: 1.3; opacity: .6; }
+.dessin-poisson .p-bouche { fill: none; stroke: var(--p-noir); stroke-width: 1.8; }
+.dessin-poisson .p-barbillon { fill: none; stroke: var(--p-noir); stroke-width: 2.4; }
+.dessin-poisson .p-iris { stroke: var(--p-noir); stroke-width: .9; }
+.p-iris-clair, .p-iris-or { fill: var(--p-or); }
+.p-iris-rouge { fill: var(--p-rouge); }
+.p-iris-verre { fill: var(--p-argent); }
+.p-repere path { fill: none; stroke: var(--encre); stroke-width: 1.5; }
+.p-repere circle { fill: var(--accent); }
+.p-repere .p-point { fill: var(--encre); }
+.p-repere text { fill: var(--sur-accent); font: 700 13px var(--police-titre); text-anchor: middle; }
+.traits { display: flex; flex-wrap: wrap; gap: var(--e2); }
+.puce-choix { min-height: 44px; padding: var(--e2) var(--e3); border: 1px solid var(--bord); border-radius: var(--arrondi-barre); background: var(--surface); color: var(--encre); font: 600 var(--texte) var(--police-titre); text-align: left; }
+.puce-choix[aria-pressed="true"] { border-color: var(--accent); background: var(--accent); color: var(--sur-accent); }
+.grille-poissons { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 9rem), 1fr)); gap: var(--e3); }
+.carte-poisson { display: grid; gap: var(--e1); min-width: 0; color: var(--encre); text-decoration: none; }
+.reperes { display: grid; gap: var(--e2); padding: 0; margin: 0; list-style: none; }
+.reperes li { display: flex; gap: var(--e2); align-items: center; }
+.reperes .numero { flex: none; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--accent); color: var(--sur-accent); font: 700 13px var(--police-titre); }
+.piege { display: flex; gap: var(--e3); align-items: center; padding: var(--e2) 0; color: var(--encre); text-decoration: none; }
+.mini-poisson { flex: none; width: 104px; }
+.photo-poisson { display: block; width: 100%; height: auto; aspect-ratio: 3 / 2; object-fit: cover; border-radius: var(--arrondi); background: var(--surface-2); }
+.photo-ia > .photo-poisson { object-fit: contain; }
+.grande-photo { display: grid; gap: var(--e2); margin: 0; }

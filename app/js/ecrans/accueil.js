@@ -7,7 +7,8 @@ import { dessins } from '../interface/dessins-visite.js';
 import { essayer } from '../interface/message.js';
 import { etat, enregistrerProfil } from '../donnees/magasin.js';
 import { RANGS, STATS_MIN_POUR_RANG_GLOBAL } from '../config/seuils.js';
-import { SPORTS } from '../config/sports.js';
+import { POSTES, SPORTS } from '../config/sports.js';
+import { champ, choix } from '../interface/champs.js';
 import { montrerPremiersPas } from '../plateforme/preferences.js';
 import { installee, surIphone } from '../plateforme/installation.js';
 import { amisPossibles } from '../donnees/amis.js';
@@ -32,24 +33,25 @@ const etapes = (choisis, basculer) => [
   { titre: `Salut ${etat.profil.pseudo} !`, contenu: [
     h('p', {}, 'Je te montre Cairn en une minute. D’abord, quels sports tu fais ?'),
     h('div', { class: 'visite-sports', role: 'group', 'aria-label': 'Tes sports' }, SPORTS.map((s) => h('button', { type: 'button', class: 'puce', id: `mon-sport-${s.id}`, 'data-sport': s.id, 'aria-pressed': String(choisis.has(s.id)), onclick: () => basculer(s.id) }, icone(s.id), s.nom))),
-    h('p', { class: 'discret' }, 'Ils seront en premier sur l’accueil. Les autres restent disponibles.')] },
+    h('p', { class: 'discret' }, 'Ils seront en premier sur l’accueil. Les autres restent disponibles.'),
+    choisis.has('basket') && champ('Ton poste au basket', choix([['', 'Je ne sais pas encore'], ...POSTES.map((x) => [x, x])], etat.profil.poste, { onchange: (e) => essayer(() => enregistrerProfil({ poste: e.target.value })) }), { id: 'poste', aide: 'Facultatif. Tu peux le changer dans ton profil.' })] },
   { titre: 'Tu montes de rang, de E à S', dessin: 'rangs', contenu: [h('p', { class: 'six-rangs' }, RANGS.map((r) => pastille(r))),
-    h('p', {}, `Tu as 6 stats : détente, shoot, force, vitesse, endurance et régularité. Chacune a son rang. À chaque rang global gagné, une pierre se pose sur ton cairn. Il apparaît dès que ${STATS_MIN_POUR_RANG_GLOBAL} stats sont mesurées.`),
+    h('p', {}, `6 stats, chacune avec son rang. À chaque rang global gagné, une pierre se pose sur ton cairn. Il en faut ${STATS_MIN_POUR_RANG_GLOBAL} pour commencer.`),
     ou('profil', 'Onglet Profil', 'touche une stat pour la mesurer, même avec la caméra.')] },
   { titre: 'Chaque séance compte', dessin: 'seance', contenu: [
-    h('p', {}, 'Tu lances ta séance, tu notes tes tirs, tes séries ou tes prises, puis tu enregistres. Elle va dans ton journal, te donne de l’XP et met tes rangs et tes records à jour.'),
+    h('p', {}, 'Lance ta séance, note, enregistre. Tes rangs et tes records suivent.'),
     ou('jouer', 'La pierre Démarrer', 'au milieu en bas, sur tous les écrans.')] },
   { titre: 'Trouve où aller', dessin: 'carte', contenu: [
-    h('p', {}, 'Des circuits de rando dans toute la France, des boucles à la distance que tu veux, et le guidage par GPS avec la voix. Pour la pêche : la météo, les cours d’eau et tes spots secrets.'),
+    h('p', {}, 'Des circuits partout en France, des boucles sur mesure et un GPS qui parle. Pour la pêche : la météo et tes spots secrets.'),
     ou('carte', 'Onglet Carte', '« Circuits » ou « Créer un trajet », en haut.')] },
   { titre: 'Un programme à ta mesure', dessin: 'planning', contenu: [
-    h('p', {}, 'L’assistant place tes séances autour des cours et du club, avec assez de repos. Le coach te dit si aujourd’hui c’est une bonne idée de forcer.'),
+    h('p', {}, 'Tes séances placées autour des cours et du club, et un coach qui te dit quand lever le pied.'),
     ou('suivi', 'Onglet Suivi', 'ton journal et ton planning, côte à côte.')] },
   amisPossibles() && { titre: 'Tes amis, si tu veux', dessin: 'amis', contenu: [
-    h('p', {}, 'Publie une sortie ou une prise avec des photos, et vois celles de tes amis. Le compte est facultatif, et rien ne part sans que tu appuies sur Publier.'),
+    h('p', {}, 'Publie une sortie ou une prise en photo. Facultatif : rien ne part sans que tu appuies sur Publier.'),
     ou('amis', 'Onglet Accueil', 'touche « Mes amis », juste sous l’affiche.')] },
   { titre: 'Tes données restent chez toi', dessin: 'donnees', contenu: [
-    h('p', {}, 'Ton journal n’existe que sur ce téléphone. Fais une sauvegarde de temps en temps : l’appli te le rappelle.'),
+    h('p', {}, 'Tout reste sur ce téléphone. Pense à faire une sauvegarde de temps en temps.'),
     ou('reglages', 'Onglet Profil', 'les réglages sont en haut à droite. Tu peux y revoir cette visite.')] },
 ].filter(Boolean);
 

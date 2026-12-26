@@ -41,6 +41,8 @@ Puis ouvrir http://localhost:8123.
 | les bases du shoot et les séances guidées (endroits, nombre de tirs) | `app/js/config/shoot.js` (dessins : `app/js/interface/dessins-shoot.js`) |
 | les fiches de premiers secours | `app/js/config/secours.js` |
 | les nœuds de pêche et les montages (textes) | `app/js/config/noeuds.js` (dessins : `app/js/logique/noeuds.js`) |
+| les fiches des poissons | `app/js/config/poissons.js` ; leurs photos : `outils/poissons-ia/fiches.json` puis `fiches.py` |
+| les gestes de muscu en dessins | `app/js/interface/dessins-muscu.js` |
 | ce qu'il faut emporter, l'eau et le casse-croûte | `app/js/config/sac.js` |
 | le choix du meilleur jour | `app/js/config/quand.js` |
 | la préparation d'une grande sortie | `app/js/config/grande-sortie.js` |
@@ -115,6 +117,8 @@ Tous gratuits et sans clé. Ils sont dans `app/js/config/cartes.js` et `app/js/p
 | equipements.sports.gouv.fr | terrains de basket, sites de pêche | la zone cherchée |
 
 Les poissons trouvés dans les rivières (Hub'Eau, OFB, Licence Ouverte) sont dans l'appli, `app/donnees/poissons.json` : personne ne sait où tu regardes. Pareil pour les points d'eau potable, `app/donnees/eau.json` (© les contributeurs d'OpenStreetMap, licence ODbL).
+
+Reconnaître un poisson en photo se calcule dans le téléphone (`app/ia`, 9 Mo, pris la première fois qu'on s'en sert) : la photo n'est ni gardée ni envoyée. Pour refaire l'apprentissage sur un PC, dans l'ordre : `photos.mjs`, `professeur.py`, `apprendre.py`, `exporter.py`, dans `outils/poissons-ia`. Il part de MobileNetV4 et de DINOv2 (timm, licence Apache 2.0) et de photos libres d'iNaturalist (CC0, CC BY, CC BY-SA). Les photos montrées dans l'appli sont CC0 ou CC BY, avec leur auteur sous chacune.
 
 BRouter et Waymarked Trails sont tenus par des bénévoles, sans limite d'usage publiée : l'appli envoie une demande à la fois et garde les réponses en mémoire. Seule la carte IGN d'un trajet choisi peut être gardée pour le hors-ligne (`js/logique/tuiles.js`, licence ouverte), jamais celle d'OpenStreetMap, qui l'interdit.
 

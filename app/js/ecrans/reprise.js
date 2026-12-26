@@ -28,7 +28,7 @@ export function ecranReprise({ aller, rafraichir }) {
 function commencer(rafraichir) {
   const choisir = (x) => { Object.assign(depart, x); rafraichir(); }, stop = depart.signes === 'oui';
   return h('section', { class: 'carte' }, h('h2', {}, 'Revenir après une blessure'),
-    h('p', {}, 'Quatre étapes, de la marche au match. Tu passes à la suite quand tu n’as mal ni pendant, ni le lendemain. Pas selon une date.'),
+    h('p', {}, '4 étapes, de la marche au match. Tu avances quand tu n’as mal ni pendant, ni le lendemain.'),
     h('h3', {}, 'Qu’est-ce qui était blessé ?'), silhouette(depart.zone ? [depart.zone] : [], (zone) => choisir({ zone: depart.zone === zone ? null : zone })),
     depart.zone && [h('h3', {}, 'As-tu un de ces signes ?'), h('ul', { class: 'puces' }, SIGNES.map((t) => h('li', {}, t))),
       segments('Signes', [['non', 'Aucun'], ['oui', 'Au moins un']], depart.signes, (signes) => choisir({ signes }))],

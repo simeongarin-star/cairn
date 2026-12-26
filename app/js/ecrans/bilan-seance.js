@@ -2,6 +2,9 @@
 import { h } from '../interface/dom.js';
 import { barre } from '../interface/jauge.js';
 import { pluriel } from '../interface/textes.js';
+import { feterRang } from '../interface/montee.js';
+import { icone } from '../interface/icones.js';
+import { pastille } from '../interface/rang.js';
 import { etat } from '../donnees/magasin.js';
 import { sportParId } from '../config/sports.js';
 import { EXERCICE_FORCE } from '../config/exercices.js';
@@ -9,8 +12,9 @@ import { TIRS_MIN } from '../logique/mesures.js';
 
 let dernier = null;
 export function noterBilan(a, avant, apres, retour) {
-  const montees = apres.stats.filter((s, i) => s.stat.id !== 'regularite' && s.coef > 0 && s.rang && s.rang !== avant.stats[i].rang).map((s) => `${s.stat.nom} : tu passes rang ${s.rang}.`);
+  const montees = apres.stats.filter((s, i) => s.stat.id !== 'regularite' && s.coef > 0 && s.rang && s.rang !== avant.stats[i].rang).map((s) => ({ nom: s.stat.nom, avant: avant.stats.find((x) => x.stat.id === s.stat.id).rang, rang: s.rang }));
   dernier = { id: a.id, quand: Date.now(), xp: apres.xp - avant.xp, niveau: apres.niveau, monte: apres.niveau > avant.niveau, acquis: apres.acquis, requis: apres.requis, montees, retour };
+  feterRang(avant, apres);
 }
 function details(a) {
   const l = [], tirs = a.tirs?.filter((t) => !t.lf).length;
@@ -27,7 +31,7 @@ export function carteBilan(a, aller) {
   return h('section', { class: 'carte avis', role: 'status' }, h('h2', {}, 'Bien joué'),
     xp > 0 && h('p', { class: 'resultat-test' }, `+${xp} XP`),
     h('div', { class: 'niveau' }, h('p', {}, h('span', { class: 'fort' }, monte ? `Tu passes niveau ${niveau}` : `Niveau ${niveau}`), h('span', { class: 'discret' }, `${acquis} / ${requis} XP`)), barre(acquis / requis, 'XP vers le niveau suivant')),
-    montees.map((t) => h('p', { class: 'fort' }, t)),
+    montees.map((m) => h('p', { class: 'montee-stat' }, m.avant && [pastille(m.avant), icone('droite')], h('span', { class: 'arrivee' }, pastille(m.rang)), h('span', { class: 'fort' }, `${m.nom} : rang ${m.rang}`))),
     h('ul', { class: 'puces' }, [...details(a), 'Tu la retrouves dans l’onglet Suivi.'].map((t) => h('li', {}, t))),
     h('button', { type: 'button', class: 'bouton', onclick: () => { dernier = null; aller(retour); } }, 'Terminé'),
     !a.douce && a.sport !== 'peche' && h('a', { class: 'bouton secondaire', href: '#/souplesse' }, 'Finir par 5 min de souplesse'));

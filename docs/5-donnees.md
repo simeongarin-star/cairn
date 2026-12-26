@@ -82,4 +82,4 @@ Sans aucun service ni réseau, il reste : séances, muscu, tirs, stats, coach, p
 | Photos de poissons | CC0 ou CC BY, iNaturalist | **garder l'auteur et la licence sous chaque photo** |
 | Leaflet | BSD-2 | garder `vendor/leaflet/LICENSE.txt` |
 | Gabarito (police) | OFL | garder `style/polices/OFL.txt` |
-| Départ de l'IA des poissons | MobileNetV3 et DINOv2, pris dans timm, Apache 2.0 | citer |
+| Départ de l'IA des poissons | MobileNetV4 et DINOv2, pris dans timm, Apache 2.0 | citer |

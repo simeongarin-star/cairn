@@ -1,5 +1,5 @@
 import { h } from '../interface/dom.js';
-import { champ, segments, montrerErreurs } from '../interface/champs.js';
+import { champ, choix, segments, montrerErreurs } from '../interface/champs.js';
 import { occuper, boutonEnvoi } from '../interface/boutons.js';
 import { essayer, message } from '../interface/message.js';
 import { dateCourte } from '../interface/textes.js';
@@ -16,7 +16,8 @@ import { installee } from '../plateforme/installation.js';
 import { carteSauvegardeAuto } from './sauvegarde-auto.js';
 import { chercher, installerApk, maj } from '../plateforme/mise-a-jour.js';
 import { widgetsPossibles } from './widgets.js';
-import { themeChoisi, choisirTheme, derniereSauvegarde, noterSauvegarde } from '../plateforme/preferences.js';
+import { dire, listeVoix, seTaire } from '../plateforme/voix.js';
+import { activerVoix, choisirVoixPreferee, themeChoisi, choisirTheme, derniereSauvegarde, noterSauvegarde, voixActive, voixPreferee } from '../plateforme/preferences.js';
 
 const compter = (n, mot) => `${n} ${mot}${n > 1 ? 's' : ''}`;
 let enAttente = null; // sauvegarde lue, pas encore importée
@@ -81,9 +82,13 @@ export function ecranReglages({ rafraichir }) {
   return { titre: 'Réglages', retour: '#/profil', contenu: [
     h('section', { class: 'carte' }, h('h2', {}, 'Apparence'),
       segments('Thème', [['auto', 'Auto'], ['clair', 'Clair'], ['sombre', 'Sombre']], themeChoisi(), (t) => { choisirTheme(t); rafraichir(); })),
+    h('section', { class: 'carte' }, h('h2', {}, 'La voix'),
+      segments('Voix', [['oui', 'Activée'], ['non', 'Coupée']], voixActive() ? 'oui' : 'non', (x) => { activerVoix(x === 'oui'); seTaire(); rafraichir(); }),
+      voixActive() && !dansApk && listeVoix().length > 1 && champ('Qui parle ?', choix(listeVoix().map((v) => [v.voiceURI, v.name.replace(/^Microsoft | - .*$/g, '')]), voixPreferee() ?? listeVoix()[0].voiceURI, { onchange: (e) => { choisirVoixPreferee(e.target.value); dire('Dans 200 mètres, tourne à droite.'); } }), { id: 'qui-parle' }),
+      voixActive() && h('button', { type: 'button', class: 'bouton secondaire', id: 'ecouter-voix', onclick: () => dire('Dans 200 mètres, tourne à droite.') }, 'Écouter')),
     carteSauvegardeAuto(rafraichir),
     h('section', { class: 'carte' }, h('h2', {}, 'Fichier de sauvegarde'),
-      h('p', {}, 'Un fichier avec toutes tes données, photos comprises, pour les récupérer ou changer d’appareil. Garde-le pour toi : il contient ton profil, tes activités, tes tracés GPS (donc sûrement ton adresse) et tes spots de pêche.'),
+      h('p', {}, 'Toutes tes données dans un fichier. Garde-le pour toi : il contient tes tracés GPS, donc sûrement ton adresse, et tes spots.'),
       h('p', { class: 'discret' }, date ? `Dernière sauvegarde : ${dateCourte(jourLocal(new Date(date)))}` : 'Aucune sauvegarde pour l’instant.'),
       export_,
       fichier, h('label', { class: 'bouton secondaire', for: 'import' }, 'Importer une sauvegarde'), ouverture,
@@ -95,10 +100,9 @@ export function ecranReglages({ rafraichir }) {
         h('button', { type: 'button', class: 'lien', onclick: () => { enAttente = null; rafraichir(); } }, 'Annuler')),
       etatStockage),
     etat.profil && h('section', { class: 'carte' }, h('h2', {}, 'Ma position'),
-      h('p', {}, 'Pour ouvrir les cartes autour de toi et suivre tes sorties. Pour la couper, passe par les réglages du téléphone.'),
+      h('p', {}, 'Pour les cartes et les sorties. Elle se coupe dans les réglages du téléphone.'),
       h('button', { type: 'button', class: 'bouton secondaire', onclick: () => demanderPosition() }, 'Activer ma position')),
     etat.profil && widgetsPossibles() && h('section', { class: 'carte' }, h('h2', {}, 'Widgets'),
-      h('p', {}, 'Ta semaine, ton rang ou les bonnes heures de pêche, directement sur ton écran d’accueil.'),
       h('a', { class: 'bouton secondaire', href: '#/widgets' }, 'Ajouter un widget')),
     etat.profil && h('section', { class: 'carte' }, h('h2', {}, 'Découvrir l’appli'),
       h('a', { class: 'bouton secondaire', href: '#/visite', onclick: commencerVisite }, 'Revoir la visite')),
@@ -106,11 +110,11 @@ export function ecranReglages({ rafraichir }) {
       h('p', {}, 'Sur ton écran d’accueil, en plein écran et sans réseau.'),
       h('a', { class: 'bouton secondaire', href: '#/installer' }, 'Voir comment faire')),
     h('section', { class: 'carte' }, h('h2', {}, 'Mises à jour'),
-      h('p', {}, 'Cairn se met à jour toute seule, à l’ouverture ou quand tu la quittes. Jamais pendant une séance.'),
+      h('p', {}, 'Automatiques, jamais pendant une séance.'),
       ['prete', 'seule'].includes(maj.apk) ? h('button', { type: 'button', class: 'bouton', onclick: installerApk }, 'Installer la nouvelle version')
         : boutonEnvoi('Chercher une mise à jour', async () => { const trouve = await chercher(true); if (trouve !== null) message(trouve ? 'Une nouvelle version arrive.' : 'Rien de plus récent.'); else message('Pas de réseau. Réessaie plus tard.'); }, 'bouton secondaire')),
     h('section', { class: 'carte' }, h('h2', {}, 'Un problème ?'),
-      h('p', {}, 'Écris ce qui ne va pas : Cairn ajoute sa version et le type de téléphone, et tu l’envoies à qui tu veux.'),
+      h('a', { class: 'bouton secondaire', href: '#/telephone' }, 'Vérifier mon téléphone'),
       h('a', { class: 'bouton secondaire', href: '#/bug' }, 'Signaler un bug')),
   ] };
 }

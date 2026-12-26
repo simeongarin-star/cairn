@@ -99,6 +99,8 @@
   --ton-peche: #0a7590;
   --ton-autre: #56636f;
   --peau: #c98a5e; --peau-loin: #a66e47; --cheveux: #2b1d16; --maillot: #2370cd; --maillot-loin: #174f94; /* le joueur des bases du shoot */
+  /* les poissons dessinés */
+  --p-gris: #77827f; --p-argent: #c9d3d6; --p-blanc: #f1f4f3; --p-ventre: #e4e6de; --p-creme: #ece2bd; --p-vert: #93a878; --p-olive: #55673a; --p-bronze: #7c6a35; --p-or: #c9a94e; --p-ardoise: #4c5f6b; --p-noir: #262b2c; --p-bleu: #1f5f7d; --p-rouge: #cf3f2c; --p-orange: #dd8547; --p-rose: #df7f93; --p-violet: #7d6590; --p-clair: #b4bfbf;
   --sport-noir: #0f1b2a; /* texte des boutons blancs posés sur une couleur */
   --lisere: #ffffff;
   --sur-trace: #ffffff;

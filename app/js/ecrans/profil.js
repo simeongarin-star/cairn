@@ -64,7 +64,7 @@ function reglerCoefs(p, rafraichir) {
   if (!coefsChoisis) return [bosses.length > 0 && h('p', { class: 'discret' }, `À bosser en ce moment : ${bosses.join(' et ')}.`),
     h('button', { type: 'button', class: 'bouton secondaire', id: 'coefs', onclick: () => { coefsChoisis = { ...p.coefs }; rafraichir(); } }, 'Choisir ce que je veux développer')];
   return h('div', { class: 'encadre' }, h('h3', {}, 'Ce que je veux développer'),
-    h('p', { class: 'discret' }, `« À bosser » compte double dans ton rang global (${PRIORITES_MAX} maximum). « Pas pour moi » enlève la stat de ton profil et de ton rang (${LAISSEES_MAX} maximum), sans effacer tes mesures.`),
+    h('p', { class: 'discret' }, `« À bosser » compte double (${PRIORITES_MAX} maximum). « Pas pour moi » enlève la stat de ton rang (${LAISSEES_MAX} maximum).`),
     STATS.filter((s) => s.id !== 'regularite').map((s) => h('div', { class: 'champ' }, h('p', { class: 'fort' }, s.nom),
       segments(s.nom, COEFS, coefDe(s.id, coefsChoisis), (c) => {
         const x = changerCoef(coefsChoisis, s.id, c);

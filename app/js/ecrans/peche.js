@@ -43,7 +43,8 @@ export function ecranPeche({ aller }) {
     h('section', { class: 'carte' }, h('h2', {}, 'Avant de partir'), raccourcis([
       ['planning', 'velo', 'Météo de pêche', 'Les meilleures heures, selon le poisson visé', '#/peche/meteo'],
       ['carte', 'rando', 'Carte de pêche', 'Cherche un étang, une rivière ou une catégorie', '#/peche/carte'],
-      ['noeud', 'muscu', 'Nœuds et montages', 'Monter une cuillère, raccorder tresse et fluoro, pas à pas', '#/peche/noeuds'],
+      ['peche', 'peche', 'Quel poisson ?', 'En photo, ou par ce que tu vois', '#/peche/poissons'],
+      ['noeud', 'muscu', 'Nœuds et montages', 'Pas à pas', '#/peche/noeuds'],
       ['journal', 'basket', 'Matériel et règles', `1re catégorie : ${ouverture('1', jourLocal()).ouvert ? 'ouverte' : 'fermée'}. Brochet : ${ouverture('2', jourLocal()).brochet ? 'ouvert' : 'fermé'}`, '#/peche/regles']])),
     !sorties.length && !b && h('section', { class: 'carte' }, h('h2', {}, 'Comment ça marche'), h('ol', { class: 'etapes' }, [
       'Appuie sur « Commencer une sortie » en arrivant au bord de l’eau.', 'À chaque poisson, note l’espèce. La taille, le poids et la photo sont facultatifs.', 'Enregistre à la fin : tes prises vont dans ton carnet, et l’appli trouve tes records, tes meilleures heures et tes meilleurs leurres.',
@@ -54,7 +55,7 @@ export function ecranPeche({ aller }) {
       h('span', { class: 'pousse' }, h('span', { class: 'fort bloc' }, x.espece), h('span', { class: 'discret' }, pluriel(x.nombre, 'prise'))),
       h('span', { class: 'valeur' }, [x.taille && `${nombre(x.taille.valeur, 1)} cm`, x.poids && `${nombre(x.poids.valeur, 2)} kg`].filter(Boolean).join(' · ') || '–'))))),
     h('section', { class: 'carte' }, h('h2', {}, 'Mes spots secrets'), zone,
-      !etat.spots.length && h('p', { class: 'discret' }, 'Ils restent sur ton téléphone. Ils partent seulement dans ton fichier de sauvegarde.'),
+      !etat.spots.length && h('p', { class: 'discret' }, 'Ils restent sur ton téléphone.'),
       h('ul', { class: 'liste' }, etat.spots.map((s) => h('li', {}, h('a', { class: 'ligne', href: `#/spot/${encodeURIComponent(s.id)}` }, h('span', { class: 'pousse' }, h('span', { class: 'fort bloc' }, s.nom), s.notes && h('span', { class: 'discret bloc note' }, s.notes)), icone('droite'))))),
       h('a', { class: 'bouton secondaire', href: '#/spot/nouveau' }, 'Ajouter un spot')),
     sorties.length > 0 && h('section', { class: 'carte' }, h('h2', {}, 'Dernières sorties'), h('ul', { class: 'liste' }, sorties.slice(0, 10).map((a) => h('li', {}, h('a', { class: 'ligne', href: `#/activite/${encodeURIComponent(a.id)}` },
@@ -102,9 +103,9 @@ export function ecranSortiePeche({ aller }) {
     const v = Object.fromEntries(new FormData(prise)), p = { espece: v.espece.trim(), taille: lireNombre(v.taille), poids: lireNombre(v['poids-prise']), leurre: v.leurre.trim() || null, heure: v['heure-prise'] || null, photo, gardee };
     if (montrerErreurs(prise, erreursPrise(p))) return;
     const propre = Object.fromEntries(Object.entries(p).filter(([, x]) => x !== null));
-    await essayer(async () => { await modifierBrouillon('peche', { prises: [...etat.brouillons.peche.prises, propre], dernier: Date.now() }); message(`${propre.espece} : c’est noté.`); });
+    await essayer(async () => { await modifierBrouillon('peche', { prises: [...etat.brouillons.peche.prises, propre], espece: null, dernier: Date.now() }); message(`${propre.espece} : c’est noté.`); });
   } }, h('h2', {}, 'Ajouter une prise'),
-    champ('Espèce', h('input', { type: 'text', list: 'especes', maxlength: 40, autocomplete: 'off' }), { id: 'espece' }), h('datalist', { id: 'especes' }, ESPECES.map((x) => h('option', { value: x }))),
+    champ('Espèce', h('input', { type: 'text', list: 'especes', maxlength: 40, autocomplete: 'off', value: b.espece ?? '' }), { id: 'espece' }), h('a', { class: 'lien au-bord', href: '#/peche/poissons' }, 'C’est quoi ce poisson ?'), h('datalist', { id: 'especes' }, ESPECES.map((x) => h('option', { value: x }))),
     h('div', { class: 'deux' }, champ('Taille (cm)', saisieNombre(null), { id: 'taille', aide: 'Facultatif' }), champ('Poids (kg)', saisieNombre(null), { id: 'poids-prise', aide: 'Facultatif' })),
     h('p', { class: 'fort' }, 'Tu en fais quoi ?'), sort, tropPetit,
     champ('Heure', h('input', { type: 'time', value: b.original ? '' : dateHeureLocale().slice(11) }), { id: 'heure-prise', aide: 'Facultatif. Sert à trouver tes meilleures heures.' }),

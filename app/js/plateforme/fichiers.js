@@ -60,7 +60,7 @@ export async function partagerTexte(texte) {
 export const tropGros = (fichier, mo) => fichier.size > mo * 1e6;
 
 // Sur Android, une photo tout juste choisie peut refuser de s’ouvrir une fois : on réessaie avant d’abandonner.
-async function ouvrirImage(url, encore = true) {
+export async function ouvrirImage(url, encore = true) {
   const img = new Image();
   img.src = url;
   try { await img.decode(); return img; } catch (e) { if (!encore) throw e; }

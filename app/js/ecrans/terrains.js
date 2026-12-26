@@ -114,7 +114,7 @@ export function ecranTerrain({ id, aller }) {
   carte.centrer([t.lat, t.lon], 16);
   return { titre: t.nom, retour: '#/basket', contenu: [zone,
     t.notes && h('section', { class: 'carte' }, h('p', { class: 'texte-libre' }, t.notes)),
-    carteHabitudes(liste) ?? h('section', { class: 'carte' }, h('p', {}, 'Choisis ce terrain quand tu notes un match ou une séance : tes jours, tes heures et tes coéquipiers s’afficheront ici.')),
+    carteHabitudes(liste) ?? h('section', { class: 'carte' }, h('p', {}, 'Choisis ce terrain en notant un match : tes habitudes s’afficheront ici.')),
     liste.length > 0 && h('section', { class: 'carte' }, h('h2', {}, 'Dernières séances'), h('ul', { class: 'liste' }, liste.slice(0, 8).map((a) => h('li', {}, h('a', { class: 'ligne', href: `#/activite/${encodeURIComponent(a.id)}` },
       h('span', { class: 'pousse' }, h('span', { class: 'fort bloc' }, `${dateCourte(a.debut)}, ${Number(a.debut.slice(11, 13))} h ${a.debut.slice(14, 16)}`), h('span', { class: 'discret' }, [nomActivite(a), a.avec?.join(', ') || resumeActivite(a)].join(' · '))), icone('droite')))))),
     h('a', { class: 'bouton secondaire', href: `${adresse(id)}/modifier` }, 'Modifier le terrain')] };

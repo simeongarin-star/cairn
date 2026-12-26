@@ -5,6 +5,8 @@ import { occuper } from '../interface/boutons.js';
 import { essayer, message } from '../interface/message.js';
 import { lecteurVideo } from '../interface/lecteur-video.js';
 import { etat, ajouterMesure, enregistrerProfil, nouvelId } from '../donnees/magasin.js';
+import { feterRang } from '../interface/montee.js';
+import { calculerProfil } from '../logique/profil.js';
 import { TOUTES_STATS } from '../config/seuils.js';
 import { mesurer, avecErreur } from '../logique/mesures.js';
 import { jourLocal } from '../logique/dates.js';
@@ -61,8 +63,10 @@ async function enregistrer(statId, methode, details, aller, profil = {}) {
   if (r.erreur) { message(r.erreur); return; }
   await essayer(async () => {
     if (Object.keys(profil).length) await enregistrerProfil(profil);
+    const avant = calculerProfil(etat, jourLocal());
     await ajouterMesure({ id: nouvelId(), stat: statId, date: jourLocal(), valeur: r.valeur, methode, details });
     aller(`#/stat/${statId}`); message('Mesure enregistrée.');
+    feterRang(avant, calculerProfil(etat, jourLocal()));
   });
 }
 
@@ -91,7 +95,7 @@ function testVol(id, aller) {
   const ouvrir = (f, ici = false) => { e = null; resultat.hidden = true; if (ici) { ralenti = 1; vitesse.value = '1'; } zone.replaceChildren(h('section', { class: 'carte' }, lecteurVideo(f, { lent: ici, reperes: [['decollage', 'Décollage'], ['atterrissage', 'Retour au sol']], surChange: (x) => { e = x; calculer(); }, surErreur: message }),
     !ici && champ('Vitesse de la vidéo', vitesse, { id: 'vitesse-video', aide: 'Si elle est au ralenti quand tu la lis : ÷ 4 pour du 120 images/s, ÷ 8 pour du 240.' }), resultat)); };
   return [avant, h('section', { class: 'carte' }, h('h2', {}, 'Filme ton saut'), h('ol', { class: 'etapes' }, ['Pose le téléphone au sol, calé, à 2 ou 3 m : on doit voir tes pieds.', id === 'elan' ? 'Au bip long, prends 2 ou 3 pas d’élan et saute vers le haut, pas vers l’avant. Décolle et atterris dans l’image.' : 'Au bip long, saute sur place, le plus haut possible.', 'Atterris jambes tendues, sur la pointe, comme au décollage. Plier les jambes en l’air fausse le résultat.'].map((t) => h('li', {}, t))),
-    h('p', { class: 'discret' }, 'Ensuite, marque la première image où tes pieds ne touchent plus le sol, puis la première où ils le retouchent. L’angle de la caméra ne change rien.'), id === 'elan' && h('p', { class: 'discret' }, 'Avec de l’élan, on plie souvent les jambes à l’atterrissage : toucher le panier est plus fiable.'), filmerOuChoisir(zone, ouvrir, 'Cadre tes pieds et le sol')), zone];
+    h('p', { class: 'discret' }, 'Marque l’image où tes pieds quittent le sol, puis celle où ils le retouchent.'), id === 'elan' && h('p', { class: 'discret' }, 'Avec de l’élan, on plie souvent les jambes à l’atterrissage : toucher le panier est plus fiable.'), filmerOuChoisir(zone, ouvrir, 'Cadre tes pieds et le sol')), zone];
 }
 
 function testToucher(id, aller) {
@@ -115,7 +119,7 @@ function testToucher(id, aller) {
       consigne.textContent = cm ? `Tu touches environ ${cm} cm. Retouche le sol pour recommencer.` : 'Ces points ne vont pas ensemble. Recommence par le sol.';
       if (cm) { touche.value = String(cm); video = true; calculer(); }
     };
-    zone.replaceChildren(h('section', { class: 'carte' }, consigne, lecteurVideo(f, { surTouche, surErreur: message, lent: ici }), h('p', { class: 'discret' }, 'Pose le téléphone droit, loin et de côté. Saute juste sous le panier, sinon le résultat est faux. Compte au moins 5 à 10 cm d’erreur : le temps en l’air est plus précis.')));
+    zone.replaceChildren(h('section', { class: 'carte' }, consigne, lecteurVideo(f, { surTouche, surErreur: message, lent: ici }), h('p', { class: 'discret' }, 'Téléphone droit, loin et de côté. Saute juste sous le panier. Compte 5 à 10 cm d’erreur : le temps en l’air est plus précis.')));
   };
   const pris = allongeVieille(p);
   return [avant, pris > 0 && h('p', { class: 'avertissement fort' }, `Tu as pris ${nombre(pris, 1)} cm depuis ta dernière mesure d’allonge : refais-la, bras levé contre un mur.`), h('section', { class: 'carte' }, h('h2', {}, 'Jusqu’où tu touches'), h('p', { class: 'discret' }, id === 'elan' ? 'Avec 2 ou 3 pas d’élan, sur un ou deux pieds.' : 'Sur place, sans élan.'),
@@ -146,7 +150,7 @@ function testSprint(aller) {
   const camera = h('button', { type: 'button', class: 'bouton', onclick: () => { preparerSon(); occuper(camera, () => lancerCamera(zone, garder, margeDe)); } }, 'Ouvrir la caméra');
   return [avant, h('section', { class: 'carte' }, h('h2', {}, `Trace ${SPRINT} m`), champ('Distance', comment, { id: 'distance-sprint' }), blocPas),
     h('section', { class: 'carte' }, h('h2', {}, 'Chrono automatique'), h('ol', { class: 'etapes' }, ['Pose le téléphone sur le côté de la ligne d’arrivée, bien calé, volume à fond.', 'La ligne du milieu de l’image doit être pile sur l’arrivée.', 'Va au départ. 3 bips courts, puis un bip long : pars.', 'Le chrono s’arrête quand tu passes devant.'].map((t) => h('li', {}, t))),
-      champ('Temps pour aller au départ', delai, { id: 'delai-depart' }), camera, h('p', { class: 'discret' }, 'Précis à 0,1 ou 0,2 s, temps de réaction compris. Garde assez de place pour freiner après la ligne.')),
+      champ('Temps pour aller au départ', delai, { id: 'delai-depart' }), camera, h('p', { class: 'discret' }, 'Précis à 0,1 ou 0,2 s. Garde de la place pour freiner.')),
     zone, h('section', { class: 'carte' }, h('h2', {}, 'Ou une vidéo déjà filmée'), h('p', { class: 'discret' }, 'On doit voir le départ et l’arrivée sans bouger la caméra.'), choisirVideo(ouvrirFichier, 'Choisir une vidéo', 'bouton secondaire'))];
 }
 

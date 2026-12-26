@@ -11,6 +11,8 @@ import { commencerVisite } from './accueil.js';
 
 export function ecranProfilModifier({ aller }) {
   const p = etat.profil ?? {}, nouveau = !etat.profil;
+  // Le poste n'est jamais demandé à la création : la visite le propose à ceux qui choisissent le basket.
+  const basket = !nouveau && (!p.sports?.length || p.sports.includes('basket') || Boolean(p.poste) || etat.activites.some((a) => a.sport === 'basket'));
   let photo = p.photo ?? null;
   const apercu = h('div', { class: 'identite' });
   const fichier = h('input', { type: 'file', accept: 'image/*', id: 'photo', class: 'invisible', onchange: async () => {
@@ -37,19 +39,19 @@ export function ecranProfilModifier({ aller }) {
     Object.assign(erreurs, erreursCorps({ taille: cm, poids }));
     if (montrerErreurs(formulaire, erreurs)) return;
     await essayer(async () => {
-      await enregistrerProfil({ ...noterCorps(etat.profil, { taille: cm, poids }), pseudo, poste: v.poste, photo });
+      await enregistrerProfil({ ...noterCorps(etat.profil, { taille: cm, poids }), pseudo, photo, ...('poste' in v && { poste: v.poste }) });
       demanderStockageDurable();
       if (nouveau) { commencerVisite(); aller('#/visite'); return; }
       aller('#/profil');
       message('Profil enregistré.');
     });
   } },
-    nouveau && h('p', {}, 'Il faut juste un pseudo. Le reste rend tes rangs plus justes, et tu peux le remplir plus tard.'),
+    nouveau && h('p', {}, 'Un pseudo suffit. Le reste peut attendre.'),
     !nouveau && apercu,
     champ('Pseudo', h('input', { type: 'text', value: p.pseudo ?? '', maxlength: 24, autocomplete: 'off' }), { id: 'pseudo' }),
     h('div', { class: 'deux' }, champ('Taille (cm)', saisieNombre(p.taille), { id: 'taille', aide: 'Facultatif' }),
       champ('Poids (kg)', saisieNombre(p.poids), { id: 'poids', aide: 'Facultatif, pour ton rang de force' })),
-    champ('Poste au basket', choix([['', 'Non précisé'], ...POSTES.map((x) => [x, x])], p.poste), { id: 'poste' }),
+    basket && champ('Poste au basket', choix([['', 'Non précisé'], ...POSTES.map((x) => [x, x])], p.poste), { id: 'poste', aide: 'Facultatif' }),
     nouveau && apercu,
     h('button', { class: 'bouton' }, nouveau ? ['Continuer', icone('droite')] : 'Enregistrer'));
   return { titre: etat.profil ? 'Modifier mon profil' : 'Créer mon profil', retour: '#/profil', contenu: formulaire };

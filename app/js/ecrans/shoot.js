@@ -51,7 +51,7 @@ export function ecranBases({ id, aller }) {
 
 export function ecranSeancesShoot() {
   return { titre: 'Séances de shoot', retour: '#/basket', contenu: [
-    h('p', { class: 'discret' }, 'Cairn te dit où te mettre, tu notes chaque tir d’un appui. Commence par la première si tu n’en as jamais fait.'),
+    h('p', { class: 'discret' }, 'Cairn te dit où te mettre, tu notes d’un appui.'),
     NIVEAUX_SHOOT.map((nom, niveau) => h('section', { class: 'carte' }, h('h2', {}, nom), h('ul', { class: 'liste' }, SEANCES_SHOOT.filter((s) => s.niveau === niveau).map((s) => {
       const etapes = etapesDe(s), faites = fois(etat.activites, s.id), mieux = Math.max(...faites.map((f) => f.pct));
       return h('li', {}, h('a', { class: 'ligne ligne-noeud', href: `#/shoot/seance/${s.id}` }, h('span', { class: 'mini-terrain', 'aria-hidden': 'true' }, terrain([], { spots: s.etapes.map(endroit) })),
@@ -80,7 +80,7 @@ export function ecranSeanceShoot({ id, aller, rafraichir }) {
       h('button', { type: 'button', class: 'bouton haut', id: 'commencer-shoot', onclick: commencer }, icone('jouer'), b && !b.original ? 'Ajouter à ma séance en cours' : 'Commencer'),
       h('p', { class: 'discret' }, 'Mal au coude, à l’épaule ou au poignet ? Tu arrêtes, même s’il reste des tirs.')),
     faites.length > 0 && h('section', { class: 'carte' }, h('h2', {}, 'Mes résultats'), faites.length > 1 ? courbe(faites.map((f) => ({ date: f.date, valeur: f.pct })), '%', 0) : h('p', {}, h('span', { class: 'fort' }, `${faites[0].marques} sur ${faites[0].tentes}`), h('span', { class: 'discret' }, `, le ${dateCourte(faites[0].date)}. Refais-la pour voir ta courbe.`))),
-    h('section', { class: 'carte' }, h('h2', {}, 'Dans l’ordre'), s.un ? h('p', {}, 'Un tir par endroit, dans le désordre exprès. Cairn te montre le suivant sur le terrain.')
+    h('section', { class: 'carte' }, h('h2', {}, 'Dans l’ordre'), s.un ? h('p', {}, 'Un tir par endroit, dans le désordre exprès.')
       : h('ol', { class: 'etapes' }, regrouper(etapes).map((e) => h('li', {}, `${SPOTS[e.spot].nom} : ${e.but ? `jusqu’à ${pluriel(e.but, 'panier')}, ${e.n} tirs au plus` : e.suite ? `${e.suite} d’affilée, ${e.n} tirs au plus` : etapes[0].n === 2 ? `${e.n} tirs, deux par deux` : pluriel(e.n, 'tir')}`))))] };
 }
 

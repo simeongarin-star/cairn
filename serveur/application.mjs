@@ -13,7 +13,7 @@ import { cacherMotDePasse, verifierMotDePasse, defautMotDePasse, nouveauJeton, e
 import { Refus, champs, texte, pseudo as lirePseudo, clePseudo, motDePasse as lireMotDePasse, identifiant, publication, modification, fiche, reponse, proposition, venue, coffre } from './validation.mjs';
 
 const APP = new URL('../app/', import.meta.url);
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.png': 'image/png', '.woff2': 'font/woff2', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json', '.txt': 'text/plain; charset=utf-8', '.json': 'application/json; charset=utf-8', '.apk': 'application/vnd.android.package-archive' };
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.png': 'image/png', '.webp': 'image/webp', '.bin': 'application/octet-stream', '.woff2': 'font/woff2', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json', '.txt': 'text/plain; charset=utf-8', '.json': 'application/json; charset=utf-8', '.apk': 'application/vnd.android.package-archive' };
 const COOKIE = '__Host-cairn';
 const CORPS = 20000, CORPS_PUBLICATION = 4200000, CORPS_SAUVEGARDE = 6000000, ENVOIS_EN_MEME_TEMPS = 6, ENVOIS_PAR_COMPTE = 2;
 // Réponses gardées en mémoire tant que le visiteur ne les a pas lues : en tout, et par compte. Le conteneur a 384 Mo.
@@ -35,7 +35,7 @@ function lireAppli(comptes) {
     const chemin = pathToFileURL(join(f.parentPath, f.name)).href.slice(APP.href.length);
     let contenu = readFileSync(new URL(chemin, APP));
     if (chemin === 'index.html') contenu = Buffer.from(contenu.toString('utf8').replace('<html lang="fr">', `<html lang="fr" data-comptes="${comptes}">`));
-    fichiers.set(`/${chemin}`, { contenu, type: TYPES[extname(f.name)], etag: `"${createHash('sha256').update(contenu).digest('base64url').slice(0, 22)}"`, gzip: /\.(png|apk)$/.test(f.name) ? null : gzipSync(contenu) });
+    fichiers.set(`/${chemin}`, { contenu, type: TYPES[extname(f.name)], etag: `"${createHash('sha256').update(contenu).digest('base64url').slice(0, 22)}"`, gzip: /\.(png|webp|bin|apk)$/.test(f.name) ? null : gzipSync(contenu) });
   }
   const page = fichiers.get('/index.html');
   fichiers.set('/', page);

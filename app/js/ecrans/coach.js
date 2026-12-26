@@ -61,5 +61,5 @@ function avis(jour, aller) {
       !c.nouvelle && !c.repos && seance && h('button', { type: 'button', class: 'bouton', onclick: () => ouvrir(seance.id) }, 'Ouvrir ma séance'),
       c.repos && seance && h('button', { type: 'button', class: 'bouton', onclick: () => essayer(async () => { await enregistrerSeance({ ...seance, laissee: true }); aller('#/planning'); message('Repos. La séance est laissée de côté.', 'Annuler', () => enregistrerSeance(seance)); }) }, 'Je me repose')),
     montree && aDesSauts(montree) && h('section', { class: 'carte' }, h('h2', {}, 'Bien sauter'), h('ul', { class: 'puces' }, BIEN_SAUTER.map((t) => h('li', {}, t)))),
-    h('p', { class: 'discret' }, 'Le coach suit des règles simples, il ne remplace pas un médecin ni un entraîneur. Aucune appli ne peut éviter toutes les blessures.')];
+    h('p', { class: 'discret' }, 'Le coach ne remplace ni un médecin ni un entraîneur.')];
 }

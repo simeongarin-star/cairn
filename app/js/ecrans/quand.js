@@ -47,8 +47,7 @@ export function ecranQuand({ aller, rafraichir }) {
     deja(j) ? h('p', { class: 'fait' }, 'C’est au planning') : h('button', { type: 'button', class: 'bouton secondaire', onclick: () => planifier(j) }, 'Mettre au planning')];
   return { titre: 'Quel jour sortir ?', retour: '#/planning', contenu: [
     h('section', { class: 'carte par-trois' }, choixSport([...['velo', 'course', 'rando', 'marche'].map((id) => [id, SPORTS.find((s) => s.id === id).nom]), ['basket', 'Basket'], ['peche', 'Pêche']], vue.sport, (sport) => { vue.sport = sport; vue.ouvert = null; rafraichir(); }),
-      vue.sport === 'basket' && h('p', { class: 'discret' }, 'Pour jouer dehors : la pluie compte plus, le terrain glisse.'), vue.sport === 'peche' && h('p', { class: 'discret' }, 'Le matin tôt et le soir comptent plus : ce sont souvent les meilleures heures.'),
-      segments('Combien de temps', DUREES, vue.duree, (duree) => { vue.duree = duree; vue.ouvert = null; rafraichir(); }),
+      vue.sport === 'basket' && h('p', { class: 'discret' }, 'Pour jouer dehors : la pluie compte plus, le terrain glisse.'), vue.sport === 'peche' &&      segments('Combien de temps', DUREES, vue.duree, (duree) => { vue.duree = duree; vue.ouvert = null; rafraichir(); }),
       h('div', { class: 'chercher-lieu' }, recherche((r) => chercher(r), vue.lieu?.nom === 'Autour de moi' ? '' : vue.lieu?.nom, 'Une ville, ou ta position')),
       (!vue.lieu || vue.lieu.nom !== 'Autour de moi') && boutonEnvoi('Utiliser ma position', () => chercher(null), `bouton${vue.meteo ? ' secondaire' : ''}`)),
     vue.etat && h('p', { class: vue.etat === 'cherche' ? 'attente' : 'discret', role: 'status' }, vue.etat === 'cherche' ? 'Je regarde les 7 prochains jours…' : vue.etat),
@@ -60,6 +59,6 @@ export function ecranQuand({ aller, rafraichir }) {
         h('summary', {}, h('span', { class: `niveau-jour ${j.niveau.id}` }, j.niveau.nom), h('span', { class: 'pousse' }, h('span', { class: 'fort bloc' }, nomJour(j.date)), h('span', { class: 'discret' }, resume(j)))), detail(j))
       : h('div', { class: 'ligne' }, h('span', { class: 'niveau-jour' }, '–'), h('span', { class: 'pousse' }, h('span', { class: 'fort bloc' }, nomJour(j.date)), h('span', { class: 'discret' }, `${j.raisons[0][0].toUpperCase()}${j.raisons[0].slice(1)}`))))))),
     top && !['basket', 'peche'].includes(vue.sport) && carteSac(vue.sport, vue.duree, top.prevision, { ouvert: false }),
-    h('p', { class: 'discret' }, 'Calculé sur ton téléphone avec la météo, le soleil, ton emploi du temps et ton planning. Prévisions : ', h('a', { class: 'lien-texte', href: 'https://open-meteo.com/', target: '_blank', rel: 'noopener' }, 'Open-Meteo'), '. Ta position est arrondie à 10 km.'),
+    h('p', { class: 'discret' }, 'Prévisions : ', h('a', { class: 'lien-texte', href: 'https://open-meteo.com/', target: '_blank', rel: 'noopener' }, 'Open-Meteo'), '. Ta position est arrondie à 10 km.'),
     vue.sport === 'peche' && h('a', { class: 'bouton secondaire', href: '#/peche/meteo' }, 'Les heures selon le poisson visé')] };
 }

@@ -85,7 +85,7 @@ Ce sont des règles prudentes, **pas un avis médical**.
 
 ## Reconnaître un poisson
 
-Un petit réseau de neurones (4 Mo) tourne **dans le téléphone**. Ni ordinateur allumé, ni serveur d'IA : la photo ne part nulle part. Il est pris au premier usage, puis marche sans réseau. Il connaît 24 espèces et dit quand il n'est pas sûr. **Il peut se tromper** : avant de garder un poisson, on vérifie avec la fiche et les règles du lieu.
+Un petit réseau de neurones (9 Mo) tourne **dans le téléphone**. Ni ordinateur allumé, ni serveur d'IA : la photo ne part nulle part. Il est pris au premier usage, puis marche sans réseau. Il connaît 24 espèces et dit quand il n'est pas sûr. Note obtenue sur 1 745 photos de personnes jamais vues à l'entraînement : le bon poisson est premier 70 fois sur 100, et dans les trois premiers 85 fois sur 100. Quand l'appli écrit « C'est sûrement » (une photo sur deux), elle a raison 95 fois sur 100. Les plus durs : vandoise, barbeau, silure, tanche et les deux truites. **Il peut se tromper** : avant de garder un poisson, on vérifie avec la fiche et les règles du lieu.
 
 ## Ce que Cairn ne sait pas faire, et pourquoi
 

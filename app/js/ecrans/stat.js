@@ -1,6 +1,7 @@
 import { h } from '../interface/dom.js';
 import { champ, saisieNombre, montrerErreurs, segments } from '../interface/champs.js';
 import { pastille } from '../interface/rang.js';
+import { feterRang } from '../interface/montee.js';
 import { essayer, message } from '../interface/message.js';
 import { etat, ajouterMesure, supprimerMesure, nouvelId } from '../donnees/magasin.js';
 import { courbe } from '../interface/courbe.js';
@@ -85,6 +86,7 @@ function formulaireMesure({ stat, historique }, rafraichir) {
       const avant = calculerProfil(etat, jourLocal());
       await ajouterMesure({ id: idMesure, stat: stat.id, date: v.date, valeur: resultat.valeur, methode, details });
       const apres = calculerProfil(etat, jourLocal());
+      feterRang(avant, apres);
       const rangDe = (c) => [...c.stats, ...c.plus].find((x) => x.stat.id === stat.id).rang;
       message([rangDe(apres) !== rangDe(avant) ? `${stat.nom} : rang ${rangDe(apres)}` : 'Mesure enregistrée',
         apres.xp > avant.xp && `+${apres.xp - avant.xp} XP`, apres.niveau > avant.niveau && `niveau ${apres.niveau}`].filter(Boolean).join(' · '));

@@ -68,5 +68,5 @@ export function ecranMontage({ id }) {
     h('section', { class: 'carte' }, h('p', { class: 'fort' }, m.pour), h('p', { class: 'discret' }, 'De haut en bas : de ta canne jusqu’à l’eau.'), h('ol', { class: 'montage' }, lignes)),
     h('section', { class: 'carte' }, h('h2', {}, 'Dans l’eau'), h('p', {}, m.conseil)),
     ['cuillere', 'souple', 'texan'].includes(id) && h('div', { class: 'alerte-temps' }, icone('attention'), h('div', { class: 'pousse' }, h('p', { class: 'fort' }, 'Du brochet dans le coin ?'), h('p', {}, BROCHET))),
-    h('p', { class: 'discret' }, 'Ces montages sont ceux qu’on voit partout ; les tailles sont un point de départ. Selon la rivière, les leurres, les appâts ou le nombre d’hameçons sont limités : ', h('a', { class: 'lien-texte', href: '#/peche/regles' }, 'regarde les règles'), '.')] };
+    h('p', { class: 'discret' }, 'Selon la rivière, les leurres, les appâts ou les hameçons sont limités : ', h('a', { class: 'lien-texte', href: '#/peche/regles' }, 'regarde les règles'), '.')] };
 }

@@ -50,7 +50,7 @@ function carteObjectif(rafraichir) {
     h('p', { class: 'discret' }, [enPause(jourLocal()) ? 'Semaine de pause : ta série et ta régularité ne bougent pas.' : faits >= but ? 'Atteint. Pense à te reposer.' : 'Jours actifs cette semaine.', serie > 0 && (serie > 1 ? `${serie} semaines d’affilée.` : '1 semaine réussie.')].filter(Boolean).join(' ')),
     h('details', {}, h('summary', { class: 'lien au-bord' }, 'Changer ou mettre en pause'), boutonPause(jourLocal(), 'Pause cette semaine'),
       segments('Jours actifs par semaine', [['2', '2'], ['3', '3'], ['4', '4'], ['5', '5']], String(but), (v) => { choisirObjectif(v); rafraichir(); }),
-      h('p', { class: 'discret' }, 'Jours actifs par semaine. 5 au maximum : le repos fait partie de l’entraînement.')));
+      h('p', { class: 'discret' }, 'Jours actifs par semaine, 5 au maximum : le repos compte aussi.')));
 }
 
 function carteBilan(changer) {

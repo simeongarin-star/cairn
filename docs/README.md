@@ -12,8 +12,6 @@ Pour comprendre, réparer et faire évoluer Cairn **sans l'aide de personne**, n
 | installer le serveur des comptes | [serveur/INSTALLER.md](../serveur/INSTALLER.md) |
 | lire ce qui a été attaqué et corrigé | [serveur/AUDIT.md](../serveur/AUDIT.md) |
 
-> **En cours d'arrivée.** Quatre nouveautés décrites ici ne sont pas encore dans le code en ligne : les poissons en photo, les gestes de muscu en dessins, « Vérifier mon téléphone » et le choix de la voix. Elles arrivent avec la prochaine mise à jour, et ce message disparaîtra.
-
 ## Cairn en une minute
 
 - **Une appli web** qui s'installe sur le téléphone. Pas de magasin d'applis, pas d'abonnement, pas de clé payante.

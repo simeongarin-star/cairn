@@ -95,7 +95,7 @@ export function ecranSpotModifier({ id, aller }) {
     });
   } }, h('div', { class: 'panneau-titre' }, h('a', { class: 'rond', href: retour, 'aria-label': 'Retour' }, icone('gauche')), h('h2', {}, nouveau ? 'Nouveau spot' : s.nom)),
     h('p', { class: 'discret' }, 'Déplace la carte pour mettre le cercle sur ton spot.'),
-    reconnaitre, h('p', { class: 'discret' }, 'Ce bouton envoie l’endroit du cercle à l’IGN et aux services de l’État, sans ton nom.'),
+    reconnaitre, h('p', { class: 'discret' }, 'Envoie l’endroit du cercle à l’IGN et à l’État, sans ton nom.'),
     champ('Nom', nom, { id: 'spot-nom' }), champ('Type d’eau', eau, { id: 'spot-eau' }), champ('Accès', acces, { id: 'spot-acces' }), champ('Catégorie', categorie, { id: 'spot-categorie' }),
     champ('Notes', h('textarea', { rows: 2, maxlength: 500, value: s.notes ?? '' }), { id: 'spot-notes', aide: 'Facultatif. Le règlement du lieu, par exemple.' }),
     h('button', { class: 'bouton' }, 'Enregistrer'),

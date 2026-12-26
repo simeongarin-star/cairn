@@ -38,7 +38,7 @@ const reprendre = async (id, mot, f, rafraichir) => {
 };
 const demanderMot = (id, bouton, rafraichir) => formulaire([secret('Mot de passe de la sauvegarde', 'auto-mot', false)], bouton, (v) => (v['auto-mot'] ? {} : { 'auto-mot': 'Entre le mot de passe.' }), (v, f) => reprendre(id, v['auto-mot'], f, rafraichir));
 const oubli = (texte = 'J’ai oublié le mot de passe') => h('details', {}, h('summary', { class: 'lien' }, texte), h('div', { class: 'encadre' },
-  h('p', {}, 'Personne ne peut l’ouvrir sans lui, même pas la personne qui héberge Cairn. Tu peux seulement l’effacer et en refaire une avec ce qu’il y a sur ce téléphone.'),
+  h('p', {}, 'Personne ne peut l’ouvrir sans lui. Tu peux seulement l’effacer et en refaire une avec ce téléphone.'),
   boutonSur('Effacer cette sauvegarde', 'Elle sera perdue : appuie encore', async () => { await toutArreter(); await lireListe(); message('Sauvegarde effacée du serveur.'); }, 'bouton danger')));
 
 function contenu(rafraichir) {
@@ -58,7 +58,7 @@ function contenu(rafraichir) {
   if (!l) return h('p', { class: 'discret' }, auto.erreur ?? 'Chargement…');
   if (derniere) return [h('p', {}, h('span', { class: 'fort' }, `Tu as une sauvegarde du ${quand(derniere.date)}. `), 'Entre son mot de passe pour retrouver tes données ici.'), demanderMot(derniere.id, 'Récupérer mes données', rafraichir), oubli()];
   if (!etat.profil) return h('p', {}, 'Aucune sauvegarde sur ce compte. Crée ton profil, puis reviens ici pour l’activer.');
-  return [h('p', {}, 'Tes données sont fermées à clé sur ce téléphone, puis envoyées. Le serveur garde les 3 derniers jours et ne peut rien lire.'),
+  return [h('p', {}, 'Fermée à clé sur ce téléphone avant l’envoi : le serveur ne peut rien lire. Il garde les 3 derniers jours.'),
     formulaire([secret('Choisis un mot de passe', 'auto-neuf', true, `Au moins ${LONGUEUR_AUTO} caractères : 3 ou 4 mots au hasard. Pas celui d’un autre site.`), secret('Encore une fois', 'auto-encore', true)], 'Activer',
       (v) => { const m = v['auto-neuf']; return [...m].length < LONGUEUR_AUTO ? { 'auto-neuf': `Au moins ${LONGUEUR_AUTO} caractères.` } : tropFacile(m, reseau.moi?.pseudo) ? { 'auto-neuf': 'Trop facile à deviner. Essaie 3 ou 4 mots au hasard.' } : m !== v['auto-encore'] ? { 'auto-encore': 'Les deux ne sont pas pareils.' } : {}; },
       async (v) => { await activer(v['auto-neuf']); document.activeElement?.blur(); rafraichir(); message('Sauvegarde activée. Note bien ton mot de passe.'); }),

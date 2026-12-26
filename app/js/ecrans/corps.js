@@ -26,12 +26,12 @@ export function ecranCorps() {
     essayer(async () => { await enregistrerProfil(noterCorps(etat.profil, x)); message('C’est noté.'); });
   } }, h('h2', {}, 'Aujourd’hui'),
     h('div', { class: 'deux' }, champ('Taille (cm)', saisieNombre(p.taille), { id: 'taille' }), champ('Poids (kg)', saisieNombre(p.poids), { id: 'poids' })),
-    h('p', { class: 'discret' }, 'Ton poids sert à ton rang de force, ta taille à estimer ton allonge. Inutile de te peser souvent : une fois par mois suffit.'),
+    h('p', { class: 'discret' }, 'Pour ton rang de force et ton allonge. Une fois par mois suffit.'),
     h('button', { class: 'bouton' }, 'Enregistrer'));
   const retirer = (date) => essayer(async () => { const avant = etat.profil.corps; await enregistrerProfil({ corps: avant.filter((c) => c.date !== date) }); message('Relevé supprimé.', 'Annuler', () => enregistrerProfil({ corps: avant })); });
   return { titre: 'Taille et poids', retour: '#/profil', contenu: [avisAllonge(), formulaire, bloc('Ma taille', 'taille', 'cm'), bloc('Mon poids', 'poids', 'kg'),
     corps.length > 0 && h('details', { class: 'carte consignes' }, h('summary', {}, 'Mes relevés'), h('ul', { class: 'liste' }, [...corps].reverse().map((c) => h('li', { class: 'ligne' },
       h('span', { class: 'pousse' }, h('span', { class: 'fort bloc' }, dateCourte(c.date)), h('span', { class: 'discret' }, [c.taille && `${nombre(c.taille, 1)} cm`, c.poids && `${nombre(c.poids, 1)} kg`].filter(Boolean).join(' · '))),
       h('button', { type: 'button', class: 'lien', 'aria-label': `Supprimer le relevé du ${dateCourte(c.date)}`, onclick: () => retirer(c.date) }, 'Supprimer'))))),
-    h('p', { class: 'discret' }, 'Ces chiffres restent sur ton téléphone et dans ta sauvegarde. Tes amis ne les voient jamais.')] };
+    h('p', { class: 'discret' }, 'Tes amis ne voient jamais ces chiffres.')] };
 }

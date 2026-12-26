@@ -11,3 +11,6 @@ export function lireTelephone(ua, { ecranTactile = false } = {}) {
 export const messageBug = ({ texte, ecran, infos, soucis }) => [
   'Bug dans Cairn', '', texte.trim() || '(décris le problème ici)', '', ...(ecran ? [`Écran : ${ecran}`] : []), ...infos.map(([nom, v]) => `${nom} : ${v}`), ...(soucis.length ? ['Erreurs :', ...soucis.map((s) => `- ${s}`)] : ['Erreurs : aucune notée']),
 ].join('\n');
+// La vérification du téléphone, en une ligne pour le message : seulement « ça marche » ou non, jamais une position ni une mesure.
+const MOTS = { ok: 'ok', limite: 'moyen', non: 'non' };
+export const resumeVerif = (r) => Object.values(r).filter((x) => MOTS[x.etat]).map((x) => `${x.nom} ${MOTS[x.etat]}`).join(', ');
