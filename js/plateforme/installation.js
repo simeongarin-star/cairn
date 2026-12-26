@@ -1,16 +1,19 @@
 import { dansApk } from './android.js';
+import { adresseApk, lireNavigateur } from '../logique/installation.js';
 // Sait si Cairn est installée, et comment l'installer sur ce téléphone.
-const ua = navigator.userAgent;
+const navigateur = lireNavigateur(navigator.userAgent, navigator.maxTouchPoints);
 export const installee = () => dansApk || navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
-export const surIphone = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1); // un iPad se présente comme un Mac
-// La page ouverte dans TikTok, Instagram… : on ne peut rien installer depuis là.
-export const navigateurCache = surIphone && !installee() && !/Safari\//.test(ua);
+export const surIphone = navigateur.iphone, surAndroid = navigateur.android;
+export const aInstaller = () => (surIphone || surAndroid) && !installee();
+export const navigateurCache = navigateur.cache && !installee();
+export const lienApk = surAndroid ? adresseApk(document.documentElement.dataset) : null;
 
 // Chrome propose l'installation quand il est prêt : on garde sa proposition pour notre bouton.
-let proposition = null;
-addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); proposition = e; });
+let proposition = null, prevenir = () => {};
+addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); proposition = e; prevenir(); });
 addEventListener('appinstalled', () => { proposition = null; });
 export const peutInstaller = () => Boolean(proposition);
+export const quandInstallable = (f) => { prevenir = f; };
 export async function installer() {
   const p = proposition;
   proposition = null; // elle ne sert qu'une fois
