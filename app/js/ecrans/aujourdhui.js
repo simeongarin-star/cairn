@@ -16,7 +16,8 @@ import { estFaite } from '../logique/programme.js';
 import { objectifAtteint, trierRecentes } from '../logique/journal.js';
 import { ajouterJours, debutSemaine, jourLocal } from '../logique/dates.js';
 import { duree } from '../logique/nombres.js';
-import { objectifSemaine, derniereSauvegarde, sauvegardeAuto, premiersPasCaches, cacherPremiersPas } from '../plateforme/preferences.js';
+import { objectifSemaine, derniereSauvegarde, sauvegardeAuto, premiersPasCaches, cacherPremiersPas, installationRefusee } from '../plateforme/preferences.js';
+import { aInstaller } from '../plateforme/installation.js';
 import { enPause, pauses } from './pauses.js';
 import { avisCalendrier } from './calendrier.js';
 import { cartesButs } from './buts.js';
@@ -83,6 +84,7 @@ export function ecranAujourdhui({ aller, rafraichir }) {
     affiche(c.global ? RANGS.indexOf(c.global.rang) + 1 : 0, aller),
     toutesEnCours().slice(1).map(carteReprise),
     vuesAccueil(),
+    aInstaller() && !installationRefusee() && h('a', { class: 'carte avis identite', href: '#/installer' }, h('span', { class: 'pousse' }, h('span', { class: 'fort bloc' }, 'Installe Cairn sur ton téléphone'), h('span', { class: 'discret' }, 'Tu es encore sur le site. C’est gratuit, en une minute.')), icone('droite')),
     aSauvegarder && h('a', { class: 'carte avis identite', href: '#/reglages' }, h('span', { class: 'pousse' }, h('span', { class: 'fort bloc' }, 'Sauvegarde tes données'), h('span', { class: 'discret' }, sauvegardeAuto() ? 'La sauvegarde automatique est en pause depuis 14 jours.' : 'Elles n’existent que sur ce téléphone.')), icone('droite')),
     avisCalendrier(),
     debute && premiersPas(rafraichir),

@@ -21,6 +21,9 @@ export const vueCarte = () => lireJson('vueCarte', { lat: 46.6, lon: 2.4, zoom: 
 export const noterVueCarte = (v) => ecrire('vueCarte', JSON.stringify(v));
 export const choixCarte = () => ({ fond: 'plan', sentiers: '', ...lireJson('choixCarte', {}) });
 export const noterChoixCarte = (c) => ecrire('choixCarte', JSON.stringify(c));
+// « Continuer sans installer » : on n'en reparle plus sur l'accueil.
+export const installationRefusee = () => lire('installation') === 'non';
+export const refuserInstallation = () => ecrire('installation', 'non');
 export const premiersPasCaches = () => lire('premiersPas') === 'caches';
 export const cacherPremiersPas = () => ecrire('premiersPas', 'caches');
 export const montrerPremiersPas = () => ecrire('premiersPas', '');

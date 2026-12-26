@@ -70,7 +70,7 @@ On la refait **seulement** si quelque chose change dans `outils/android/` (widge
 Il faut un JDK (`JAVA_HOME`), les outils Android 36 (`build-tools/36.0.0`, `platforms/android-36`) et la clé de signature, dans `C:\Cairn-Android` ou dans le dossier donné par `CAIRN_ANDROID`.
 
 1. Augmenter `VERSION` (nom **et** numéro) dans `outils/android/fabriquer.mjs`.
-2. `node outils/android/fabriquer.mjs` : l'APK à donner la première fois.
+2. `node outils/android/fabriquer.mjs` : l'APK à donner la première fois. C'est aussi celle que le serveur propose aux nouveaux ([INSTALLER.md](../serveur/INSTALLER.md), « L'APK Android »).
 3. `node outils/android/fabriquer.mjs publier` : celle qui met à jour les téléphones, dans `app/apk/`.
 4. `npm run preparer`, `npm test`, publier.
 

@@ -39,6 +39,8 @@
 | Le programme ou le coach donne une séance bizarre | Règle ou emploi du temps | `logique/programme.js`, `logique/coach.js`, puis `tests/coach.test.js` |
 | Un widget Android reste vide | L'appli n'a pas encore été ouverte | `logique/widgets.js`, `java/Widget.java` |
 | Dans l'APK, « Prendre une photo » n'ouvre que la galerie | APK avant la 1.5, ou caméra refusée | Réglages d'Android → Cairn → Autorisations, puis `choisir` dans `java/Ecran.java` |
+| Sur Android, le site ne propose pas l'APK, seulement le navigateur | `Cairn.apk` n'est pas posée à côté de la base du serveur | [INSTALLER.md](../serveur/INSTALLER.md), « L'APK Android » |
+| Le tuto d'installation n'est pas le bon | Téléphone ou navigateur mal reconnu | `logique/installation.js`, `ecrans/installer.js` |
 | L'APK ne se met pas à jour | Signature différente, ou numéro pas augmenté | `java/MiseAJour.java`, `app/apk/version.json` |
 
 ## Quand un test échoue

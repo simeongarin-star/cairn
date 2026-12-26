@@ -3,7 +3,7 @@ import { createServer } from 'node:http';
 import { readdirSync, readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { gzipSync } from 'node:zlib';
-import { extname, join } from 'node:path';
+import { dirname, extname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { isIP, isIPv6 } from 'node:net';
 import { ouvrirBase, SESSION } from './base.mjs';
@@ -28,15 +28,24 @@ export function nomAppareil(agent = '') {
 }
 
 // Tous les fichiers de l'appli sont lus au démarrage : une adresse inventée ne peut pas sortir du dossier.
-function lireAppli(comptes) {
+// L'APK à installer, qui connaît l'adresse de ce serveur : posée à côté de la base, jamais dans le dépôt public. Facultative.
+function lireApk(donnees) {
+  try {
+    const contenu = readFileSync(join(dirname(donnees), 'Cairn.apk'));
+    if (contenu.length < 5e6 && contenu.subarray(0, 4).toString('latin1') === 'PK\x03\x04') return contenu;
+  } catch { /* pas d'APK : l'appli explique l'installation par le navigateur */ }
+  return null;
+}
+function lireAppli(comptes, apk) {
   const fichiers = new Map();
   for (const f of readdirSync(APP, { recursive: true, withFileTypes: true })) {
     if (!f.isFile() || !TYPES[extname(f.name)]) continue;
     const chemin = pathToFileURL(join(f.parentPath, f.name)).href.slice(APP.href.length);
     let contenu = readFileSync(new URL(chemin, APP));
-    if (chemin === 'index.html') contenu = Buffer.from(contenu.toString('utf8').replace('<html lang="fr">', `<html lang="fr" data-comptes="${comptes}">`));
+    if (chemin === 'index.html') contenu = Buffer.from(contenu.toString('utf8').replace('<html lang="fr">', `<html lang="fr" data-comptes="${comptes}"${apk ? ' data-apk="oui"' : ''}>`));
     fichiers.set(`/${chemin}`, { contenu, type: TYPES[extname(f.name)], etag: `"${createHash('sha256').update(contenu).digest('base64url').slice(0, 22)}"`, gzip: /\.(png|webp|bin|apk)$/.test(f.name) ? null : gzipSync(contenu) });
   }
+  if (apk) fichiers.set('/apk/Cairn-installer.apk', { contenu: apk, type: TYPES['.apk'], etag: `"${createHash('sha256').update(apk).digest('base64url').slice(0, 22)}"`, gzip: null });
   const page = fichiers.get('/index.html');
   fichiers.set('/', page);
   const csp = page.contenu.toString('utf8').match(/Content-Security-Policy" content="([^"]+)"/)[1];
@@ -50,7 +59,7 @@ export function creerApplication({ oidc = null, signalSecret = '', creationAuto 
   if (invitation && nettoyerCode(invitation).length < 8) throw new Error('CAIRN_INVITATION doit faire au moins 8 lettres ou chiffres.');
   if (signalSecret && signalSecret.length < 32) throw new Error('SIGNAL_SECRET doit faire au moins 32 caractères.');
   const duree = oidc ? { inactif: DUREE * 1000, total: DUREE * 1000 } : SESSION;
-  const base = ouvrirBase(donnees, maintenant, duree), limites = new Limites(maintenant), limitesComptes = new Limites(maintenant), { fichiers, csp } = lireAppli(oidc ? 'partage' : 'oui');
+  const base = ouvrirBase(donnees, maintenant, duree), limites = new Limites(maintenant), limitesComptes = new Limites(maintenant), { fichiers, csp } = lireAppli(oidc ? 'partage' : 'oui', lireApk(donnees));
   let envois = 0;
   const envoisDe = new Map();
   let enRoute = 0;

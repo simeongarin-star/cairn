@@ -94,6 +94,6 @@ Un petit réseau de neurones (9 Mo) tourne **dans le téléphone**. Ni ordinateu
 | Le GPS s'arrête quand l'écran s'éteint | Un site web n'a pas le droit de continuer. L'écran « de poche » le garde allumé. |
 | Pas de vrai widget sur iPhone, ni de vibration | Apple ne le permet pas aux applis web. |
 | Pas de notification | Cairn passe par le calendrier du téléphone. |
-| Safari et l'appli installée n'ont pas les mêmes données | iPhone les sépare. Il faut installer d'abord, ou passer par une sauvegarde. |
+| Le navigateur et l'appli installée n'ont pas les mêmes données | iPhone les sépare, et l'APK Android aussi. Il faut installer d'abord, ou passer par une sauvegarde. |
 | On peut encore tricher sur ses stats | Tout est mesuré sur le téléphone de chacun. Cairn montre l'origine de chaque chiffre. |
 | Les règles de pêche locales : Puy-de-Dôme seulement | Les autres départements ont un lien vers leur fédération. |

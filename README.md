@@ -125,6 +125,7 @@ BRouter et Waymarked Trails sont tenus par des bénévoles, sans limite d'usage 
 ## Installer l'appli
 
 - **iPhone** : dans Safari, Partager puis « Sur l'écran d'accueil ». L'appli l'explique elle-même (`#/installer`), et le propose avant le profil : une fois installée, elle ne voit pas les données notées dans Safari.
+- **Android** : l'appli l'explique aussi (`#/installer`), dès la première page puis sur l'accueil. Le site public donne `apk/Cairn.apk`. Un serveur avec des comptes donne la sienne, qui connaît son adresse, si elle est posée à côté de la base ([INSTALLER.md](serveur/INSTALLER.md)).
 - **Android sans APK** : dans Chrome, « Installer l'application ».
 - **Android avec l'APK** : `outils/android` est une petite enveloppe qui ouvre l'appli en ligne. Elle n'ouvre que Cairn (les autres liens vont dans le navigateur), et ne demande que la caméra (tests filmés, et photos à partir de la 1.5), la position et, pour se mettre à jour, le droit d'installer.
 

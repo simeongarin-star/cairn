@@ -102,6 +102,15 @@ docker compose exec cairn rm /donnees/copie.db
 
 Garde la copie ailleurs, chiffrée : elle contient les photos et les pseudos. Pour restaurer, arrête Cairn et remets ce fichier à la place de `/donnees/cairn.db`.
 
+**L'APK Android** : pour que le site propose de l'installer, pose à côté de la base l'APK faite pour ton adresse (le propriétaire de l'appli te la donne ; elle n'est pas dans le dépôt).
+
+```sh
+docker compose exec -T cairn sh -c 'cat > /donnees/Cairn.apk' < Cairn-1.5.apk
+docker compose restart cairn
+```
+
+Une seule fois : les APK installées se mettent ensuite à jour seules. Sans ce fichier, le site explique l'installation par le navigateur. Pour vérifier : `/apk/Cairn-installer.apk` doit télécharger un fichier.
+
 **Mise à jour** : `git pull`, puis `docker compose build --pull && docker compose up -d`. Les nouvelles tables se créent toutes seules au démarrage, sans toucher aux anciennes. L'appli et l'APK des gens se mettent ensuite à jour seules. À refaire environ une fois par mois, même sans nouveauté, pour les correctifs de Node. Regarde aussi `npm audit`.
 
 ## Ce qui est protégé, et comment
