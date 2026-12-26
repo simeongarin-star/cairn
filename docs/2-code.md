@@ -110,7 +110,7 @@ L'appli sait qu'un serveur existe grâce à `data-comptes`, ajouté à la page p
 
 ## L'enveloppe Android
 
-`outils/android/java/` : `Ecran.java` (ouvre l'appli), `Pont.java` (ce que l'appli peut demander au téléphone), `Widget.java` et `Dessin.java` (les widgets), `MiseAJour.java`, `Partage.java`, `Adresse.java`, `Style.java`. L'APK n'est qu'une fenêtre sur l'appli en ligne : **un bug de l'appli se corrige sans refaire l'APK**.
+`outils/android/java/` : `Ecran.java` (ouvre l'appli), `Pont.java` (ce que l'appli peut demander au téléphone), `Widget.java` et `Dessin.java` (les widgets), `MiseAJour.java`, `Partage.java` (l'image à partager et la photo prise), `Adresse.java`, `Style.java`. L'APK n'est qu'une fenêtre sur l'appli en ligne : **un bug de l'appli se corrige sans refaire l'APK**.
 
 ## L'IA des poissons
 

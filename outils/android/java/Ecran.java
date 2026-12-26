@@ -3,6 +3,7 @@ package io.github.simeongarinstar.cairn;
 import android.Manifest;
 import android.app.Activity;
 import android.content.ActivityNotFoundException;
+import android.content.ClipData;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageInfo;
@@ -21,6 +22,7 @@ import android.net.Uri;
 import android.net.http.SslError;
 import android.os.Build;
 import android.os.Bundle;
+import android.provider.MediaStore;
 import android.view.Gravity;
 import android.view.View;
 import android.view.WindowInsets;
@@ -43,12 +45,13 @@ import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.window.OnBackInvokedDispatcher;
+import java.io.IOException;
 import java.io.OutputStream;
 import org.json.JSONObject;
 
 /** Le seul écran de l'enveloppe : il affiche Cairn et lui prête la caméra, le GPS et les fichiers. */
 public final class Ecran extends Activity {
-  private static final int CAMERA = 1, POSITION = 2, CHOISIR = 3, ENREGISTRER = 4;
+  private static final int CAMERA = 1, POSITION = 2, CHOISIR = 3, ENREGISTRER = 4, PHOTO = 5;
 
   private final Fond fond = new Fond();
   private FrameLayout cadre;
@@ -59,6 +62,8 @@ public final class Ecran extends Activity {
   private GeolocationPermissions.Callback demandePosition;
   private String originePosition;
   private ValueCallback<Uri[]> demandeFichier;
+  private Intent choixFichier;
+  private Uri photo;
   private byte[] aEnregistrer;
   private boolean seConnecte;
   private Demenagement etape = Demenagement.NON;
@@ -68,6 +73,7 @@ public final class Ecran extends Activity {
   @Override protected void onCreate(Bundle memoire) {
     super.onCreate(memoire);
     Adresse.choisir(this);
+    Partage.oublierPhoto(this);
     cadre = new FrameLayout(this);
     fond.haut = fond.bas = getColor(R.color.fond);
     cadre.setBackground(fond);
@@ -317,8 +323,26 @@ public final class Ecran extends Activity {
       if (p.getAcceptTypes().length == 1 && p.getAcceptTypes()[0].matches("(image|video)/[*a-z0-9]+")) type = p.getAcceptTypes()[0];
       Intent i = new Intent(Intent.ACTION_GET_CONTENT).addCategory(Intent.CATEGORY_OPENABLE).setType(type)
         .putExtra(Intent.EXTRA_ALLOW_MULTIPLE, p.getMode() == FileChooserParams.MODE_OPEN_MULTIPLE);
-      try { startActivityForResult(i, CHOISIR); return true; } catch (ActivityNotFoundException e) { demandeFichier = null; return false; }
+      choixFichier = i;
+      photo = null;
+      boolean image = type.startsWith("image/") && getPackageManager().hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY);
+      if (image && !permis(Manifest.permission.CAMERA)) { requestPermissions(new String[] { Manifest.permission.CAMERA }, PHOTO); return true; }
+      return choisir(image);
     }
+  }
+
+  /** Pour une image : la galerie ou l'appareil photo, au choix. Sans l'accord pour la caméra, la galerie seulement. */
+  private boolean choisir(boolean appareil) {
+    Intent i = choixFichier;
+    choixFichier = null;
+    if (i == null || demandeFichier == null) return false;
+    if (appareil) try {
+      photo = Partage.preparerPhoto(this);
+      Intent prendre = new Intent(MediaStore.ACTION_IMAGE_CAPTURE).putExtra(MediaStore.EXTRA_OUTPUT, photo).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+      prendre.setClipData(ClipData.newRawUri(null, photo));
+      i = Intent.createChooser(i, null).putExtra(Intent.EXTRA_INITIAL_INTENTS, new Intent[] { prendre });
+    } catch (IOException e) { photo = null; }
+    try { startActivityForResult(i, CHOISIR); return true; } catch (ActivityNotFoundException e) { demandeFichier.onReceiveValue(null); demandeFichier = null; return true; }
   }
 
   @Override public void onRequestPermissionsResult(int code, String[] noms, int[] reponses) {
@@ -328,6 +352,7 @@ public final class Ecran extends Activity {
       if (oui) demandeCamera.grant(demandeCamera.getResources()); else demandeCamera.deny();
       demandeCamera = null;
     }
+    if (code == PHOTO) choisir(oui);
     if (code == POSITION && demandePosition != null) {
       demandePosition.invoke(originePosition, oui, false);
       demandePosition = null;
@@ -358,6 +383,9 @@ public final class Ecran extends Activity {
           for (int n = 0; n < choix.length; n++) choix[n] = donnees.getClipData().getItemAt(n).getUri();
         } else if (donnees.getData() != null) choix = new Uri[] { donnees.getData() };
       }
+      if (photo != null) revokeUriPermission(photo, Intent.FLAG_GRANT_WRITE_URI_PERMISSION | Intent.FLAG_GRANT_READ_URI_PERMISSION);
+      if (choix == null && resultat == RESULT_OK && photo != null && Partage.photoPrise(this, photo)) choix = new Uri[] { photo };
+      photo = null;
       // Seulement ce que l'explorateur de fichiers prête, jamais un chemin interne au téléphone.
       if (choix != null) for (Uri u : choix) if (!"content".equals(u.getScheme())) { choix = null; break; }
       demandeFichier.onReceiveValue(choix);

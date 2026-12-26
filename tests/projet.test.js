@@ -82,6 +82,11 @@ test('l’APK demande le minimum et n’ouvre que Cairn en https', () => {
   const nomPermis = new RegExp(`^${partage.match(/NOM = "([^"]+)"/)[1].replaceAll('\\\\', '\\')}$`);
   assert.match('cairn-2026-12-23.jpg', nomPermis);
   for (const piege of ['../cairn.jpg', 'a/b.jpg', '.jpg', 'x.jpg.apk', 'x.html', '..']) assert.doesNotMatch(piege, nomPermis);
+  // La photo prise pour l'appli : un seul fichier vide est prêté à l'appareil photo, repris après, effacé à l'ouverture suivante.
+  assert.match(partage, /if \(!"r"\.equals\(mode\) && !estPhoto\(u\)\) throw new FileNotFoundException\(\);/);
+  assert.match(partage, /estPhoto\(Uri u\) \{ return u\.getPathSegments\(\)\.size\(\) == 2 && "photo"\.equals/);
+  assert.match(ecran, /revokeUriPermission\(photo, Intent\.FLAG_GRANT_WRITE_URI_PERMISSION/);
+  assert.match(ecran, /Adresse\.choisir\(this\);\s+Partage\.oublierPhoto\(this\);/);
   // Les pages de connexion s'ouvrent dans la même fenêtre : chaque demande vérifie donc qu'elle vient de Cairn.
   for (const corps of java.split('@JavascriptInterface').slice(1)) assert.match(corps, /ecran\.(pourCairn|runOnUiThread\(\(\) -> ecran\.bagage)/);
   assert.match(ecran, /void pourCairn\(Runnable action\) \{ runOnUiThread\(\(\) -> \{ if \(etape == Demenagement\.NON && surCairn\(\)\) action\.run\(\); \}\); \}/);

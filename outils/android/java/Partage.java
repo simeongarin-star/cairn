@@ -17,7 +17,8 @@ import java.nio.file.Files;
 
 /**
  * Prête une image, et une seule, à l'appli que la personne a choisie dans le menu de partage.
- * Fermé aux autres (exported=false) : Android ouvre l'accès pour cette image, en lecture, à cette appli-là.
+ * Prête aussi un fichier vide à l'appareil photo, pour qu'il y range la photo demandée.
+ * Fermé aux autres (exported=false) : Android ouvre l'accès à ce fichier-là, pour cette appli-là.
  */
 public final class Partage extends ContentProvider {
   static final int MAX = 8_000_000;
@@ -42,17 +43,34 @@ public final class Partage extends ContentProvider {
     return Intent.createChooser(i, null);
   }
 
+  // La photo prise pour l'appli : adresse à deux morceaux, « photo/nom.jpg ». Une seule à la fois, jamais dans la galerie de Cairn.
+  private static File dossierPhoto(Context c) { return new File(c.getCacheDir(), "photo"); }
+  static void oublierPhoto(Context c) {
+    File[] vieilles = dossierPhoto(c).listFiles();
+    if (vieilles != null) for (File f : vieilles) f.delete();
+  }
+  /** Le fichier vide où l'appareil photo écrira. */
+  static Uri preparerPhoto(Context c) throws IOException {
+    oublierPhoto(c);
+    dossierPhoto(c).mkdirs();
+    String nom = "photo-" + System.currentTimeMillis() + ".jpg";
+    Files.write(new File(dossierPhoto(c), nom).toPath(), new byte[0]);
+    return new Uri.Builder().scheme("content").authority(c.getPackageName() + ".partage").appendPath("photo").appendPath(nom).build();
+  }
+  static boolean photoPrise(Context c, Uri u) { return new File(dossierPhoto(c), u.getLastPathSegment()).length() > 0; }
+
+  private static boolean estPhoto(Uri u) { return u.getPathSegments().size() == 2 && "photo".equals(u.getPathSegments().get(0)); }
   private File trouver(Uri u) throws FileNotFoundException {
-    String nom = u.getPathSegments().size() == 1 ? u.getLastPathSegment() : null;
-    File f = nom != null && nom.matches(NOM) ? new File(dossier(getContext()), nom) : null;
+    String nom = u.getPathSegments().size() == 1 || estPhoto(u) ? u.getLastPathSegment() : null;
+    File f = nom != null && nom.matches(NOM) ? new File(estPhoto(u) ? dossierPhoto(getContext()) : dossier(getContext()), nom) : null;
     if (f == null || !f.isFile()) throw new FileNotFoundException();
     return f;
   }
   @Override public boolean onCreate() { return true; }
   @Override public String getType(Uri u) { return "image/jpeg"; }
   @Override public ParcelFileDescriptor openFile(Uri u, String mode) throws FileNotFoundException {
-    if (!"r".equals(mode)) throw new FileNotFoundException();
-    return ParcelFileDescriptor.open(trouver(u), ParcelFileDescriptor.MODE_READ_ONLY);
+    if (!"r".equals(mode) && !estPhoto(u)) throw new FileNotFoundException(); // on n'écrit que dans la photo demandée
+    return ParcelFileDescriptor.open(trouver(u), "r".equals(mode) ? ParcelFileDescriptor.MODE_READ_ONLY : ParcelFileDescriptor.parseMode(mode));
   }
   /** Les applis demandent le nom et la taille avant de lire. */
   @Override public Cursor query(Uri u, String[] colonnes, String s, String[] a, String t) {

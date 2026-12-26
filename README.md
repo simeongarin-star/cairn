@@ -126,7 +126,7 @@ BRouter et Waymarked Trails sont tenus par des bénévoles, sans limite d'usage 
 
 - **iPhone** : dans Safari, Partager puis « Sur l'écran d'accueil ». L'appli l'explique elle-même (`#/installer`), et le propose avant le profil : une fois installée, elle ne voit pas les données notées dans Safari.
 - **Android sans APK** : dans Chrome, « Installer l'application ».
-- **Android avec l'APK** : `outils/android` est une petite enveloppe qui ouvre l'appli en ligne. Elle n'ouvre que Cairn (les autres liens vont dans le navigateur), et ne demande que la caméra, la position et, pour se mettre à jour, le droit d'installer.
+- **Android avec l'APK** : `outils/android` est une petite enveloppe qui ouvre l'appli en ligne. Elle n'ouvre que Cairn (les autres liens vont dans le navigateur), et ne demande que la caméra (tests filmés, et photos à partir de la 1.5), la position et, pour se mettre à jour, le droit d'installer.
 
 - **Widgets Android** (`java/Widget.java`, `java/Dessin.java`) : Démarrer, Ma semaine, Prochaine séance, Mon rang, Ma détente, Pêche. L'appli leur donne ce qu'il faut afficher (`js/logique/widgets.js`), sans nom, poids ni lieu. Ils ne vont jamais sur internet. Couleurs et icônes viennent de l'appli à la fabrication.
 - **Changer d'adresse** : `C:\Cairn-Android\adresse.json` dit quelle adresse ouvrir, où sont les pages de connexion, et l'ancienne adresse. Au premier lancement après une mise à jour, l'APK reprend les séances de l'ancienne adresse ; en cas d'échec, rien n'est perdu et on peut réessayer.

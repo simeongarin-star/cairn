@@ -38,6 +38,7 @@
 | Une photo n'est pas acceptée par le serveur | Trop grosse, ou limite du proxy | `serveur/jpeg.mjs`, `client_max_body_size` |
 | Le programme ou le coach donne une séance bizarre | Règle ou emploi du temps | `logique/programme.js`, `logique/coach.js`, puis `tests/coach.test.js` |
 | Un widget Android reste vide | L'appli n'a pas encore été ouverte | `logique/widgets.js`, `java/Widget.java` |
+| Dans l'APK, « Prendre une photo » n'ouvre que la galerie | APK avant la 1.5, ou caméra refusée | Réglages d'Android → Cairn → Autorisations, puis `choisir` dans `java/Ecran.java` |
 | L'APK ne se met pas à jour | Signature différente, ou numéro pas augmenté | `java/MiseAJour.java`, `app/apk/version.json` |
 
 ## Quand un test échoue
@@ -72,7 +73,7 @@ Lancer un seul fichier : `node --test tests/coach.test.js`. Un seul test : `node
 - Les tests filmés (détente, sprint) : la précision dépend des images par seconde du téléphone.
 - La reconnaissance des poissons sur un téléphone ancien : elle peut prendre plusieurs secondes.
 - « Vérifier mon téléphone » et le choix de la voix sur un vrai iPhone.
-- Les widgets et la mise à jour de l'APK sur beaucoup de marques différentes.
+- Les widgets, l'appareil photo et la mise à jour de l'APK sur beaucoup de marques différentes.
 - Une longue sortie GPS (plus de 3 h) avec peu de batterie.
 
 ## Une faille de sécurité

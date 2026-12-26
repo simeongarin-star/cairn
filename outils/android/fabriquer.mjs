@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
 import { SPORTS } from '../../app/js/config/sports.js';
 
-const VERSION = { nom: '1.4', numero: 5 }; // à augmenter à chaque nouvelle APK
+const VERSION = { nom: '1.5', numero: 6 }; // à augmenter à chaque nouvelle APK
 const essai = process.argv[2] === 'essai', publier = process.argv[2] === 'publier';
 if (essai && process.argv[3]) Object.assign(VERSION, { nom: `essai ${process.argv[3]}`, numero: Number(process.argv[3]) });
 

@@ -106,7 +106,7 @@ Accès sans compte ou au compte d'un autre, demande d'ami non acceptée, personn
 - Les outils de scan automatiques (gitleaks, trivy, ZAP) : pas installés sur ce PC.
 - Le vrai service de comptes, et la connexion dans Safari ou dans l'appli installée sur un iPhone.
 - L'image Docker elle-même et le Raspberry Pi (le serveur a tourné sous Alpine Linux x86, Node 26.15.1, avec 384 Mo et un compte sans droits, mais pas dans Docker), le proxy ou le tunnel réel, un iPhone ou un Android réel (seulement des simulations).
-- La mise à jour de l'APK sur un vrai téléphone, et sur Android 8 à 15.
+- La mise à jour de l'APK et l'appareil photo (1.5) sur un vrai téléphone, et sur Android 8 à 15. Sur un faux Android 16, une autre appli ne peut ni lire ni remplacer la photo.
 - Une attaque massive depuis des milliers d'adresses : c'est le rôle du tunnel ou du proxy.
 
 Les limites connues sont à la fin de `INSTALLER.md`.
