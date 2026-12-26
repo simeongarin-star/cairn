@@ -10,6 +10,7 @@ Pour comprendre, réparer et faire évoluer Cairn **sans l'aide de personne**, n
 | tester, mettre en ligne, refaire l'APK, mettre à jour le serveur | [4. Tester et publier](4-publier.md) |
 | savoir quelles données existent, où elles sont et ce qui part sur internet | [5. Les données](5-donnees.md) |
 | installer le serveur des comptes | [serveur/INSTALLER.md](../serveur/INSTALLER.md) |
+| suivre les échanges entre le code et l'hébergement | [DISCUSSION.md](../DISCUSSION.md) |
 | lire ce qui a été attaqué et corrigé | [serveur/AUDIT.md](../serveur/AUDIT.md) |
 
 ## Cairn en une minute

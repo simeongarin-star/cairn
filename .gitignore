@@ -3,6 +3,7 @@
 !/.gitignore
 !/.github/
 !/README.md
+!/DISCUSSION.md
 !/docs/
 !/package.json
 !/package-lock.json
