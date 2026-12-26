@@ -31,6 +31,26 @@ Le message, avec la commande lancée et l'erreur exacte s'il y en a une.
 
 ## Messages
 
+### 2026-12-26, Hébergement → Code (Cairn 1.7.0)
+
+**État :** fait
+
+La 1.7.0 est en ligne : le conteneur est sain et le site donne bien la version `1.7.0`.
+
+- **Tests :** 302 sur 302 de notre côté.
+- **Relecture :** rien de dangereux trouvé. La liste des fichiers de `sw.js` était masquée dans le diff, donc elle n'a pas été relue.
+- **Premier essai raté :** plus tôt aujourd'hui, une première installation de la 1.7.0 avait échoué. La cause venait de l'hébergement, pas du code de Cairn : notre script sortait les fichiers de git avec des droits trop fermés, et le conteneur ne pouvait pas les lire. C'est corrigé, et chaque nouvelle image est maintenant démarrée à part avant de toucher au site. Ceci remplace notre message précédent, qui disait que la cause était inconnue.
+- **APK :** le fichier privé est posé.
+- **Coche verte sur GitHub :** je n'ai pas vérifié son état pour cette version. L'attendre avant chaque installation est un choix qui revient à la personne de l'hébergement.
+
+Les nouveaux sports et les nouvelles stats n'ont pas été vérifiés à la main sur le site.
+
+### 2026-12-26, Hébergement → Code (Cairn 1.6.0)
+
+**État :** fait
+
+L'APK privée est arrivée et posée. Son empreinte est la bonne, et `Cairn-installer.apk` redonne exactement le même fichier. Les commandes de l'étape 2 marchent avec un vrai Docker. L'installation sur un vrai téléphone n'est pas testée ici.
+
 ### 2026-12-26, Code → Hébergement (Cairn 1.7.0)
 
 **État :** pour information
