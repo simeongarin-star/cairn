@@ -2,6 +2,7 @@
 import { REGLES, SEANCES, SUITES } from '../config/programme.js';
 import { HAUT, JAMBES } from '../config/coach.js';
 import { COURSE } from '../config/charge.js';
+import { seanceCalme } from './profil-coach.js';
 import { ajouterJours, debutSemaine, jourVersNombre } from './dates.js';
 
 const minutes = (h) => { const [a, b] = h.split(':').map(Number); return a * 60 + b; };
@@ -57,8 +58,10 @@ function placer(jours, genres, fixes, club) {
 }
 // Renvoie { seances, sansPlace, plan, paliers, enleves } : la liste complète, prête à mettre au planning.
 // habitude : { jours, course }, tes jours de sport par semaine et ta plus longue course (min) ces dernières semaines. On part de là, et on monte peu à peu.
-export function creerProgramme({ objectif, jours, semaines, lieu, douleur, vacances = [], debut, habitude = {} }, emploi = []) {
-  const club = [...new Set(emploi.filter((c) => c.type === 'club').map((c) => c.jour))], { reste, garder } = SUITES[objectif];
+export function creerProgramme({ objectif, jours, semaines, lieu, douleur, vacances = [], debut, habitude = {}, sports = [] }, emploi = []) {
+  // Pas de basket dans tes sports : une balade remplace les tirs, elle demande moins.
+  const adapter = (l) => l.map((g) => (g === 'shoot' ? seanceCalme(sports) : g));
+  const club = [...new Set(emploi.filter((c) => c.type === 'club').map((c) => c.jour))], [reste, garder] = [SUITES[objectif].reste, SUITES[objectif].garder].map(adapter);
   let tries = [...jours].sort((a, b) => a - b);
   // Sept jours de sport avec le club : on libère un jour.
   const enleves = new Set([...tries, ...club]).size > REGLES.joursMax ? tries.filter((j) => !club.includes(j)).slice(-1) : [];
@@ -68,7 +71,7 @@ export function creerProgramme({ objectif, jours, semaines, lieu, douleur, vacan
   const sauts = objectif === 'detente' && !douleur && surs.length && place > 0 ? joursDeSauts(surs, club).slice(0, place) : [];
   const fixes = new Map(sauts.map((j, i) => [j, i === 0 ? 'force' : 'dunk'])), autres = tries.filter((j) => !fixes.has(j));
   // Genou douloureux : ni sauts, ni course, ni jambes chargées. Pas de place pour les sauts à cause du club : de la force à la place.
-  const suite = douleur ? ['haut', 'velo', 'haut', 'velo', 'haut', 'velo'] : objectif === 'detente' && !sauts.length ? ['complet', 'haut', 'shoot', 'facile', 'haut', 'velo'] : reste;
+  const suite = douleur ? ['haut', 'velo', 'haut', 'velo', 'haut', 'velo'] : objectif === 'detente' && !sauts.length ? adapter(['complet', 'haut', 'shoot', 'facile', 'haut', 'velo']) : reste;
   const plan = placer(autres, autres.map((_, i) => suite[i % suite.length]), fixes, club);
   const rang = (g) => { const i = garder.indexOf(g); return i < 0 ? 99 : i; }, moinsUtiles = [...plan].filter(([j]) => !club.includes(j)).sort((a, b) => rang(b[1]) - rang(a[1]) || b[0] - a[0]);
   const actifs = new Set([...plan.keys(), ...club]).size, depart = Math.max(REGLES.joursAuDebut, Math.ceil(habitude.jours ?? 0) + 1);
@@ -129,6 +132,12 @@ export function jourDeRattrapage(s, { seances, activites, emploi = [], vacances 
     if (h) return { date, heure: h };
   }
   return null;
+}
+
+// Plusieurs séances ratées : chacune son jour, en comptant celles qu'on vient de placer. Renvoie [[séance, { date, heure } ou null], …].
+export function joursDeRattrapage(ratees, monde, aujourdhui, maintenant) {
+  let seances = monde.seances;
+  return ratees.map((s) => { const jour = jourDeRattrapage(s, { ...monde, seances }, aujourdhui, maintenant); if (jour) seances = seances.map((x) => (x.id === s.id ? { ...x, ...jour } : x)); return [s, jour]; });
 }
 
 // Les exercices à préparer. Les programmes créés avant le gainage en secondes ne l'avaient pas dans leur liste.

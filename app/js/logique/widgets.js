@@ -1,5 +1,5 @@
 // Ce que les widgets Android affichent. Le strict nécessaire : ni nom, ni poids, ni lieu, ni notes.
-import { STATS } from '../config/seuils.js';
+import { STATS, nomCourt } from '../config/seuils.js';
 import { ajouterJours, debutSemaine } from './dates.js';
 import { calculerProfil } from './profil.js';
 import { eauEstimee, heuresPeche, meilleursCreneaux } from './meteo-peche.js';
@@ -8,7 +8,6 @@ import { objectifAtteint, trierRecentes } from './journal.js';
 import { nombre } from './nombres.js';
 import { sportParId } from '../config/sports.js';
 
-const COURTS = { shoot: 'Shoot' }; // les autres noms tiennent sous une pierre
 const NOTEES = 8, PREVUES = 6;
 const moisDe = (jour) => new Date(`${jour}T12:00`).toLocaleDateString('fr-FR', { month: 'long' });
 
@@ -29,11 +28,13 @@ export function donneesWidgets(etat, { aujourdhui, objectif, sports }) {
     semaine: { lundi, but: objectif, faits, serie, jours },
     prochaines,
     rang: { rang: c.global?.rang ?? '', part: c.global?.suivant ? c.global.part : 1, niveau: c.niveau, manque: Math.max(1, Math.min(manquent, 3 - c.remplies)),
-      stats: c.stats.filter((s) => s.coef > 0).map((s) => ({ nom: COURTS[s.stat.id] ?? s.stat.nom, rang: s.rang ?? '' })) },
+      stats: c.stats.filter((s) => s.coef > 0).map((s) => ({ nom: nomCourt(s.stat), rang: s.rang ?? '' })) },
     detente: sauts(c.stats.find((s) => s.stat.id === 'detente')),
   };
 }
-function sauts({ historique, valeur, manque }) {
+function sauts(s) {
+  if (!s) return { points: [] };
+  const { historique, valeur, manque } = s;
   const stat = STATS.find((s) => s.id === 'detente'), liste = trierRecentes(historique, 'date').slice(0, NOTEES).reverse();
   if (!liste.length) return { points: [] };
   const arrondi = (v) => Number(v.toFixed(1)), gain = arrondi(valeur - liste[0].valeur);

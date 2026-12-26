@@ -11,6 +11,8 @@ Tout doit réussir. Ensuite, essayer à la main l'écran changé, en clair et en
 
 Regarder ce qui va partir : `git diff`. **Le dépôt est public** : ni nom, ni position, ni sauvegarde, ni mot de passe.
 
+GitHub relance aussi tous les tests à chaque envoi et à chaque pull request (`.github/workflows/tests.yml`, onglet **Actions**). Une croix rouge : ne pas installer cette version.
+
 ## Mettre le code sur GitHub
 
 ```

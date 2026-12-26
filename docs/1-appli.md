@@ -45,12 +45,13 @@ Cinq onglets : **Accueil**, **Carte**, **Démarrer**, **Suivi**, **Profil**. Les
 | Journal | `#/journal` | `journal.js` | Toutes les séances |
 | Planning | `#/planning` | `planning.js` | Semaine, programme, emploi du temps, calendrier |
 | Coach | `#/coach` | `coach.js` | Quatre questions, un conseil pour aujourd'hui |
+| Ce que le coach sait de toi | `#/coach/profil` | `coach-profil.js` | Sports, niveau, âge, anciennes blessures |
 | Reprise | `#/reprise` | `reprise.js` | Revenir après une blessure |
 | Profil | `#/profil` | `profil.js` | Rang, radar, stats, idoles |
 | Une stat | `#/stat/detente` | `stat.js` | Courbe, but, ajouter une mesure |
 | Tests filmés | `#/test/detente` | `tests-filmes.js` | Détente et sprint avec la caméra |
 | Records, corps, test des 6 semaines | `#/records`, `#/corps`, `#/point` | `records.js`, `corps.js`, `point.js` | |
-| Réglages | `#/reglages` | `reglages.js` | Thème, voix, sauvegarde |
+| Réglages | `#/reglages` | `reglages.js` | Thème, voix, sauvegarde, tout effacer |
 | Vérifier mon téléphone | `#/telephone` | `telephone.js` | Essaie pour de vrai le GPS, la caméra, la voix… |
 | Signaler un bug | `#/bug` | `bug.js` | Prépare un message à envoyer soi-même |
 
@@ -69,7 +70,21 @@ Six rangs : **E, D, C, B, A, S**. Tous les seuils sont dans [app/js/config/seuil
 | Endurance, VMA (km/h) | 10 | 12 | 14 | 16 | 18 | dernière mesure |
 | Régularité (jours par semaine) | 1 | 2 | 3 | 4 | 5 | 4 dernières semaines, sans la moins bonne |
 
+Quelqu'un qui ne fait ni basket, ni muscu a d'autres stats, prises dans son journal :
+
+| Stat | D | C | B | A | S |
+|---|---|---|---|---|---|
+| Sortie à vélo (km) | 10 | 20 | 35 | 55 | 80 |
+| Marche et rando (km) | 4 | 8 | 12 | 17 | 22 |
+| Sortie en course (km) | 3 | 5 | 8 | 12 | 18 |
+| Montée (m) | 100 | 250 | 500 | 800 | 1200 |
+| Distance nagée (km) | 0,4 | 0,8 | 1,2 | 2 | 3 |
+| Temps actif (min par semaine) | 45 | 90 | 150 | 225 | 300 |
+
+
 - **Rang global** : à partir de 3 stats. C'est la moyenne des positions. « À bosser » compte double, « Pas pour moi » retire la stat, la régularité compte pour la moitié.
+- **Les sports choisis décident des stats** (`statsPour`, dans [logique/profil.js](../app/js/logique/profil.js)). Avec du basket ou de la muscu, le rang reste celui des six premières ; les sorties sont montrées à part.
+- **Vitesses impossibles** ([config/humain.js](../app/js/config/humain.js)) : l'appli demande de vérifier. Gardée quand même, la séance ne fait ni record, ni rang. Le serveur a les mêmes limites.
 - **XP** : jamais enregistrée, toujours recalculée à partir du journal. Une séance supprimée retire donc son XP.
 - **Rang S** : affiché A aux amis tant qu'il n'y a pas de preuve (test filmé, GPS, 100 tirs notés, ou refait un autre jour).
 
@@ -79,6 +94,7 @@ Aucune IA : seulement des règles écrites, lisibles et testées.
 
 - **Programme** ([config/programme.js](../app/js/config/programme.js)) : 48 h entre deux séances de sauts, un jour de repos au moins, une semaine légère sur quatre, pas de sauts en contrebas avant la semaine 7.
 - **Coach du jour** ([logique/coach.js](../app/js/logique/coach.js)) : douleur, jambes, nuit, maladie. Il garde, allège, remplace ou arrête la séance.
+- **Profil du coach** ([logique/profil-coach.js](../app/js/logique/profil-coach.js)) : pas de sauts sur une cheville encore sensible, des séances allégées pour un débutant, une balade au lieu de tirs au panier pour un cycliste. **Il ne peut qu'alléger** : là où tout le monde se repose, il ne remet jamais de séance. Rien ne part sur le serveur.
 - **Charge** ([config/charge.js](../app/js/config/charge.js)) : minutes × difficulté. Au-delà de 1,3 fois l'habitude, il allège ; au-delà de 1,5 fois, il demande du repos.
 
 Ce sont des règles prudentes, **pas un avis médical**.

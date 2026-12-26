@@ -15,7 +15,7 @@ Sur PC, tout se voit avec F12 → Application.
 
 | Magasin | Un élément, c'est… |
 |---|---|
-| `profil` | une seule fiche, `id: 'moi'` : pseudo, taille, poids, poste, importance des stats, buts, emploi du temps, réponses au coach |
+| `profil` | une seule fiche, `id: 'moi'` : pseudo, taille, poids, poste, importance des stats, buts, emploi du temps, réponses au coach, profil du coach (`coach`), objectifs en km par mois (`kmMois`) |
 | `mesures` | `{ id, stat, date, valeur, methode, details }` |
 | `activites` | une séance (voir plus bas) |
 | `seances` | une séance **prévue** : `{ id, date, heure, titre, sport, duree, etapes, exercices, genre }` |
@@ -40,7 +40,7 @@ Sur PC, tout se voit avec F12 → Application.
 
 ## Les sauvegardes
 
-- **Fichier** (Réglages) : un texte JSON `{ application: 'cairn', format: 9, donnees }`. Il peut être fermé par un mot de passe (`logique/coffre.js`, AES-GCM). **Mot de passe oublié : rien à faire.**
+- **Fichier** (Réglages) : un texte JSON `{ application: 'cairn', format: 10, donnees }`. Il peut être fermé par un mot de passe (`logique/coffre.js`, AES-GCM). **Mot de passe oublié : rien à faire.**
 - **Automatique** : la même chose sans les photos, fermée dans le téléphone puis rangée sur le serveur, qui ne peut pas la lire. Les 3 dernières sont gardées.
 - À l'ouverture d'une sauvegarde, tout est vérifié avant de toucher aux données (`logique/sauvegarde.js`). On peut remplacer ou fusionner ; en cas de fusion, la version modifiée en dernier gagne.
 - Les anciens formats restent lisibles. Le nom `rang-s` est l'ancien nom de l'appli : ne pas le retirer.

@@ -18,12 +18,15 @@ const POUR_JAMBES = ['squat', 'squat-bulgare', 'fentes', 'presse', 'hip-thrust',
 const points = (s) => s.duree * PAR_GENRE[s.genre] * (s.allegee ? 0.7 : 1);
 
 // Une saison d'un sportif inventé. docile : il écoute le coach. Sinon, il fait souvent ce qu'il veut.
-function saison(graine, { docile, sain = false, semaines = 10 }) {
+// connu : il a rempli « Ce que le coach sait de toi », au hasard.
+const TOUS = ['basket', 'muscu', 'course', 'velo', 'rando', 'marche', 'peche', 'natation', 'foot', 'tennis', 'autre'];
+function saison(graine, { docile, sain = false, semaines = 10, connu = false }) {
+  const q = hasard(graine + 1e6), sports = connu ? TOUS.filter(() => q() < 0.25) : [], coach = connu ? { ...(q() < 0.7 && { niveau: ['debut', 'regulier', 'habitue'][Math.floor(q() * 3)] }), blessures: ZONES_CORPS.filter(() => q() < 0.15).map((z) => ({ zone: z.id, etat: q() < 0.5 ? 'fragile' : 'guerie' })) } : null;
   const r = hasard(graine), parmi = (l) => l[Math.floor(r() * l.length)], tirer = (p) => r() < p;
   const jours = [0, 1, 2, 3, 4, 5, 6].filter(() => tirer(0.55)).slice(0, 6), club = sain && tirer(0.4) ? [] : [0, 1, 2, 3, 4].filter(() => tirer(0.35)).slice(0, 3);
   if (!jours.length) jours.push(2);
   const emploi = club.map((jour) => ({ jour, type: 'club', debut: '18:00', fin: '19:30' })), objectif = parmi(OBJECTIFS).id, lieu = parmi(['salle', 'maison']);
-  const seances = creerProgramme({ objectif, jours, semaines, lieu, douleur: false, debut: LUNDI }, emploi).seances.map((s, i) => ({ ...s, id: `s${i}` }));
+  const seances = creerProgramme({ objectif, jours, semaines, lieu, douleur: false, debut: LUNDI, sports }, emploi).seances.map((s, i) => ({ ...s, id: `s${i}` }));
   const activites = [], formes = [], journal = [], samediMatch = !sain && tirer(0.4);
   const charges = Array(40).fill(0); // points par jour, pour refaire le compte de la semaine
   let bobo = null;
@@ -32,9 +35,9 @@ function saison(graine, { docile, sain = false, semaines = 10 }) {
     if (!sain && !bobo && tirer(0.03)) bobo = { zone: parmi(ZONES_CORPS), reste: 1 + Math.floor(r() * 6) };
     const forme = sain ? { douleur: 0, fatigue: 1, sommeil: tirer(0.1) ? 1 : 0 } : { douleur: bobo ? parmi([1, 1, 2]) : 0, fatigue: parmi([0, 1, 1, 1, 2]), sommeil: parmi([0, 0, 1, 1, 2]), ...(tirer(0.9) && { malade: tirer(0.02) ? 2 : tirer(0.04) ? 1 : 0 }), ...(bobo && tirer(0.8) && { zones: [bobo.zone.id] }) };
     if (bobo && (bobo.reste -= 1) <= 0) bobo = null;
-    const seance = seances.find((s) => s.date === jour) ?? null, monde = { forme, formes, seance, activites, seances, emploi };
-    const c = conseil(monde, jour), fait = c.nouvelle ?? (c.repos ? null : seance);
-    journal.push({ jour, forme, seance, c, fait, clubCeJour, activites: [...activites], charges: [...charges], sauts: false, jambes: false });
+    const seance = seances.find((s) => s.date === jour) ?? null, monde = { forme, formes, seance, activites, seances, emploi, ...(connu && { sports, coach }) };
+    const c = conseil(monde, jour), sans = connu ? conseil({ ...monde, sports: undefined, coach: undefined }, jour) : null, fait = c.nouvelle ?? (c.repos ? null : seance);
+    journal.push({ sports, coach, connu, sans: sans && { repos: sans.repos, fait: sans.nouvelle ?? (sans.repos ? null : seance) }, jour, forme, seance, c, fait, clubCeJour, activites: [...activites], charges: [...charges], sauts: false, jambes: false });
     const ici = journal[i];
     formes.push({ jour, ...forme });
     // Ce qui se passe vraiment ce jour-là.
@@ -66,6 +69,15 @@ function faute(j, i, journal) {
   let suite = 0; while (suite < i && journal[i - 1 - suite].total >= 90) suite += 1;
   if (suite >= 6 && (!c.repos || fait)) return `${suite} jours de suite sans repos`;
   if (!fait) return null;
+  if (j.connu) { // ce que le coach sait ne peut qu'alléger
+    const { sans, coach, sports } = j, fragiles = coach.blessures.filter((b) => b.etat === 'fragile').map((b) => ZONES_CORPS.find((z) => z.id === b.zone));
+    if (!sans.fait) return `son profil lui donne ${fait.genre} (${points(fait).toFixed(0)} points) au lieu du repos : ${c.raisons[0].replace(/\d+/g, 'N')}`;
+    if (points(fait) > Math.max(points(sans.fait), 200)) return `son profil lui en demande plus : ${fait.genre} au lieu de ${sans.fait.genre}`;
+    if (SAUTS.includes(fait.genre) && fragiles.some((z) => z.bas)) return 'sauts sur une ancienne blessure sensible';
+    if (SAUTS.includes(fait.genre) && coach.blessures.some((b) => ZONES_CORPS.find((z) => z.id === b.zone).bas) && avant(6).filter((x) => x.sauts).length >= 3) return 'plus de 3 jours de sauts, avec une ancienne blessure';
+    if (points(fait) > 200 && !fait.allegee && fragiles.some((z) => z.seances.includes(fait.genre) || fait.exercices?.some((e) => z.evite.includes(e)))) return 'une zone sensible, et séance normale';
+    if (c.nouvelle && sports.some((s) => s !== 'peche') && !sports.includes('basket') && c.nouvelle.sport === 'basket' && c.nouvelle.genre !== seance?.genre) return 'du basket à quelqu’un qui n’en fait pas';
+  }
   const saute = SAUTS.includes(fait.genre), jambes = grossesJambes(fait);
   if (saute) {
     if (hier?.sauts) return 'sauts deux jours de suite';
@@ -91,9 +103,9 @@ function faute(j, i, journal) {
   return null;
 }
 const DEPART = Number(process.env.DEPART ?? 0), SAISONS = Number(process.env.SAISONS ?? 300); // pour en essayer d'autres : DEPART=1000 SAISONS=2000 node --test tests/coach.test.js
-for (const [nom, docile, graines] of [['il écoute le coach', true, SAISONS], ['il n’en fait qu’à sa tête', false, SAISONS]]) test(`${graines * 10} semaines au hasard, ${nom} : aucune faute`, () => {
+for (const [nom, docile, graines, connu] of [['il écoute le coach', true, SAISONS], ['il n’en fait qu’à sa tête', false, SAISONS], ['le coach le connaît', true, SAISONS, true]]) test(`${graines * 10} semaines au hasard, ${nom} : aucune faute`, () => {
   const fautes = new Map();
-  for (let g = DEPART; g < DEPART + graines; g++) { const { journal } = saison(g * 7 + (docile ? 1 : 2), { docile }); journal.forEach((j, i) => { const f = faute(j, i, journal); if (f) { const cle = f.replace(/[\d.]+/g, 'N'); if (!fautes.has(cle)) fautes.set(cle, { n: 0, exemple: `${f} (graine ${g}, jour ${i})` }); fautes.get(cle).n += 1; } }); }
+  for (let g = DEPART; g < DEPART + graines; g++) { const { journal } = saison(g * 7 + (docile ? 1 : 2), { docile, connu }); journal.forEach((j, i) => { const f = faute(j, i, journal); if (f) { const cle = f.replace(/[\d.]+/g, 'N'); if (!fautes.has(cle)) fautes.set(cle, { n: 0, exemple: `${f} (graine ${g}, jour ${i})` }); fautes.get(cle).n += 1; } }); }
   assert.deepEqual([...fautes].map(([k, v]) => `${v.n} × ${k} — ${v.exemple}`), []);
 });
 test('en bonne santé, le programme passe presque tel quel : prudent, pas paralysant', () => {

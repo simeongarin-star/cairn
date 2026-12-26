@@ -6,7 +6,9 @@ import { altitude } from '../interface/altitude.js';
 import { dateCourte, jourCourt, pluriel, resumeActivite, nomActivite } from '../interface/textes.js';
 import * as carte from '../interface/carte.js';
 import { etat, enregistrerActivite, nouvelId } from '../donnees/magasin.js';
-import { SPORTS, sportParId } from '../config/sports.js';
+import { SPORTS, sportParId, aDistance } from '../config/sports.js';
+import { monteePossible, sortiePossible, vitesseMoyenne } from '../logique/humain.js';
+import { carteKm } from './objectif-km.js';
 import { bandeau } from '../interface/bandeau.js';
 import { trierRecentes, filtrer, bilan } from '../logique/journal.js';
 import { jourLocal, ajouterJours, debutSemaine, dateHeureLocale } from '../logique/dates.js';
@@ -28,12 +30,13 @@ import { surCeParcours, secondesDe } from '../logique/parcours.js';
 const ADRESSES = { basket: '#/basket', muscu: '#/muscu', peche: '#/peche' };
 
 const PHRASES = { course: 'Le GPS mesure ta distance et ton allure, et garde tes records.', velo: 'Le GPS mesure ta distance, ta vitesse et ta montée.', rando: 'Choisis un circuit ou un trajet, la voix te guide au GPS.', marche: 'Une balade compte aussi : lance le GPS et pars.' };
-const OFFRE = { basket: 'Note tes tirs, vois d’où tu marques', muscu: 'Séries, repos et records', course: 'Distance et allure au GPS', velo: 'Vitesse et montée au GPS', rando: 'Des circuits, et la voix qui te guide', marche: 'Une balade compte aussi', peche: 'Tes prises et tes meilleures heures', autre: 'Tout ce qui n’a pas son sport à lui' };
+const OFFRE = { basket: 'Note tes tirs, vois d’où tu marques', muscu: 'Séries, repos et records', course: 'Distance et allure au GPS', velo: 'Vitesse et montée au GPS', rando: 'Des circuits, et la voix qui te guide', marche: 'Une balade compte aussi', peche: 'Tes prises et tes meilleures heures', natation: 'Ta distance et ton temps dans l’eau', foot: 'Matchs et entraînements', tennis: 'Tes parties et tes entraînements', autre: 'Escalade, danse, ski… avec son nom' };
+const SANS_GPS = { natation: 'Note ta distance : une longueur de piscine fait 25 ou 50 m.', foot: 'Note tes matchs et tes entraînements. Le coach en tient compte.', tennis: 'Note tes parties. Le coach en tient compte.', autre: 'Escalade, danse, ski… Donne son nom à ta séance.' };
 // Ce qui donne envie d'y retourner : un record à battre, sinon la dernière fois.
 function accroche(s) {
   const siennes = trierRecentes(etat.activites.filter((x) => x.sport === s.id));
   if (!siennes.length) return OFFRE[s.id];
-  const longue = Math.max(0, ...siennes.map((a) => a.distance || 0)), prise = Math.max(0, ...siennes.flatMap((a) => (a.peche?.prises ?? []).map((p) => p.taille || 0)));
+  const longue = Math.max(0, ...siennes.filter(sortiePossible).map((a) => a.distance || 0)), prise = Math.max(0, ...siennes.flatMap((a) => (a.peche?.prises ?? []).map((p) => p.taille || 0)));
   const tirs = compter(siennes.slice(0, 5).flatMap((a) => a.tirs ?? []));
   return longue ? `À battre : ${nombre(longue, 1)} km` : prise ? `À battre : ${nombre(prise, 1)} cm` : tirs.tentes ? `${nombre(tirs.pct)} % de réussite, fais mieux` : `${pluriel(siennes.length, 'séance')}, la dernière le ${jourCourt(siennes[0].debut)}`;
 }
@@ -49,7 +52,7 @@ export function ecranSports({ aller }) {
     h('a', { class: 'bouton secondaire', href: '#/activite/nouvelle' }, icone('plus'), 'Noter une séance déjà faite'), boutonSos('lien sos')] };
 }
 
-const kmh = (a) => (a.distance && a.duree ? a.distance / ((a.secondes ?? a.duree * 60) / 3600) : 0);
+const kmh = vitesseMoyenne;
 export const listeActivites = (liste) => h('ul', { class: 'liste' }, liste.map((a) => h('li', {}, h('a', { class: 'ligne', href: `#/activite/${encodeURIComponent(a.id)}` },
   h('span', { class: 'pousse' }, h('span', { class: 'fort bloc' }, a.titre || dateCourte(a.debut)), h('span', { class: 'discret' }, [a.titre && dateCourte(a.debut), resumeActivite(a)].filter(Boolean).join(' · '))), icone('droite')))));
 
@@ -58,13 +61,13 @@ export function ecranSport({ id, aller }) {
   if (!s || ADRESSES[id]) return null;
   const liste = trierRecentes(etat.activites.filter((a) => a.sport === id));
   const ajouter = h('a', { class: `bouton${s.distance ? ' secondaire' : ''}`, href: `#/activite/nouvelle-${id}` }, 'Ajouter à la main');
-  if (!s.distance) return { titre: s.nom, retour: '#/sports', sport: id, bandeau: true, contenu: [bandeau(id, 'Escalade, natation, danse… Note tout ce qui n’a pas son sport à lui.', ajouter), liste.length > 0 && h('section', { class: 'carte' }, h('h2', {}, 'Dernières séances'), listeActivites(liste.slice(0, 10)))] };
-  const mois = filtrer(liste, { debut: ajouterJours(jourLocal(), -29) });
-  const somme = (c) => mois.reduce((t, a) => t + (a[c] || 0), 0);
-  const longue = liste.filter((a) => a.distance).sort((a, b) => b.distance - a.distance)[0];
-  const rapide = liste.filter((a) => a.distance >= 1).sort((a, b) => kmh(b) - kmh(a))[0];
-  const haute = liste.filter((a) => a.denivele).sort((a, b) => b.denivele - a.denivele)[0];
-  const meilleurs = id === 'course' ? recordsCourse(liste) : [];
+  if (!s.distance) return { titre: s.nom, retour: '#/sports', sport: id, bandeau: true, contenu: [bandeau(id, SANS_GPS[id], ajouter),
+    liste.length > 0 && carteTrente(s, liste), aDistance(s) && carteKm(id), liste.length > 0 && h('section', { class: 'carte' }, h('h2', {}, 'Dernières séances'), listeActivites(liste.slice(0, 10)))] };
+  const vraies = liste.filter(sortiePossible); // une faute de frappe ne fait pas un record
+  const longue = vraies.filter((a) => a.distance).sort((a, b) => b.distance - a.distance)[0];
+  const rapide = vraies.filter((a) => a.distance >= 1).sort((a, b) => kmh(b) - kmh(a))[0];
+  const haute = vraies.filter((a) => a.denivele && monteePossible(a)).sort((a, b) => b.denivele - a.denivele)[0];
+  const meilleurs = id === 'course' ? recordsCourse(vraies) : [];
   const fichier = h('input', { type: 'file', accept: '.gpx,application/gpx+xml', id: 'import-gpx', class: 'invisible', onchange: () => essayer(async () => {
     const f = fichier.files[0];
     if (!f) return;
@@ -84,8 +87,7 @@ export function ecranSport({ id, aller }) {
     bandeau(id, PHRASES[id], h('button', { type: 'button', class: 'bouton', onclick: () => { preparerSortie(id); aller('#/gps'); } }, etat.brouillons.gps ? 'Revenir à ma sortie en cours' : 'Démarrer avec le GPS'),
       h('div', { class: 'deux-boutons' }, h('button', { type: 'button', class: 'bouton secondaire', onclick: () => { choisirSport(id); aller('#/carte/trajet'); } }, 'Trouver un trajet'), ajouter),
       h('a', { class: 'bouton secondaire', href: '#/quand', onclick: () => choisirQuand(id) }, icone('soleil'), 'Quel jour sortir ?')),
-    h('section', { class: 'carte' }, h('h2', {}, '30 derniers jours'),
-      h('dl', { class: 'chiffres' }, chiffre('Sorties', nombre(mois.length)), chiffre('Distance', `${nombre(somme('distance'), 1)} km`), chiffre('Temps', duree(somme('duree'))))),
+    carteTrente(s, liste), carteKm(id),
     longue && h('section', { class: 'carte' }, h('h2', {}, 'Mes records'), h('table', {}, h('tbody', {},
       meilleurs.map((m) => h('tr', {}, h('th', { scope: 'row' }, `Meilleur temps sur ${m.km} km`), h('td', {}, h('a', { href: `#/activite/${encodeURIComponent(m.activite.id)}` }, chronoCourt(m.secondes))))),
       h('tr', {}, h('th', { scope: 'row' }, 'Plus longue'), h('td', {}, `${nombre(longue.distance, 1)} km`)),
@@ -95,6 +97,11 @@ export function ecranSport({ id, aller }) {
     fichier, h('label', { class: 'bouton secondaire', for: 'import-gpx' }, 'Importer un fichier GPX')] };
 }
 
+function carteTrente(s, liste) {
+  const mois = filtrer(liste, { debut: ajouterJours(jourLocal(), -29) }), somme = (c) => mois.reduce((t, a) => t + (a[c] || 0), 0);
+  return h('section', { class: 'carte' }, h('h2', {}, '30 derniers jours'),
+    h('dl', { class: 'chiffres' }, chiffre(s.distance ? 'Sorties' : 'Séances', nombre(mois.length)), aDistance(s) && chiffre('Distance', `${nombre(somme('distance'), 1)} km`), chiffre('Temps', duree(somme('duree')))));
+}
 // Le temps de chaque kilomètre (tous les 5 à vélo). La barre la plus longue est le plus rapide.
 export function tableauKm(a) {
   const l = tempsParKm(a, pasAnnonce(a.sport));

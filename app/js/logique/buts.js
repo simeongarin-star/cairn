@@ -33,6 +33,6 @@ export function lireBut(but, stat, actuelle, jour) {
 export function butsEnCours(donnees, jour) {
   const buts = donnees.profil?.buts ?? [];
   if (!buts.length) return [];
-  const c = calculerProfil(donnees, jour), stats = [...c.stats, ...c.plus];
+  const c = calculerProfil(donnees, jour), stats = c.toutes;
   return buts.map((but) => { const s = stats.find((x) => x.stat.id === but.stat); return { but, stat: s.stat, valeur: s.valeur, ...lireBut(but, s.stat, s.valeur, jour) }; }).sort((a, b) => a.but.date.localeCompare(b.but.date));
 }

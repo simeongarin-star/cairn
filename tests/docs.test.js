@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { STATS } from '../app/js/config/seuils.js';
+import { STATS, STATS_SORTIES } from '../app/js/config/seuils.js';
 import { FORMAT } from '../app/js/logique/sauvegarde.js';
 
 const RACINE = new URL('../', import.meta.url), DOCS = new URL('docs/', RACINE);
@@ -30,7 +30,7 @@ test('les écrans et les commandes cités existent', () => {
 });
 test('les seuils et le format écrits sont les vrais', () => {
   const texte = lire('docs/1-appli.md');
-  for (const s of STATS) assert.ok(texte.includes(`| ${['D', 'C', 'B', 'A', 'S'].map((r) => String(s.seuils[r]).replace('.', ',')).join(' | ')} |`), s.nom);
+  for (const s of [...STATS, ...STATS_SORTIES]) assert.ok(texte.includes(`| ${['D', 'C', 'B', 'A', 'S'].map((r) => String(s.seuils[r]).replace('.', ',')).join(' | ')} |`), s.nom);
   assert.ok(lire('docs/5-donnees.md').includes(`format: ${FORMAT}`));
 });
 test('aucune donnée personnelle dans la documentation', () => {

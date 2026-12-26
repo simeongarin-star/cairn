@@ -64,7 +64,7 @@ export function ecranExemple({ id, aller, rafraichir }) {
 
 **Ajouter un écran** : créer `ecrans/exemple.js`, ajouter `[/^#\/exemple$/, 'exemple.ecranExemple', 'profil']` dans `ROUTES`, mettre un lien quelque part, puis `npm run preparer`.
 
-**Ajouter un exercice, un joueur, un sport, un poisson** : une ligne dans `config/exercices.js`, `config/joueurs.js`, `config/sports.js`, `config/poissons.js`. Le grand tableau « Où changer quoi » est dans le [README](../README.md).
+**Ajouter un exercice, un joueur, un sport, un poisson** : une ligne dans `config/exercices.js`, `config/joueurs.js`, `config/sports.js`, `config/poissons.js`. Un sport demande aussi sa couleur dans `style/variables.css`, son icône dans `interface/icones.js` et sa difficulté dans `config/charge.js`. Le grand tableau « Où changer quoi » est dans le [README](../README.md).
 
 **Changer un seuil ou une couleur** : `config/seuils.js`, `style/variables.css`. Les tests vérifient que les textes restent lisibles.
 

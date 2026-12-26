@@ -43,13 +43,21 @@ export function regularite(activites, aujourdhui, pauses = []) {
   if (pauses.length) { const sans = regularite(activites, aujourdhui); return sans === null ? null : Math.max(sans, moyenneSemaines(activites, aujourdhui, pauses)); }
   return moyenneSemaines(activites, aujourdhui, pauses);
 }
-function moyenneSemaines(activites, aujourdhui, pauses) {
+// Minutes de sport par semaine, avec la même indulgence. JOUR_MAX : au-delà de 2 h dans la journée, ça ne compte plus.
+const JOUR_MAX = 120;
+export function tempsActif(activites, aujourdhui, pauses = []) {
+  const parJour = new Map();
+  for (const a of activites.filter(jourActif)) { const j = a.debut.slice(0, 10); parJour.set(j, Math.min(JOUR_MAX, (parJour.get(j) ?? 0) + a.duree)); }
+  const lire = (p) => moyenneSemaines(activites, aujourdhui, p, (jour) => parJour.get(jour) ?? 0), v = lire([]);
+  return v === null ? null : Math.round(Math.max(v, pauses.length ? lire(pauses) : 0));
+}
+function moyenneSemaines(activites, aujourdhui, pauses, lire = null) {
   const comptees = activites.filter(jourActif);
   if (!comptees.length) return null;
   const actifs = new Set(comptees.map((a) => a.debut.slice(0, 10))), semaines = [0, 0, 0, 0];
   for (let jour = aujourdhui, vus = 0, comptes = 0; comptes < 28 && vus < 364; jour = ajouterJours(jour, -1), vus += 1) {
     if (pauses.includes(debutSemaine(jour))) continue;
-    if (actifs.has(jour)) semaines[Math.floor(comptes / 7)] += 1;
+    if (actifs.has(jour)) semaines[Math.floor(comptes / 7)] += lire ? lire(jour) : 1;
     comptes += 1;
   }
   const gardees = semaines.sort((a, b) => b - a).slice(0, 3);

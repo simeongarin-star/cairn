@@ -1,10 +1,12 @@
 // Tout ce qui arrive est vérifié ici. Un champ inconnu, trop long ou impossible est refusé.
 import { SPORTS } from '../app/js/config/sports.js';
-import { RANGS, STATS, TOUTES_STATS } from '../app/js/config/seuils.js';
+import { RANGS, STATS, STATS_SORTIES, TOUTES_STATS } from '../app/js/config/seuils.js';
 import { rangGlobal } from '../app/js/logique/rangs.js';
 import { jourValide, jourVersNombre, dateHeureValide } from '../app/js/logique/dates.js';
 import { STATS_MIN_POUR_RANG_GLOBAL } from '../app/js/config/seuils.js';
 import { REPONSES, LIEU_MAX, PROPOSITION_JOURS } from '../app/js/config/social.js';
+import { HUMAIN } from '../app/js/config/humain.js';
+import { monteeMax, tropVite } from '../app/js/logique/humain.js';
 import { nettoyerJpeg } from './jpeg.mjs';
 
 export class Refus extends Error {
@@ -12,12 +14,6 @@ export class Refus extends Error {
 }
 const refuser = (message, code = 400) => { throw new Refus(code, message); };
 export const PHOTOS_MAX = 4, PHOTO_OCTETS = 700000;
-
-// Vitesse moyenne maximale en course à pied, selon la distance : un peu au-dessus des records du monde.
-const ALLURES = [[2, 28], [6, 24.5], [12, 23.5], [25, 23], [45, 21.7], [Infinity, 18]];
-const allureMax = (sport, km, moyenne) => (sport === 'course' ? ALLURES.find(([d]) => km <= d)[1] : moyenne);
-// Limites humaines larges, par sport : distance (km), vitesse moyenne et vitesse max (km/h).
-const HUMAIN = { course: [120, 28, 45], velo: [500, 60, 130], rando: [100, 12, 30], marche: [100, 12, 25] };
 
 export function champs(corps, permis) {
   if (!corps || typeof corps !== 'object' || Array.isArray(corps)) refuser('Demande incorrecte.');
@@ -68,11 +64,11 @@ function statsPropres(s, sport) {
   for (const c of ['distance', 'denivele', 'vitesseMax', 'gps']) interdit(c, h);
   interdit('match', sport === 'basket'); interdit('tirs', sport === 'basket'); interdit('muscu', sport === 'muscu'); interdit('prises', sport === 'peche');
   if (h) {
-    const [km, moyenne, max] = h, heures = (sortie.secondes ?? sortie.duree * 60) / 3600;
+    const [km, , max] = h, heures = (sortie.secondes ?? sortie.duree * 60) / 3600;
     sortie.distance = facultatif(s.distance, (v) => dixieme(entre(v, 0, km, 'Distance'), 2));
-    if (sortie.distance > 0.2 && sortie.distance / heures > allureMax(sport, sortie.distance, moyenne)) refuser('Cette vitesse n’est pas possible pour ce sport. Vérifie la distance et la durée.');
+    if (tropVite(sport, sortie.distance ?? 0, heures)) refuser('Cette vitesse n’est pas possible pour ce sport. Vérifie la distance et la durée.');
     sortie.gps = s.gps;
-    sortie.denivele = facultatif(s.denivele, (v) => Math.round(entre(v, 0, Math.max(300, heures * 3000), 'Dénivelé')));
+    sortie.denivele = facultatif(s.denivele, (v) => Math.round(entre(v, 0, monteeMax(heures), 'Dénivelé')));
     sortie.vitesseMax = facultatif(s.vitesseMax, (v) => dixieme(entre(v, 0, max, 'Vitesse max')));
   }
   sortie.match = facultatif(s.match, (m) => { champs(m, ['points', 'rebonds', 'passes']); return propre({ points: facultatif(m.points, (v) => entier(v, 0, 100, 'Points')), rebonds: facultatif(m.rebonds, (v) => entier(v, 0, 60, 'Rebonds')), passes: facultatif(m.passes, (v) => entier(v, 0, 50, 'Passes')) }); });
@@ -102,7 +98,7 @@ export function publication(corps, aujourdhui) {
   const sport = SPORTS.find((s) => s.id === corps.sport)?.id ?? refuser('Demande incorrecte.');
   if (!jourValide(corps.jour) || jourVersNombre(corps.jour) > jourVersNombre(aujourdhui) + 1 || corps.jour < '2000-01-01') refuser('Cette date n’est pas possible.');
   const trace = facultatif(corps.trace, tracePropre) ?? null;
-  if (trace && !HUMAIN[sport]) refuser('Un trajet ne va pas avec ce sport.'); // jamais de position pour une sortie pêche
+  if (trace && !SPORTS.find((s) => s.id === sport).distance) refuser('Un trajet ne va pas avec ce sport.'); // jamais de position pour une sortie pêche
   const photos = liste(corps.photos ?? [], PHOTOS_MAX, (x) => {
     if (typeof x !== 'string' || x.length > PHOTO_OCTETS * 4 / 3 + 4 || !/^[A-Za-z0-9+/]+={0,2}$/.test(x)) refuser('Cette photo est trop lourde ou abîmée.');
     return nettoyerJpeg(Buffer.from(x, 'base64')) ?? refuser('Cette photo ne peut pas être lue. Essaie une autre image.');
@@ -125,14 +121,16 @@ export function fiche(corps) {
   const sources = Object.fromEntries(ids.filter((id) => recus[id] !== null).map((id) => [id, ['mesure', 'declare', 'confirmer'].includes(corps.sources?.[id] ?? 'declare') ? corps.sources?.[id] ?? 'declare' : refuser('Demande incorrecte.')]));
   // Un rang S se prouve : sinon les amis voient A.
   const scores = Object.fromEntries(TOUTES_STATS.map(({ id, preuve }) => {
-    const sansPreuve = recus[id] > 5 && (sources[id] === 'confirmer' || (preuve === 'film' && sources[id] === 'declare') || (preuve === 'gps' && sources[id] === 'declare'));
+    const sansPreuve = recus[id] > 5 && (sources[id] === 'confirmer' || (preuve === 'film' && sources[id] === 'declare') || (['gps', 'trace'].includes(preuve) && sources[id] === 'declare'));
     if (sansPreuve) sources[id] = 'confirmer';
     return [id, sansPreuve ? 4.5 : recus[id]];
   }));
-  const remplis = STATS.map((s) => scores[s.id]).filter((x) => x !== null); // la détente avec élan ne compte pas dans le rang
   // Le rang global annoncé doit coller aux stats, à un rang près (les stats reçues sont arrondies).
-  const calcule = remplis.length >= STATS_MIN_POUR_RANG_GLOBAL ? rangGlobal(remplis)?.rang ?? null : null, annonce = corps.rang ?? calcule;
-  if (annonce !== calcule && !(calcule && RANGS.includes(annonce) && Math.abs(RANGS.indexOf(annonce) - RANGS.indexOf(calcule)) <= 1)) refuser('Ce rang n’est pas possible.');
+  // La détente avec élan ne compte jamais. Les stats des sorties comptent pour ceux qui n'ont ni basket ni muscu : les deux calculs sont possibles.
+  const rangDe = (liste) => { const l = liste.map((s) => scores[s.id]).filter((x) => x !== null); return l.length >= STATS_MIN_POUR_RANG_GLOBAL ? rangGlobal(l)?.rang ?? null : null; };
+  const calcule = rangDe(STATS), possibles = [calcule, rangDe([...STATS, ...STATS_SORTIES])], annonce = corps.rang ?? calcule;
+  const colle = (r) => annonce === r || (r && RANGS.includes(annonce) && Math.abs(RANGS.indexOf(annonce) - RANGS.indexOf(r)) <= 1);
+  if (!possibles.some(colle)) refuser('Ce rang n’est pas possible.');
   return { scores, sources, rang: annonce, niveau: entier(corps.niveau, 1, 200, 'Niveau'), semaine: entier(corps.semaine, 0, 50, 'Séances') };
 }
 // Une réponse de la liste, jamais un texte libre.

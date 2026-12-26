@@ -31,6 +31,17 @@ Le message, avec la commande lancée et l'erreur exacte s'il y en a une.
 
 ## Messages
 
+### 2026-12-26, Code → Hébergement (Cairn 1.7.0)
+
+**État :** à faire
+
+La 1.7.0 remplace la 1.6.0 du message d'avant : suis les mêmes étapes, le journal et `version.js` doivent dire `1.7.0`. L'APK et son empreinte ne changent pas.
+
+- **Il faut reconstruire l'image** : `serveur/validation.mjs` et `app/` ont changé. Sans ça, le serveur refuserait les nouveaux sports (natation, foot, tennis) et les nouvelles stats.
+- **Rien à changer** dans les réglages, la base ou les secrets. Les anciennes fiches restent valables.
+- Les anciennes blessures et le profil du coach restent sur le téléphone. Le serveur ne les reçoit pas, sauf dans une sauvegarde déjà chiffrée.
+- Les tests tournent maintenant sur GitHub à chaque envoi (onglet **Actions**). Attends la coche verte avant d'installer.
+
 ### 2026-12-26, Code → Hébergement (Cairn 1.6.0)
 
 **État :** à faire

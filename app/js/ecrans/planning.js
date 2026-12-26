@@ -6,7 +6,7 @@ import { dateLongue, jourCourt, nomPeriode, pluriel } from '../interface/textes.
 import { etat, enregistrerSeance, supprimerSeance, changerSeances, enregistrerProfil, nouvelId } from '../donnees/magasin.js';
 import { OBJECTIFS, REGLES, ECHAUFFEMENT } from '../config/programme.js';
 import { SPORTS } from '../config/sports.js';
-import { creerProgramme, erreurProgramme, erreurCreneau, estFaite, numeroJour, seancesRatees, jourDeRattrapage, exercicesPrevus } from '../logique/programme.js';
+import { creerProgramme, erreurProgramme, erreurCreneau, estFaite, numeroJour, seancesRatees, joursDeRattrapage, exercicesPrevus } from '../logique/programme.js';
 import { periode, debutSemaine, jourLocal, ajouterJours, jourValide, dateHeureLocale } from '../logique/dates.js';
 import { lireNombre, duree } from '../logique/nombres.js';
 import { nouvelleSeance } from './fin-seance.js';
@@ -18,11 +18,12 @@ import { avisCalendrier } from './calendrier.js';
 import { carteAjoutCoordination } from './coordination.js';
 import { avisSeance } from './charge.js';
 import { joursHabituels, plafondCourse } from '../logique/charge.js';
+import { aQuiMontrer, avecTests, zonesFragiles } from '../logique/profil-coach.js';
 import { carteSac } from './sac.js';
 
 const JOURS = ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi', 'Dimanche'];
 const vue = { decalage: 0 };
-const assistant = { objectif: 'detente', jours: [], semaines: 8, lieu: 'salle', douleur: false, debut: null };
+const assistant = { objectif: null, jours: [], semaines: 8, lieu: 'salle', douleur: null, debut: null };
 const emploi = () => etat.profil?.emploi ?? [];
 const vacances = () => etat.profil?.vacances ?? []; // lundis des semaines sans cours
 const basculer = (lundi) => essayer(() => enregistrerProfil({ vacances: vacances().includes(lundi) ? vacances().filter((x) => x !== lundi) : [...vacances(), lundi].sort() }));
@@ -59,7 +60,7 @@ export function ecranPlanning({ rafraichir }) {
               h('span', { class: 'pousse' }, h('span', { class: 'fort bloc' }, s.titre), h('span', { class: 'discret' }, [s.heure && hh(s.heure), duree(s.duree)].filter(Boolean).join(' · '))),
               estFaite(s, etat.activites) ? h('span', { class: 'fait' }, 'Fait') : icone('droite')))));
       }))),
-    h('section', { class: 'carte serree' }, raccourcis([['coeur', 'muscu', 'Coach du jour', 'Trois questions pour savoir si tu forces ou pas', '#/coach'],
+    h('section', { class: 'carte serree' }, raccourcis([['coeur', 'muscu', 'Coach du jour', 'Quatre questions pour savoir si tu forces ou pas', '#/coach'],
       ['soleil', 'basket', 'Quel jour sortir ?', 'Les 7 prochains jours comparés, avec la meilleure heure', '#/quand'],
       ['suivi', 'rando', 'Préparer une grande sortie', '60 km à vélo, 20 km de rando… en montant petit à petit', '#/grande-sortie'],
       ['chrono', 'peche', 'Souplesse et retour au calme', 'Chevilles, hanches et dos, 5 à 8 minutes guidées', '#/souplesse'],
@@ -72,7 +73,7 @@ function carteRatees(aujourdhui) {
   if (!ratees.length) return null;
   const garder = (s, x, texte) => essayer(async () => { await enregistrerSeance({ ...s, ...x }); message(texte, 'Annuler', () => enregistrerSeance(s)); });
   const nomJour = (d) => JOURS[numeroJour(d)].toLowerCase();
-  const liste = ratees.map((s) => [s, jourDeRattrapage(s, { seances: etat.seances, activites: etat.activites, emploi: emploi(), vacances: vacances() }, aujourdhui, dateHeureLocale().slice(11, 16))]);
+  const liste = joursDeRattrapage(ratees, { seances: etat.seances, activites: etat.activites, emploi: emploi(), vacances: vacances() }, aujourdhui, dateHeureLocale().slice(11, 16));
   const perdues = liste.filter(([, jour]) => !jour).map(([s]) => s);
   return h('section', { class: 'carte' }, h('h2', {}, ratees.length > 1 ? 'Séances ratées' : 'Séance ratée'),
     h('ul', { class: 'liste' }, liste.filter(([, jour]) => jour).map(([s, jour]) => {
@@ -87,9 +88,9 @@ function carteRatees(aujourdhui) {
 
 export function ecranProgramme({ aller, rafraichir }) {
   const a = assistant;
-  a.debut ??= jourLocal();
+  a.debut ??= jourLocal(); a.objectif ??= avecTests(etat.profil?.sports) ? 'detente' : 'forme'; a.douleur ??= zonesFragiles(etat.profil?.coach).some((z) => z.bas);
   const choisir = (x) => { Object.assign(a, x); rafraichir(); };
-  const erreur = erreurProgramme(a, jourLocal()), p = erreur ? null : creerProgramme({ ...a, vacances: vacances(), habitude: { jours: joursHabituels(etat.activites, jourLocal()), course: plafondCourse(etat.activites, jourLocal()).longue } }, emploi());
+  const erreur = erreurProgramme(a, jourLocal()), p = erreur ? null : creerProgramme({ ...a, sports: etat.profil?.sports, vacances: vacances(), habitude: { jours: joursHabituels(etat.activites, jourLocal()), course: plafondCourse(etat.activites, jourLocal()).longue } }, emploi());
   const futures = etat.seances.filter((s) => s.programme && s.date >= jourLocal() && !estFaite(s, etat.activites));
   const semaineType = p?.seances.filter((s) => s.semaine === 7) ?? []; // une semaine complète : les premières peuvent avoir moins de jours
   return { titre: 'Mon programme', retour: '#/planning', contenu: [
@@ -105,7 +106,7 @@ export function ecranProgramme({ aller, rafraichir }) {
       h('p', { class: 'discret' }, 'Ces semaines-là, tes séances passent en journée.')],
       h('h2', {}, 'As-tu mal à un genou, un tendon ou au dos ?'), segments('Douleur', [[false, 'Non'], [true, 'Oui']], a.douleur, (douleur) => choisir({ douleur })),
       champ('Je commence le', h('input', { type: 'date', value: a.debut, min: jourLocal(), onchange: (e) => { if (jourValide(e.target.value)) choisir({ debut: e.target.value }); } }), { id: 'debut-programme' })),
-    a.douleur && h('section', { class: 'carte avis' }, h('p', { class: 'fort' }, 'Parles-en à un parent et à un médecin ou un kiné.'), h('p', {}, 'En attendant, le programme enlève les sauts, la course et les jambes chargées.')),
+    a.douleur && h('section', { class: 'carte avis' }, h('p', { class: 'fort' }, aQuiMontrer(etat.profil?.coach)), h('p', {}, 'En attendant, le programme enlève les sauts, la course et les jambes chargées.')),
     erreur ? h('p', { class: 'discret', role: 'status' }, erreur) : h('section', { class: 'carte' }, h('h2', {}, 'Ta semaine type'),
       h('ul', { class: 'liste' }, semaineType.map((s) => h('li', { class: 'ligne' }, h('span', { class: 'jeton', 'data-sport': s.sport }, icone(s.sport)),
         h('span', { class: 'pousse' }, h('span', { class: 'fort bloc' }, `${JOURS[numeroJour(s.date)]} : ${s.titre}`), h('span', { class: 'discret' }, [s.heure ? hh(s.heure) : 'heure à choisir', duree(s.duree)].join(' · ')))))),
@@ -179,7 +180,7 @@ export function ecranSeancePrevue({ id, aller }) {
       const bonne = await commencerGuidee(s);
       aller('#/guidee');
       if (!bonne) message('Termine d’abord cette séance.');
-    } else aller(s.sport === 'basket' ? '#/basket' : s.sport === 'peche' ? '#/peche' : '#/sport/autre');
+    } else aller(s.sport === 'basket' ? '#/basket' : s.sport === 'peche' ? '#/peche' : `#/sport/${s.sport}`);
   });
   const formulaire = h('form', { class: 'carte', novalidate: true, onsubmit: async (e) => {
     e.preventDefault();

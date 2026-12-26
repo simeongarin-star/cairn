@@ -4,6 +4,7 @@ import { sportParId } from '../config/sports.js';
 import { compter, tirsDuJeu } from './basket.js';
 import { recordsCourse } from './kilometres.js';
 import { exerciceParId, exercicesDe, historiqueExercice, bilanExercice } from './muscu.js';
+import { monteePossible, sortiePossible, vitesseMoyenne } from './humain.js';
 import { records as recordsPeche } from './peche.js';
 
 const jourDe = (a) => a.debut.slice(0, 10);
@@ -15,7 +16,7 @@ function meilleure(activites, lire) {
 }
 export const TIRS_MIN = 20; // en dessous, 100 % ne veut rien dire
 const pourcent = (a) => { const c = compter(tirsDuJeu(a.tirs ?? [])); return c.tentes >= TIRS_MIN ? (100 * c.marques) / c.tentes : 0; };
-const vitesseDe = (a) => (a.distance >= 1 && a.duree ? a.distance / ((a.secondes ?? a.duree * 60) / 3600) : 0);
+const vitesseDe = (a) => (a.distance >= 1 ? vitesseMoyenne(a) : 0);
 
 // Renvoie [{ id, nom, sport, lignes: [{ cle, nom, valeur, unite, jour, activite?, stat?, exo?, serie? }] }], sans les parties vides.
 // unite : 'stat', 'km', 'm', 'chrono', 'vitesse', 'pct', 'n', 'serie', 'cm', 'kg'. L'écran s'occupe de l'écriture.
@@ -35,13 +36,14 @@ export function tousLesRecords({ mesures, activites, profil }) {
     return r && { cle: `exo-${id}`, nom: exo.nom, unite: 'serie', valeur: r.mieux.valeur, serie: r.mieux.serie, exo, jour: r.date, activite: r.id };
   }).filter(Boolean).sort((a, b) => b.jour.localeCompare(a.jour));
   const sorties = ['course', 'velo', 'rando', 'marche'].map((id) => {
-    const l = activites.filter((a) => a.sport === id);
+    const l = activites.filter((a) => a.sport === id && sortiePossible(a)); // une faute de frappe ne fait pas un record
     return { id, nom: sportParId(id).nom, sport: id, lignes: [
       ...(id === 'course' ? recordsCourse(l).map((m) => ({ cle: `course-${m.km}`, nom: `Meilleur temps sur ${m.km} km`, unite: 'chrono', valeur: m.secondes, jour: jourDe(m.activite), activite: m.activite.id })) : []),
-      ligne(`${id}-longue`, 'Plus longue sortie', 'km', meilleure(l, (a) => a.distance)), ligne(`${id}-montee`, 'Plus de montée', 'm', meilleure(l, (a) => a.denivele)), ligne(`${id}-vite`, 'Meilleure moyenne', 'vitesse', meilleure(l, vitesseDe), { sport: id })] };
+      ligne(`${id}-longue`, 'Plus longue sortie', 'km', meilleure(l, (a) => a.distance)), ligne(`${id}-montee`, 'Plus de montée', 'm', meilleure(l.filter(monteePossible), (a) => a.denivele)), ligne(`${id}-vite`, 'Meilleure moyenne', 'vitesse', meilleure(l, vitesseDe), { sport: id })] };
   });
+  const nage = activites.filter((a) => a.sport === 'natation' && sortiePossible(a));
   const dePeche = recordsPeche(activites).map((r) => { const x = r.taille ?? r.poids; return x && { cle: `peche-${r.espece}`, nom: r.espece, unite: r.taille ? 'cm' : 'kg', valeur: x.valeur, jour: x.date.slice(0, 10), activite: x.activite }; });
-  return [{ id: 'tests', nom: 'Mes tests', sport: null, lignes: tests }, { id: 'basket', nom: 'Basket', sport: 'basket', lignes: duBasket }, { id: 'muscu', nom: 'Muscu', sport: 'muscu', lignes: deMuscu }, ...sorties, { id: 'peche', nom: 'Pêche', sport: 'peche', lignes: dePeche }]
+  return [{ id: 'tests', nom: 'Mes tests', sport: null, lignes: tests }, { id: 'basket', nom: 'Basket', sport: 'basket', lignes: duBasket }, { id: 'muscu', nom: 'Muscu', sport: 'muscu', lignes: deMuscu }, ...sorties, { id: 'natation', nom: 'Natation', sport: 'natation', lignes: [ligne('natation-longue', 'Plus longue distance', 'km', meilleure(nage, (a) => a.distance))] }, { id: 'peche', nom: 'Pêche', sport: 'peche', lignes: dePeche }]
     .map((g) => ({ ...g, lignes: g.lignes.filter(Boolean) })).filter((g) => g.lignes.length);
 }
 // Un record a moins de 30 jours : il est encore tout frais.

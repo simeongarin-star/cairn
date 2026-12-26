@@ -7,8 +7,8 @@
 export const EFFORTS = [[1, 'Facile'], [2, 'Normal'], [3, 'Dur']];
 export const POINTS = { 1: 3, 2: 5, 3: 8 }; // par minute
 // Quand la difficulté n'est pas notée.
-export const PAR_SPORT = { basket: 6, muscu: 5, course: 6, velo: 4, rando: 4, marche: 2, peche: 0, autre: 4 };
-export const PAR_GENRE = { force: 6, dunk: 6, haut: 4, complet: 5, facile: 4, velo: 3, rythme: 7, longue: 5, appuis: 3, ballon: 3, shoot: 3, reprise: 3, souplesse: 0 };
+export const PAR_SPORT = { basket: 6, muscu: 5, course: 6, velo: 4, rando: 4, marche: 2, peche: 0, natation: 5, foot: 7, tennis: 6, autre: 4 };
+export const PAR_GENRE = { force: 6, dunk: 6, haut: 4, complet: 5, facile: 4, velo: 3, balade: 2, nage: 4, rythme: 7, longue: 5, appuis: 3, ballon: 3, shoot: 3, reprise: 3, souplesse: 0 };
 export const MATCH = { points: 8, minutes: 40, chauffe: 100 }; // minutes : au moins, sans temps de jeu noté. chauffe : les points de l'échauffement, à ajouter au temps de jeu
 export const CLUB = { points: 6, minutes: 90 };   // minutes : si l'horaire manque
 export const ALLEGEE = 0.7;

@@ -2,6 +2,8 @@
 const lire = (cle) => { try { return localStorage.getItem(`cairn.${cle}`); } catch { return null; } };
 const ecrire = (cle, v) => { try { localStorage.setItem(`cairn.${cle}`, v); } catch { /* stockage bloqué */ } };
 
+export const oublierReglages = () => { try { Object.keys(localStorage).filter((c) => /^(cairn|rang-s)\./.test(c)).forEach((c) => localStorage.removeItem(c)); } catch { /* stockage bloqué */ } };
+
 export const themeChoisi = () => lire('theme') ?? 'auto';
 export function choisirTheme(theme) {
   ecrire('theme', theme);

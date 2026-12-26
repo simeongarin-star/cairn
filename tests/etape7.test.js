@@ -77,7 +77,7 @@ test('sauvegarde automatique : compressée puis fermée, avec un iv neuf à chaq
   assert.equal((await ouvrirAvec(lu, cles.cle)).texte, texte);
   assert.equal((await ouvrir(lu, 'phrase de test assez longue')).texte, texte); // sur un autre téléphone, avec le mot de passe
   assert.ok((await ouvrir(lu, 'phrase de test assez longuE')).erreur);
-  for (const x of [{ coffre: 1 }, { tours: 1001 }, { iv: b.iv }, { contenu: `A${a.contenu.slice(1)}` }]) assert.ok((await ouvrirAvec({ ...lu, ...x }, cles.cle)).erreur, JSON.stringify(x).slice(0, 40));
+  for (const x of [{ coffre: 1 }, { tours: 1001 }, { iv: b.iv }, { contenu: `${a.contenu[0] === 'A' ? 'B' : 'A'}${a.contenu.slice(1)}` }]) assert.ok((await ouvrirAvec({ ...lu, ...x }, cles.cle)).erreur, JSON.stringify(x).slice(0, 40));
   await assert.rejects(globalThis.crypto.subtle.exportKey('raw', cles.cle)); // la clé ne sort pas du navigateur
 });
 test('sauvegarde automatique : sans photo, et les photos du téléphone ne sont pas perdues au retour', () => {

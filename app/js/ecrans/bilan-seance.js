@@ -12,7 +12,7 @@ import { TIRS_MIN } from '../logique/mesures.js';
 
 let dernier = null;
 export function noterBilan(a, avant, apres, retour) {
-  const montees = apres.stats.filter((s, i) => s.stat.id !== 'regularite' && s.coef > 0 && s.rang && s.rang !== avant.stats[i].rang).map((s) => ({ nom: s.stat.nom, avant: avant.stats.find((x) => x.stat.id === s.stat.id).rang, rang: s.rang }));
+  const montees = apres.stats.map((s) => ({ s, avant: avant.toutes.find((x) => x.stat.id === s.stat.id).rang })).filter(({ s, avant: r }) => !['regularite', 'temps'].includes(s.stat.id) && s.coef > 0 && s.rang && s.rang !== r).map(({ s, avant: r }) => ({ nom: s.stat.nom, avant: r, rang: s.rang }));
   dernier = { id: a.id, quand: Date.now(), xp: apres.xp - avant.xp, niveau: apres.niveau, monte: apres.niveau > avant.niveau, acquis: apres.acquis, requis: apres.requis, montees, retour };
   feterRang(avant, apres);
 }

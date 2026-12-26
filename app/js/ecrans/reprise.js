@@ -9,6 +9,7 @@ import { dateCourte } from '../interface/textes.js';
 import { etat, enregistrerProfil, enregistrerSeance, nouvelId } from '../donnees/magasin.js';
 import { SIGNES, PENDANT, LENDEMAIN, REUSSIES } from '../config/reprise.js';
 import { situer, etapesDe, zoneReprise, enReprise, etatDuJour, seanceReprise, noter } from '../logique/reprise.js';
+import { aQuiMontrer } from '../logique/profil-coach.js';
 import { ajouterJours, jourLocal } from '../logique/dates.js';
 import { commencerGuidee, listeEtapes } from './consignes.js';
 
@@ -18,7 +19,7 @@ const actuelle = () => etat.profil?.reprise;
 const garder = (reprise) => enregistrerProfil({ reprise });
 const formeDuJour = (jour) => etat.profil?.forme?.find((f) => f.jour === jour);
 const prudence = (texte) => h('p', { class: 'avertissement' }, texte);
-const MEDECIN = 'Montre-la à un médecin ou un kiné avant de continuer, et parles-en à un parent.';
+const medecin = () => `Ne force pas. ${aQuiMontrer(etat.profil?.coach)}`;
 
 export function ecranReprise({ aller, rafraichir }) {
   const r = actuelle();
@@ -65,7 +66,7 @@ function enCours(r, aller) {
   const arreter = () => essayer(async () => { const avant = actuelle(); await garder({ ...avant, arretee: true }); message('Reprise arrêtée.', 'Annuler', () => garder(avant), 10); });
   const lendemain = s.attente?.jour < jour, faite = etatJour === 'demain';
   return [
-    s.medecin && h('section', { class: 'carte avis' }, h('p', { class: 'fort' }, s.recul ? 'Tu as eu mal : on revient une étape en arrière.' : 'La douleur ne passe pas.'), h('p', {}, MEDECIN)),
+    s.medecin && h('section', { class: 'carte avis' }, h('p', { class: 'fort' }, s.recul ? 'Tu as eu mal : on revient une étape en arrière.' : 'La douleur ne passe pas.'), h('p', {}, medecin())),
     r.vu === false && s.etape > 0 && h('section', { class: 'carte avis' }, h('p', { class: 'fort' }, 'Un médecin ou un kiné t’a vu ?'), h('p', {}, 'La marche passe bien. Avant de courir ou de forcer, fais vérifier.'),
       h('button', { type: 'button', class: 'bouton secondaire', onclick: () => essayer(() => garder({ ...actuelle(), vu: true })) }, 'Oui, il est d’accord')),
     lendemain && h('section', { class: 'carte' }, h('h2', {}, s.attente.jour === ajouterJours(jour, -1) ? 'Et depuis hier ?' : `Et après ta séance du ${dateCourte(s.attente.jour)} ?`),

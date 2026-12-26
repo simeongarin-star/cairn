@@ -42,10 +42,11 @@ export function champsBasket({ terrain = '', avec = '' }, surChange = () => {}) 
 export const detailsBasket = (terrain, avec) => { const noms = lireNoms(avec); return { terrain: terrain || undefined, avec: noms.length ? noms : undefined }; };
 
 const barres = (lignes) => { const max = Math.max(1, ...lignes.map(([, n]) => n)); return h('ul', { class: 'barres' }, lignes.map(([nom, n]) => h('li', {}, h('span', {}, nom), h('span', { class: 'piste-pleine' }, h('span', { class: n ? 'barre' : null, largeur: `${(100 * n) / max}%` })), h('span', { class: 'valeur' }, n)))); };
-export function carteHabitudes(liste) {
+export const carteHabitudes = (liste) => liste.length > 0 && h('section', { class: 'carte' }, h('h2', {}, 'Quand et avec qui'), habitudesDe(liste));
+export function habitudesDe(liste) {
   if (!liste.length) return null;
   const x = habitudes(liste), gens = coequipiers(liste).slice(0, 8);
-  return h('section', { class: 'carte' }, h('h2', {}, 'Quand et avec qui'),
+  return h('div', { class: 'pile' },
     h('p', { class: 'fort' }, resumeHabitudes(x, JOURS) ?? `${pluriel(x.nombre, 'séance')} : encore ${3 - x.nombre} pour voir tes habitudes`),
     barres(JOURS.map((j, i) => [j, x.jours[i]])),
     h('h3', {}, 'Heure d’arrivée'), barres(x.heures.map((c) => [c.nom, c.nombre]).filter(([, n]) => n)),
@@ -114,7 +115,7 @@ export function ecranTerrain({ id, aller }) {
   carte.centrer([t.lat, t.lon], 16);
   return { titre: t.nom, retour: '#/basket', contenu: [zone,
     t.notes && h('section', { class: 'carte' }, h('p', { class: 'texte-libre' }, t.notes)),
-    carteHabitudes(liste) ?? h('section', { class: 'carte' }, h('p', {}, 'Choisis ce terrain en notant un match : tes habitudes s’afficheront ici.')),
+    carteHabitudes(liste) || h('section', { class: 'carte' }, h('p', {}, 'Choisis ce terrain en notant un match : tes habitudes s’afficheront ici.')),
     liste.length > 0 && h('section', { class: 'carte' }, h('h2', {}, 'Dernières séances'), h('ul', { class: 'liste' }, liste.slice(0, 8).map((a) => h('li', {}, h('a', { class: 'ligne', href: `#/activite/${encodeURIComponent(a.id)}` },
       h('span', { class: 'pousse' }, h('span', { class: 'fort bloc' }, `${dateCourte(a.debut)}, ${Number(a.debut.slice(11, 13))} h ${a.debut.slice(14, 16)}`), h('span', { class: 'discret' }, [nomActivite(a), a.avec?.join(', ') || resumeActivite(a)].join(' · '))), icone('droite')))))),
     h('a', { class: 'bouton secondaire', href: `${adresse(id)}/modifier` }, 'Modifier le terrain')] };

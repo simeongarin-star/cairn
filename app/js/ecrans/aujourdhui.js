@@ -9,7 +9,7 @@ import { carteSeance } from '../interface/seance.js';
 import { dateLongue, nomActivite, pluriel } from '../interface/textes.js';
 import { etat } from '../donnees/magasin.js';
 import { amisPossibles, aRepondre } from '../donnees/amis.js';
-import { sportParId } from '../config/sports.js';
+import { aDistance, sportParId } from '../config/sports.js';
 import { RANGS } from '../config/seuils.js';
 import { calculerProfil, phraseManque } from '../logique/profil.js';
 import { estFaite } from '../logique/programme.js';
@@ -22,6 +22,8 @@ import { enPause, pauses } from './pauses.js';
 import { avisCalendrier } from './calendrier.js';
 import { cartesButs } from './buts.js';
 import { cartePoint } from './point.js';
+import { cartesKm } from './objectif-km.js';
+import { avecTests } from '../logique/profil-coach.js';
 import { resumeReprise } from './reprise.js';
 import { avisDuJour } from './charge.js';
 import { enCours, toutesEnCours, carteReprise, rangeeSports } from './lancer.js';
@@ -41,7 +43,7 @@ export function aFaire() {
   if (faite) return ['C’est fait pour aujourd’hui', 'Bien joué', `${nomActivite(faite)}, ${duree(faite.duree)}. Le repos fait aussi progresser.`, 'Voir ma séance', `#/activite/${encodeURIComponent(faite.id)}`];
   const avis = avisDuJour();
   if (avis.repos) return ['Aujourd’hui', 'Jour de repos', `${avis.raisons[0][0].toUpperCase()}${avis.raisons[0].slice(1)}.`, 'Voir ma semaine', '#/planning'];
-  return ['Rien de prévu', 'On bouge aujourd’hui ?', 'Trois questions, et le coach te propose ta séance.', 'Demander au coach', '#/coach'];
+  return ['Rien de prévu', 'On bouge aujourd’hui ?', 'Quatre questions, et le coach te propose ta séance.', 'Demander au coach', '#/coach'];
 }
 // Le haut de l'écran : ton cairn devant les montagnes, sous le ciel de l'heure qu'il est.
 function affiche(pierres, aller) {
@@ -89,8 +91,8 @@ export function ecranAujourdhui({ aller, rafraichir }) {
     avisCalendrier(),
     debute && premiersPas(rafraichir),
     semaine(),
-    cartesButs(),
-    cartePoint(rafraichir),
+    cartesButs(), cartesKm(),
+    avecTests(etat.profil.sports) && cartePoint(rafraichir),
     rang(c),
     !debute && premiersPas(rafraichir),
     recentes.length > 0 && [h('div', { class: 'entre titre-liste' }, h('h2', {}, 'Dernières séances'), h('a', { class: 'lien au-bord', href: '#/journal' }, 'Tout voir')), recentes.map(carteSeance)],
@@ -101,12 +103,15 @@ export function ecranAujourdhui({ aller, rafraichir }) {
 function premiersPas(rafraichir) {
   if (premiersPasCaches()) return null;
   // [titre, à quoi ça sert, adresse, texte du bouton, fait]
+  const sports = etat.profil.sports ?? [], tests = avecTests(sports), basket = !sports.length || sports.includes('basket'), dehors = !sports.length || sports.some((s) => sportParId(s).distance), km = sports.find((s) => aDistance(sportParId(s)));
   const pas = [
     ['Note ta première séance', 'Choisis un sport, lance-toi, puis enregistre. Tu gagnes de l’XP et tu montes de niveau.', '#/sports', 'Choisir mon sport', etat.activites.length > 0],
-    ['Mesure ta détente', 'Contre un mur ou avec la caméra, en 2 minutes. C’est ta première stat avec un rang.', '#/stat/detente', 'Mesurer ma détente', etat.mesures.some((m) => m.stat === 'detente')],
-    ['Choisis tes idoles', 'Jordan, Curry, Wembanyama… Tu vois tes chiffres à côté des leurs.', '#/modeles', 'Voir les idoles', etat.profil.modeles?.length > 0],
-    ['Trouve un chemin', 'Des circuits balisés partout en France, avec le guidage par GPS.', '#/carte/circuits', 'Chercher un circuit', etat.trajets.length > 0 || etat.activites.some((a) => a.trace)],
-  ], faits = pas.filter((x) => x[4]).length, prochain = pas.findIndex((x) => !x[4]);
+    ['Présente-toi au coach', 'Ton niveau et tes anciennes blessures, comme une entorse : il s’adapte. Ça reste sur ton téléphone.', '#/coach/profil', 'Me présenter', Boolean(etat.profil.coach)],
+    basket && ['Mesure ta détente', 'Contre un mur ou avec la caméra, en 2 minutes. C’est ta première stat avec un rang.', '#/stat/detente', 'Mesurer ma détente', etat.mesures.some((m) => m.stat === 'detente')],
+    !tests && km && ['Donne-toi un objectif', 'Des kilomètres par mois, à ta mesure. Tu le vois avancer sur l’accueil.', `#/sport/${km}`, 'Choisir mon objectif', Object.keys(etat.profil.kmMois ?? {}).length > 0],
+    (basket || sports.includes('course')) && ['Choisis tes idoles', `${basket ? 'Jordan, Curry, Wembanyama…' : 'Usain Bolt, Faith Kipyegon…'} Tu vois tes chiffres à côté des leurs.`, '#/modeles', 'Voir les idoles', etat.profil.modeles?.length > 0],
+    dehors && ['Trouve un chemin', 'Des circuits balisés partout en France, avec le guidage par GPS.', '#/carte/circuits', 'Chercher un circuit', etat.trajets.length > 0 || etat.activites.some((a) => a.trace)],
+  ].filter(Boolean), faits = pas.filter((x) => x[4]).length, prochain = pas.findIndex((x) => !x[4]);
   if (faits === pas.length) return null;
   return h('section', { class: 'carte' }, h('div', { class: 'entre' }, h('h2', {}, 'Pour bien commencer'), h('span', { class: 'discret' }, `${faits} sur ${pas.length}`)),
     h('ol', { class: 'pas' }, pas.map(([titre, detail, href, texte, fait], i) => h('li', { class: fait ? 'faite' : i === prochain ? 'maintenant' : null },

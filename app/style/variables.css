@@ -85,6 +85,9 @@
   --sport-rando: #0b7d58;
   --sport-marche: #5f7512;
   --sport-peche: #0a7590;
+  --sport-natation: #4150c4;
+  --sport-foot: #2e7d1f;
+  --sport-tennis: #8a6200;
   --sport-autre: #56636f;
   --plein: #2370cd; /* la couleur des bandeaux ; chaque sport met la sienne */
   /* L’écran bloqué pendant une sortie : noir complet, pour la batterie et la poche */
@@ -97,6 +100,9 @@
   --ton-rando: #0b7d58;
   --ton-marche: #5f7512;
   --ton-peche: #0a7590;
+  --ton-natation: #4150c4;
+  --ton-foot: #2e7d1f;
+  --ton-tennis: #8a6200;
   --ton-autre: #56636f;
   --peau: #c98a5e; --peau-loin: #a66e47; --cheveux: #2b1d16; --maillot: #2370cd; --maillot-loin: #174f94; /* le joueur des bases du shoot */
   /* les poissons dessinés */
@@ -147,6 +153,9 @@
   --ton-rando: #5fd3a6;
   --ton-marche: #b9cf62;
   --ton-peche: #63cfe6;
+  --ton-natation: #aab4ff;
+  --ton-foot: #8fd67a;
+  --ton-tennis: #e8c45e;
   --ton-autre: #b3c0cd;
   --cheveux: #160d08; --maillot: #4d94e8; --maillot-loin: #2f6cb4;
   --ombre-carte: inset 0 0 0 1px rgb(255 255 255 / 0.06);

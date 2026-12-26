@@ -10,8 +10,9 @@ import { choixEffort } from './charge.js';
 import { exerciceParId, texteSeries } from '../logique/muscu.js';
 import { calculerProfil } from '../logique/profil.js';
 import { dateHeureLocale, jourLocal } from '../logique/dates.js';
-import { lireNombre, duree } from '../logique/nombres.js';
-import { SPORTS, sportParId } from '../config/sports.js';
+import { lireNombre, duree, vitesse } from '../logique/nombres.js';
+import { SPORTS, aDistance, sportParId } from '../config/sports.js';
+import { douteSortie, sortiePossible, vitesseMoyenne } from '../logique/humain.js';
 import { tableauZones } from './basket.js';
 import { carteRates } from '../interface/cible.js';
 import { rouvrir } from './fin-seance.js';
@@ -31,29 +32,41 @@ export function ecranActivite({ id, aller, rafraichir }) {
   const idFinal = a.id ?? nouvelId(); // préparé d'avance : un double appui n'enregistre pas deux fois
   const retour = id === 'match' ? '#/basket' : '#/journal';
   const fige = a.match || a.tirs || a.muscu || a.trace || a.peche; // le sport va avec les détails, on ne le change pas
-  const sorties = h('div', {},
-    champ('Distance (km)', saisieNombre(a.distance), { id: 'distance', aide: 'Facultatif' }),
-    champ('Dénivelé positif (m)', saisieNombre(a.denivele), { id: 'denivele', aide: 'Facultatif' }));
-  const sport = choixSport(SPORTS.map((s) => [s.id, s.nom]), a.sport, (id) => { sorties.hidden = !sportParId(id).distance; basket.hidden = id !== 'basket'; document.body.dataset.sport = id; });
+  const montee = champ('Dénivelé positif (m)', saisieNombre(a.denivele), { id: 'denivele', aide: 'Facultatif' });
+  const sorties = h('div', {}, champ('Distance (km)', saisieNombre(a.distance), { id: 'distance', aide: 'Facultatif' }), montee);
+  const dejaDits = [...new Set(etat.activites.filter((x) => x.sport === 'autre' && x.titre).map((x) => x.titre))].slice(0, 6);
+  const nomme = h('div', { class: 'pile' }, champ('C’était quoi ?', h('input', { type: 'text', value: a.sport === 'autre' ? a.titre ?? '' : '', maxlength: 40, placeholder: 'Escalade, danse, ski…', autocomplete: 'off' }), { id: 'nom-sport', aide: 'Facultatif' }),
+    dejaDits.length > 0 && h('div', { class: 'durees' }, dejaDits.map((x) => h('button', { type: 'button', class: 'puce', onclick: () => { nomme.querySelector('input').value = x; } }, x))));
+  const montrer = (id) => { const s = sportParId(id); sorties.hidden = !aDistance(s); montee.hidden = !s.distance; basket.hidden = id !== 'basket'; nomme.hidden = id !== 'autre'; };
+  const sport = choixSport(SPORTS.map((s) => [s.id, s.nom]), a.sport, (id) => { montrer(id); document.body.dataset.sport = id; });
   const remplir = (minutes) => { formulaire.querySelector('#heures').value = Math.floor(minutes / 60) || ''; formulaire.querySelector('#duree').value = minutes % 60 || ''; };
   const basket = champsBasket({ terrain: a.terrain, avec: a.avec?.join(', ') });
-  sorties.hidden = !sportParId(a.sport).distance; basket.hidden = a.sport !== 'basket';
+  montrer(a.sport);
+  let verifiee = null; // la sortie étonnante que tu as confirmée
+  const avis = h('p', { class: 'avertissement', role: 'alert', hidden: true }), enregistrer = h('button', { class: 'bouton haut' }, 'Enregistrer');
 
   const formulaire = h('form', { class: nouvelle ? 'carte' : 'pile', novalidate: true, onsubmit: async (e) => {
     e.preventDefault();
     const v = Object.fromEntries(new FormData(formulaire));
-    const avecDistance = sportParId(v.sport ?? a.sport).distance;
+    const s = sportParId(v.sport ?? a.sport);
     const nouveau = { ...a, id: idFinal, sport: v.sport ?? a.sport, debut: v.debut.slice(0, 16),
       duree: (lireNombre(v.heures) ?? 0) * 60 + (lireNombre(v.duree) ?? 0),
-      distance: fige ? a.distance ?? null : avecDistance ? lireNombre(v.distance) : null,
-      denivele: fige ? a.denivele ?? null : avecDistance ? lireNombre(v.denivele) : null,
+      distance: fige ? a.distance ?? null : aDistance(s) ? lireNombre(v.distance) : null,
+      denivele: fige ? a.denivele ?? null : s.distance ? lireNombre(v.denivele) : null,
       notes: v.notes.trim(), effort: Number(v.effort) || undefined };
     if (nouveau.duree !== a.duree) delete nouveau.secondes; // la durée a été corrigée à la main
     Object.assign(nouveau, nouveau.sport === 'basket' ? detailsBasket(v['terrain-basket'], v['avec-qui']) : { terrain: undefined, avec: undefined });
+    if (!fige && s.id === 'autre') nouveau.titre = v['nom-sport'].trim() || undefined; else if (a.sport === 'autre' && s.id !== 'autre') delete nouveau.titre;
     if (a.match) nouveau.match = lireMatch(v);
     const erreurs = { ...erreursActivite(nouveau), ...(a.match && erreursMatch(nouveau.match, nouveau.duree)) }, plus = formulaire.querySelector('#match-plus');
     if (plus && Object.keys(erreurs).some((id) => plus.querySelector(`#${id}`))) plus.open = true; // l'erreur doit se voir
     if (montrerErreurs(formulaire, erreurs)) return;
+    const doute = !a.trace && douteSortie(nouveau), cle = `${nouveau.sport}|${nouveau.duree}|${nouveau.distance}|${nouveau.denivele}`;
+    if (doute && verifiee !== cle) {
+      verifiee = cle; avis.hidden = false; enregistrer.textContent = 'Enregistrer quand même';
+      avis.textContent = `${sortiePossible(nouveau) && doute === 'impossible' ? `${nouveau.denivele} m de montée en ${duree(nouveau.duree)}` : `${String(nouveau.distance).replace('.', ',')} km en ${duree(nouveau.duree)}, ça fait ${vitesse(vitesseMoyenne(nouveau), nouveau.sport)}`} : ${doute === 'impossible' ? 'ce n’est pas possible. Vérifie la distance et le temps. Tu peux garder la séance, mais elle ne comptera pas dans tes records.' : 'c’est très rapide. Vérifie la distance et le temps.'}`;
+      avis.scrollIntoView({ block: 'center' }); return;
+    }
     await essayer(async () => {
       const avant = calculerProfil(etat, jourLocal());
       await enregistrerActivite(nouveau);
@@ -63,7 +76,7 @@ export function ecranActivite({ id, aller, rafraichir }) {
       aller(`#/activite/${encodeURIComponent(idFinal)}`);
     });
   } },
-    !fige && sport,
+    !fige && sport, !fige && nomme,
     h('h2', {}, a.match ? 'Le match, du début à la fin' : 'Combien de temps ?'),
     !a.match && h('div', { class: 'durees' }, [30, 45, 60, 90, 120].map((m) => h('button', { type: 'button', class: 'puce', onclick: () => remplir(m) }, duree(m)))),
     h('div', { class: 'deux' },
@@ -75,7 +88,7 @@ export function ecranActivite({ id, aller, rafraichir }) {
     !fige && sorties, basket,
     h('details', { open: !nouvelle }, h('summary', { class: 'lien au-bord' }, 'Ajouter des détails'), h('div', { class: 'pile' },
       champ('Notes', h('textarea', { rows: 3, maxlength: 1000, value: a.notes ?? '' }), { id: 'notes', aide: 'Facultatif' }))),
-    h('button', { class: 'bouton haut' }, 'Enregistrer'),
+    avis, enregistrer,
     !nouvelle && h('button', { type: 'button', class: 'bouton danger', onclick: () => essayer(async () => {
       const annuler = await supprimerActivite(a.id);
       aller('#/journal');

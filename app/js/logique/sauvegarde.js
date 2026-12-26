@@ -1,13 +1,14 @@
 import { TOUTES_STATS } from '../config/seuils.js';
 import { SPORTS } from '../config/sports.js';
 import { EAUX, ACCES, CATEGORIES } from '../config/peche.js';
-import { ZONES_CORPS } from '../config/coach.js';
+import { AGES, BLESSURES, NIVEAUX, ZONES_CORPS } from '../config/coach.js';
+import { KM_MAX } from './objectif-km.js';
 import { RATES } from '../config/shoot.js';
 import { jourValide, dateHeureValide } from './dates.js';
 
 export const APPLICATION = 'cairn';
 const NOMS_ACCEPTES = [APPLICATION, 'rang-s']; // les sauvegardes faites avant le nom Cairn restent lisibles
-export const FORMAT = 9; // 2 : trajets, spots de pêche et planning. 3 : exercices en secondes. 4 : terrains de basket. 5 : détente avec élan. 6 : matchs complets, buts, favorites, taille et poids dans le temps. 7 : zones douloureuses, tests des 6 semaines. 8 : reprise après une blessure. 9 : effort ressenti, maladie, temps de jeu. À augmenter si la structure des données change
+export const FORMAT = 10; // 2 : trajets, spots de pêche et planning. 3 : exercices en secondes. 4 : terrains de basket. 5 : détente avec élan. 6 : matchs complets, buts, favorites, taille et poids dans le temps. 7 : zones douloureuses, tests des 6 semaines. 8 : reprise après une blessure. 9 : effort ressenti, maladie, temps de jeu. 10 : ce que le coach sait de toi, objectifs en km, natation, foot et tennis. À augmenter si la structure des données change
 const TAILLE_PHOTO_MAX = 2_000_000;
 
 export const creerSauvegarde = ({ profil, mesures, activites, trajets = [], spots = [], seances = [], terrains = [] }, maintenant = new Date()) => ({
@@ -58,7 +59,9 @@ const butValide = (b) => objet(b) && identifiant(b.id) && TOUTES_STATS.some((s) 
 
 const de0a2 = (x) => [0, 1, 2].includes(x);
 const repriseValide = (r) => objet(r) && ZONES_CORPS.some((z) => z.id === r.zone) && jourValide(r.debut) && facultatif(r.vu, (x) => typeof x === 'boolean') && facultatif(r.arretee, (x) => typeof x === 'boolean') && liste(r.notes, (n) => objet(n) && jourValide(n.jour) && de0a2(n.mal) && (n.apres === undefined || de0a2(n.apres))) && r.notes.length <= 60;
-const profilValide = (p) => objet(p) && facultatif(p.reprise, repriseValide) && facultatif(p.pseudo, texte) && facultatif(p.poste, texte) &&
+const coachValide = (c) => objet(c) && facultatif(c.niveau, parmi(NIVEAUX)) && facultatif(c.age, parmi(AGES)) && facultatif(c.blessures, (l) => liste(l, (b) => objet(b) && ZONES_CORPS.some((z) => z.id === b.zone) && parmi(BLESSURES)(b.etat)) && l.length <= ZONES_CORPS.length);
+const kmValide = (k) => objet(k) && Object.entries(k).every(([s, v]) => Object.hasOwn(KM_MAX, s) && positif(v) && v >= 1 && v <= KM_MAX[s]);
+const profilValide = (p) => objet(p) && facultatif(p.coach, coachValide) && facultatif(p.kmMois, kmValide) && facultatif(p.reprise, repriseValide) && facultatif(p.pseudo, texte) && facultatif(p.poste, texte) &&
   facultatif(p.taille, positif) && facultatif(p.allonge, positif) && facultatif(p.allongeTaille, positif) && facultatif(p.pas, positif) && facultatif(p.poids, positif) && facultatif(p.photo, photoValide) &&
   facultatif(p.favorites, (l) => liste(l, favoriteValide)) && facultatif(p.corps, (l) => liste(l, corpsValide)) && facultatif(p.buts, (l) => liste(l, butValide)) &&
   facultatif(p.modeles, (l) => liste(l, identifiant)) && facultatif(p.athletes, (l) => liste(l, athletePerso)) &&

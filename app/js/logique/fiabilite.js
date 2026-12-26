@@ -1,6 +1,6 @@
 // D'où vient chaque stat, pour que les amis sachent si elle a été filmée ou juste tapée à la main.
 // On ne peut pas empêcher de tricher : les mesures se font sur le téléphone de chacun. On rend la triche visible.
-import { distance } from './geo.js';
+import { distance, longueur } from './geo.js';
 import { jourVersNombre } from './dates.js';
 import { MARGE_VIDEO } from './tests-filmes.js';
 
@@ -28,10 +28,13 @@ const COMMENT = {
   film: 'Tes amis verront A tant que tu n’as pas fait le test avec la caméra.',
   gps: 'Tes amis verront A tant que tu n’as pas une course au GPS, presque à cette vitesse pendant 6 minutes.',
   tirs: `Tes amis verront A tant que tu n’as pas noté ${TIRS_POUR_S} tirs sur tes 5 dernières séances.`,
+  trace: 'Tes amis verront A tant que tu ne l’as pas fait avec le GPS.',
   repeter: 'Tes amis verront A tant que tu ne l’as pas refait un autre jour.',
 };
 export const commentConfirmer = (stat) => COMMENT[stat.preuve] ?? '';
 
+// Le trajet existe et colle à la distance écrite, à 15 % près ?
+export const suiviGps = (a) => Boolean(a?.distance) && Math.abs((a.trace ?? []).reduce((t, s) => t + longueur(s), 0) / 1000 - a.distance) <= 0.15 * a.distance;
 // Meilleure vitesse tenue 6 minutes de suite dans un trajet, en km/h. Point : [lat, lon, altitude, secondes].
 const dejaLu = new WeakMap();
 export function vitesseSixMinutes(trace) {
@@ -62,13 +65,13 @@ function confirmee({ stat, valeur, historique }, activites, aujourdhui) {
 export function source(s, activites, aujourdhui) {
   const { stat, valeur, historique, score } = s;
   if (valeur === null) return null;
-  if (stat.id === 'regularite') {
+  if (stat.id === 'regularite' || stat.id === 'temps') {
     const recentes = activites.filter((a) => { const j = jours(a.debut.slice(0, 10), aujourdhui); return j >= 0 && j < 28; });
     const nb = (l) => new Set(l.map((a) => a.debut.slice(0, 10))).size;
     return recentes.length && nb(recentes.filter((a) => a.trace?.length)) * 2 >= nb(recentes) ? 'mesure' : 'declare';
   }
   const m = historique.find((x) => x.valeur === valeur) ?? historique[0];
-  if (filmee(m)) return 'mesure';
+  if (filmee(m) || (stat.preuve === 'trace' && suiviGps(activites.find((a) => a.id === m.activite)))) return 'mesure';
   const ok = confirmee(s, activites, aujourdhui);
   if (ok && stat.preuve === 'gps') return 'mesure';
   if (!ok && Math.floor(score) >= RANG_S) return 'confirmer';

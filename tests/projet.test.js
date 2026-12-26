@@ -38,7 +38,7 @@ test('contraste des textes suffisant dans les deux thèmes', () => {
   const lum = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
     .map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)).reduce((t, c, i) => t + c * [0.2126, 0.7152, 0.0722][i], 0);
   const contraste = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m); return (x + 0.05) / (y + 0.05); };
-  for (const s of ['basket', 'muscu', 'course', 'velo', 'rando', 'marche', 'peche', 'autre']) {
+  for (const s of ['basket', 'muscu', 'course', 'velo', 'rando', 'marche', 'peche', 'natation', 'foot', 'tennis', 'autre']) {
     assert.ok(contraste('#ffffff', clair[`sport-${s}`]) >= 4.5, s);
     for (const t of [clair, sombre]) for (const fond of ['surface', 'sur-accent']) assert.ok(contraste(t[`ton-${s}`], t[fond]) >= 4.5, `${s} sur ${fond}`);
   }
@@ -156,4 +156,9 @@ test('le numéro de version est lisible, et augmente tout seul quand l’appli a
   assert.equal(v('1.6.0', '1.6.0', 'a', 'a'), '1.6.0', 'rien de changé');
   assert.equal(v('1.7.0', '1.6.4', 'a', 'b'), '1.7.0', 'déjà changé à la main, ou déjà augmenté');
   assert.equal(v('1.6.0', undefined, 'a', undefined), '1.6.0', 'sans git ou jamais publié');
+});
+test('chaque fichier de l’appli se lit sans faute de syntaxe', async () => {
+  const { stripTypeScriptTypes } = await import('node:module'); // lit tout le fichier, et s'arrête à la première faute
+  for (const f of fichiers.filter((x) => /^(js\/.*|sw)\.js$/.test(x))) assert.doesNotThrow(() => stripTypeScriptTypes(lire(f)), f);
+  assert.throws(() => stripTypeScriptTypes('const a = `x\';'));
 });
